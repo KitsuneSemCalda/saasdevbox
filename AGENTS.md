@@ -1,0 +1,75 @@
+# Agent instructions
+
+## Project and context
+
+This project aims to combine a reusable development box inspired by WebDevBox with a generator for SaaS projects prepared for agent-assisted work. Rails for the backend/API and Flutter for clients are the first stack to explore, not a universal choice.
+
+Read [Docs/implementation-plan.md](Docs/implementation-plan.md) for scope, milestones, completion criteria, and open decisions. The plan describes goals: check the current code, tests, and evidence before claiming that something has been implemented or validated.
+
+Write all code and project documentation in English, including this file, `CLAUDE.md`, and the implementation plan.
+
+## Commits
+
+When committing, use microcommits: keep each commit focused on one coherent, reviewable change and include the related work needed for it to make sense. Use [Conventional Commits](https://www.conventionalcommits.org/) messages in English, such as `docs: explain project goals` or `fix(generator): reject existing destinations`. Preserve unrelated changes and run checks appropriate to each change. Commit only when requested or otherwise authorized.
+
+## Work and decisions
+
+- Stay within the request and the relevant milestone; clarify requirements that block a decision and continue with independent work.
+- Prefer the simplest solution that meets the requirements, including necessary error handling and verification. Evaluate existing capabilities before adding abstractions or dependencies.
+- For significant technical decisions, consider at least one real alternative, consult primary sources, and record the context, choice, consequences, and conditions for revisiting it. For performance or feasibility claims, measure or prototype when appropriate and document the limits.
+- Evaluate external dependencies, tools, and skills: examine their necessity, origin, maintenance, transitive dependencies, and executed code or scripts where relevant.
+- Use deterministic scripts and tools for calculations, filtering, and repetitive checks; retain enough information to verify the results.
+- Record useful decisions and evidence close to the work, without creating extensive documentation that merely repeats the code. Update instructions when they no longer reflect the project.
+
+## Skills
+
+Claude and Codex should use their own available skill catalogs, including project, personal, system, and plugin skills exposed by their respective environments. Discover skills by name and description rather than assuming the two catalogs, installations, or copies are identical. Local personal skills may be found under `~/.claude/skills/`, `~/.codex/skills/`, or `~/.agents/skills/` as appropriate; respect the agent's discovery and precedence rules, and use the skill actually available to that agent. Plugin and system skills may live elsewhere or require their own tools. These locations are hints, not a requirement to install or copy anything.
+
+For every task, use `ponytail` when available, regardless of task type, to consider the simplest solution that fully meets the request. Read its `SKILL.md` before applying it. If it is unavailable, state that and apply its simplicity principle manually.
+
+For each request, also check the available skill descriptions and this routing table. Use a named skill when explicitly requested; otherwise select the smallest relevant set beyond `ponytail` whose actual scope matches the work. Read each selected skill's `SKILL.md` using the mechanism provided by the environment before applying it. Follow applicable skill instructions unless they conflict with the user's request or higher-priority instructions. If another skill is unavailable, say so when it is necessary to the task and apply its method manually where useful. Do not load every skill or assume a name alone establishes its current behavior.
+
+| Task | Suggested skill |
+| --- | --- |
+| Every task: seek the simplest complete solution | `ponytail` |
+| Refactor while preserving behavior | `principled-refactoring` |
+| Assess algorithms, data structures, or performance | `algorithmic-project-review` |
+| Research a decision or investigate a claim in depth | `skeptical-research` |
+| Critically review an AI-generated artifact | `anti-ai-mediocrity` |
+| Analyze architecture, reliability, security, and implementation broadly | `software-project-analysis` |
+| Evaluate product readiness, adoption, and user value | `software-product-review` |
+| Audit GitHub repository health and maintenance | `github-project-health` |
+| Triage a reported bug or GitHub issue without accepting its diagnosis | `iss-audit` |
+| Review a pull request or commit range before merge | `pr-audit` |
+| Audit the provenance and licensing of ported code | `port-provenance` |
+| Create or revise a product-facing README | `product-readme` |
+| Quantify an ambitious product or project vision | `quantify-ambition` |
+| Turn a programming task into a learning exercise when requested | `learn-from-work` |
+| Improve AI-sounding prose while preserving meaning and voice | `humanizer` |
+| Give minimal, explained corrections to the user's English | `preserve-my-english` |
+| Evaluate a blog post through reader perspectives | `blog-reader-panel` |
+| Modify Omarchy desktop configuration or files under `~/.config/` | `omarchy` |
+| Diagnose a crash with a systemd core dump | `omarchy-diagnose-crash` |
+| Create, review, or validate an OmaStore manifest | `omastore-manifest` |
+| Check OmaStore installation compatibility | `omastore-check` |
+
+The following workflows require the corresponding user request; their presence in this table does not authorize their external effects:
+
+| Requested task | Skill |
+| --- | --- |
+| Resolve approved GitHub tickets through implementation and closure | `github-resolution` |
+| Consolidate eligible Dependabot updates | `pr-bump` |
+| Cut or publish a release | `release` |
+| Set up release packaging for OmaStore | `omastore-release` |
+| Consult multiple AI providers or a named second opinion | `claude-council` |
+
+For other tasks, including Omarchy app, game, plugin, theme or upstream work, documents, research, images, and connected services, discover the matching installed or plugin skill by its description. Respect explicit-only invocation and the boundaries stated by each skill. A listed skill may be unavailable or have a different version in another environment; do not claim it ran merely because it is listed here.
+
+Use other skills when relevant or requested. A review skill does not by itself authorize implementation, publication, or other actions outside the request.
+
+## Verification and communication
+
+- Run checks appropriate to the change and report what passed, failed, or could not run. This repository does not yet have established build or test commands; document them when they exist.
+- For high-risk behavior, cover relevant failure cases and, where useful, confirm that tests detect a deliberately introduced defect. A passing test is not comprehensive proof of correctness.
+- Distinguish planned, implemented, tested, measured, and validated work; report the conditions and limits of the evidence.
+- Preserve existing changes and do not overwrite users' projects or files without authorization. Do not publish or deploy automatically as a consequence of an implementation task.
