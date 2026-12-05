@@ -45,6 +45,7 @@ This checklist turns [the implementation plan](implementation-plan.md) and [the 
 - [ ] Demonstrate that a representative integration or authorization test detects a deliberately introduced defect when such behavior exists; restore the code and record the result.
 - [ ] Add CI for the tested stack, including lockfile-based dependency installation, migrations, static analysis, tests, and platform builds where runners permit. Document any GUI or integration checks not run in CI.
 - [ ] Document separately how to configure required checks and branch rules on the selected hosting service; verify the gate actually runs on the relevant commit.
+- [ ] Once `ci` and `conventional commits` checks exist and have run successfully for this repository, require them in the `Protect master` ruleset with strict status checks, as in OmaMovie. Verify that a failing check blocks a pull request before claiming the gate works.
 - [ ] Add proportionate dependency and secret checks; document coverage and limitations. Add authentication, cross-account tests, billing, and privacy-specific checks when those features and requirements exist.
 
 **Done when:** checks can be reproduced, exercised failures are observed, and claims about agent and platform support match recorded evidence.
