@@ -8,6 +8,14 @@ Read [Docs/implementation-plan.md](Docs/implementation-plan.md) for scope, miles
 
 Write all code and project documentation in English, including this file, `CLAUDE.md`, and the implementation plan.
 
+## Source of truth and completion
+
+Load context progressively: start with this guide, then the relevant skill and plan, affected code and tests, and supporting decisions or evidence as needed. For changing facts, prefer current code and relevant tests, then accepted decisions and dated evidence, over plans and general instructions. Resolve conflicts by checking the implementation and correcting stale documentation; a decision record does not prove that it was implemented.
+
+Use status terms precisely: **planned** is intended work; **implemented** is connected code; **tested** has relevant tests; **measured** has reproducible measurements; **validated** has a declared scenario and recorded outcome; **supported** is a bounded commitment backed by suitable evidence. State the conditions and gaps behind each claim.
+
+A change is complete when its behavior and relevant error paths have proportional checks, affected integration checks pass, documentation describes the resulting scope accurately, and unverified claims or blocked checks are reported. Apply the same review to agent-written and human-written code. Challenge a proposed approach when evidence contradicts it, and explain why.
+
 ## Commits
 
 When committing, use microcommits: keep each commit focused on one coherent, reviewable change and include the related work needed for it to make sense. Use [Conventional Commits](https://www.conventionalcommits.org/) messages in English, such as `docs: explain project goals` or `fix(generator): reject existing destinations`. Preserve unrelated changes and run checks appropriate to each change. Commit only when requested or otherwise authorized.
