@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Installs the Android SDK into your home, only after you agree to its terms.
+# Google's current tool installs without prompting and records the license
+# itself, so this script has to ask before calling it.
+set -euo pipefail
+
+if [ ! -t 0 ]; then
+  echo "saasdevbox-android-setup: run it in a terminal, so that you can answer." >&2
+  exit 1
+fi
+cat <<'TERMS'
+This downloads Google's Android SDK. Installing it accepts the
+Android Software Development Kit License Agreement:
+
+  https://developer.android.com/studio/terms
+
+Read it first. Type "accept" to agree and install; anything else cancels.
+TERMS
+read -r -p "> " answer
+if [ "$answer" != accept ]; then
+  echo "Nothing was installed."
+  exit 1
+fi
+
+sdk=${ANDROID_HOME:-$HOME/Android/Sdk}
+mkdir -p "$sdk"
+# Flutter's Gradle build fetches the platform, build tools and NDK it needs.
+/opt/android-cmdline-tools/bin/sdkmanager --sdk_root="$sdk" "platform-tools" "cmdline-tools;latest"
+flutter config --android-sdk "$sdk"
+flutter doctor

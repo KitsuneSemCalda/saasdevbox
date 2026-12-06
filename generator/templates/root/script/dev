@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Starts the database server and the API, then runs the app. Closing the app or
+# pressing q or Ctrl+C stops the API, and the database server if this script
+# started it and no other script/dev is using it. API_PORT changes the port.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+root=$PWD
+port=${API_PORT:-3000}
+url=http://127.0.0.1:$port
+server=
+started_database=
+
+stop() {
+  trap '' INT TERM HUP # Do not interrupt the cleanup.
+  if [ -n "$server" ]; then
+    kill "$server" 2>/dev/null || true
+    wait "$server" 2>/dev/null || true
+  fi
+  # The exclusive lock is only granted when no other script/dev holds the shared one.
+  if [ -n "$started_database" ] && flock -n -x 8; then
+    saasdevbox-db stop __DATABASE__ || true
+  fi
+}
+trap stop EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+
+if curl -s -o /dev/null "$url/up"; then
+  echo "dev: something already listens on $url; set API_PORT to another port" >&2
+  exit 1
+fi
+
+mkdir -p "$HOME/.saasdevbox"
+exec 8>>"$HOME/.saasdevbox/dev-__DATABASE__.lock"
+flock -s 8
+if ! saasdevbox-db status __DATABASE__ >/dev/null; then
+  started_database=yes
+  saasdevbox-db start __DATABASE__
+fi
+
+(cd api && { bundle check >/dev/null || bundle install; } && bin/rails db:prepare) 8>&-
+(cd api && exec bin/rails server -b 127.0.0.1 -p "$port" -P "$root/api/tmp/pids/dev.pid") 8>&- &
+server=$!
+for _ in $(seq 100); do
+  curl -sf -o /dev/null "$url/up" && break
+  kill -0 "$server" 2>/dev/null || break
+  sleep 0.2
+done
+if ! kill -0 "$server" 2>/dev/null || ! curl -sf -o /dev/null "$url/up"; then
+  echo "dev: the API did not start" >&2
+  exit 1
+fi
+
+cd app
+flutter run -d linux --dart-define=API_URL="$url" 8>&-
