@@ -90,7 +90,7 @@ Distrobox stays. This is a documentary comparison; nothing was measured. Revisit
 
 - CLI: `saasdevbox new NAME [--dir PARENT] [--database postgresql|mysql]`. The only generated platform is Linux desktop, so there is no platform option yet.
 - Implementation: a Ruby script using only the standard library, which the box already provides.
-- Distribution: as source. The repository ships the box description and the generator, never a built image; each user builds locally, which copies the generator into the image and puts it on `PATH`. Updating means pulling the repository and rebuilding.
+- Distribution: as source. The repository ships the box description and the generator, never a built image; each user builds locally, which copies the generator into the image and puts it on `PATH`. Updating means pulling the repository and rebuilding. Since 2026-12-06 `box/saasdevbox-host` wraps these steps (tested with stub `podman` and `distrobox` only), and `packaging/arch/PKGBUILD` installs it on Arch (built, not installed). Still no image is published.
 - Layout of a generated project: `api/` (Rails), `app/` (Flutter), `README.md`, `AGENTS.md` and `CLAUDE.md` at the root.
 - Names: `^[a-z][a-z0-9_]*$`, at most 50 characters, excluding names that Dart or Rails reserve.
 - Approach: a thin wrapper that runs `rails new --api` and `flutter create`, then overlays a few files.
