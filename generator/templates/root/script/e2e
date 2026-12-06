@@ -9,8 +9,10 @@ url=http://127.0.0.1:$port
 server=
 
 export RAILS_ENV=test
-# A database of its own, so a failed run cannot leave rows behind for `bin/rails test`.
-export TEST_DATABASE=__NAME___e2e
+# A database of its own for each run, so concurrent runs and a failed run cannot
+# touch each other's data or the one `bin/rspec` uses.
+export TEST_DATABASE=__NAME___e2e_$(od -An -N6 -tx1 /dev/urandom | tr -d ' \n')
+owned=
 # Locally, start the box's server. CI provides its own and sets PGHOST or DB_HOST.
 if [ -z "${PGHOST:-}${DB_HOST:-}" ]; then
   saasdevbox-db start __DATABASE__
@@ -23,7 +25,16 @@ stop() {
     server=
   fi
 }
-trap stop EXIT
+# Drops only the database this run created: `owned` is set after the name was
+# checked to be unused and creation succeeded.
+cleanup() {
+  stop
+  if [ -n "$owned" ]; then
+    (cd "$root/api" && bin/rails db:drop) || echo "e2e: could not drop $TEST_DATABASE; drop it by hand" >&2
+  fi
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
 
 start() {
   if curl -s -o /dev/null "$url/up"; then
@@ -45,7 +56,15 @@ phase() {
     --dart-define=API_URL="$url" --dart-define=E2E_PHASE="$1")
 }
 
-(cd api && bin/rails db:create db:schema:load)
+# Connecting succeeds only if the database already exists; then it is not ours.
+# (`db:version` is no test: it reports version 0 for a missing database.)
+if (cd api && bin/rails runner 'ActiveRecord::Base.connection.execute("select 1")' >/dev/null 2>&1); then
+  echo "e2e: database $TEST_DATABASE already exists; not touching it" >&2
+  exit 1
+fi
+(cd api && bin/rails db:create)
+owned=1
+(cd api && bin/rails db:schema:load)
 start
 phase create
 stop
@@ -53,5 +72,4 @@ start
 phase read
 stop
 phase down
-(cd api && bin/rails db:schema:load)
 echo "e2e: passed"

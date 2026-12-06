@@ -11,7 +11,7 @@ script/dev                  # database server, API and app
 API_PORT=3001 script/dev    # when port 3000 is taken
 ```
 
-Close the app, or press `q` or Ctrl+C, to stop. The API is stopped; the database server is stopped only if this command started it and no other `script/dev` is using it. A server started by hand is left running. If you run another project by hand against a server that `script/dev` started, that project loses it when `script/dev` exits.
+Close the app, or press `q` or Ctrl+C, to stop. The API is stopped; the database server is stopped by the last `script/dev` to leave, and only if a `script/dev` started it. A server that was already running is left running. If you run another project by hand against a server that `script/dev` started, that project loses it when `script/dev` exits.
 
 The project directory is a new git repository with nothing committed.
 
@@ -23,7 +23,7 @@ saasdevbox-db start __DATABASE__                  # `mysql` means MariaDB
 (cd app && flutter pub get)
 ```
 
-The database is `__DATABASE__`, served inside the box over a Unix socket (`mysql` means MariaDB, which is not identical to Oracle's MySQL). Data lives in `~/.saasdevbox/` and is shared by every project in the box: database names come from the project name, so the generator refuses a name whose databases already exist. Deleting a project directory leaves its databases; remove them with `saasdevbox-db drop __DATABASE__ __NAME___development` (also `_test` and `_e2e`). Stop the server with `saasdevbox-db stop __DATABASE__`. Production reads `DATABASE_URL`.
+The database is `__DATABASE__`, served inside the box over a Unix socket (`mysql` means MariaDB, which is not identical to Oracle's MySQL). Data lives in `~/.saasdevbox/` and is shared by every project in the box: database names come from the project name, so the generator refuses a name whose databases already exist. Deleting a project directory leaves its databases; remove them with `saasdevbox-db drop __DATABASE__ __NAME___development` (also `_test`). `script/e2e` creates and drops its own database, named `__NAME___e2e_` plus a random suffix; a run killed outright can leave one behind, so drop it by hand. Stop the server with `saasdevbox-db stop __DATABASE__`. Production reads `DATABASE_URL`.
 
 ## Run by hand
 
@@ -53,14 +53,14 @@ It is built against the box's Arch Linux libraries, so expect it to **fail on di
 ## Check
 
 ```sh
-(cd api && bin/rails test && bin/rubocop && bin/brakeman --no-pager && bin/bundler-audit check --update)
-(cd app && flutter analyze && flutter test && flutter build linux)
+(cd api && bin/checks)           # every API check, in order
+(cd app && tool/checks && flutter build linux)   # every app check, then the build
 script/e2e                       # client to live API; needs a display
 ```
 
 CI runs the same checks and a secret scan (`.github/workflows/ci.yml`); to make it block merges, see `docs/branch-rules.md`. What blocks, and how to record an exception, is in `docs/checks.md`.
 
-The secret scan matches known patterns only, and `bundler-audit` covers Ruby gems only: Dart packages have no equivalent advisory gate here. Toolchain versions are recorded in `api/.ruby-version`, `api/Gemfile.lock`, `app/pubspec.lock` and the workflow.
+The secret scan matches known patterns only, and `bundler-audit` covers Ruby gems only: Dart packages have no equivalent advisory gate here. The API's gems, the app's packages and the ones left out are listed in `docs/tools.md`. Toolchain versions are recorded in `mise.toml` (checksums in `mise.lock`), `api/.ruby-version`, `api/Gemfile.lock`, `app/pubspec.lock` and the workflow.
 
 ## Updating
 
