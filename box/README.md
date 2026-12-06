@@ -36,10 +36,13 @@ Without the package, run the same script from a clone: `box/saasdevbox-host setu
 | Command | What it does |
 | --- | --- |
 | `doctor` | Checks the host against the requirements |
+| `up` | `doctor`, then `setup`, then `android`, in one go. It does not start the emulator |
 | `setup` | Builds the image and creates the box |
 | `enter` | Opens a shell in the box |
 | `run -- CMD...` | Runs a command in the box, in the current directory |
 | `new NAME [options]` | Creates a project from the host; same options as `saasdevbox new` |
+| `android` | Installs the Android SDK, emulator and system image in the box; asks you to accept Google's terms first |
+| `emulator [start [--headless] \| stop \| status]` | Starts, stops or checks the Android emulator, only when you ask. Inside the box the same thing is `saasdevbox-emulator start` |
 | `update` | Rebuilds and recreates the box, keeping the previous image as `saasdevbox:previous` |
 | `remove` | Deletes the box and its images, including `saasdevbox:previous`, keeping the box home and its databases |
 
@@ -68,7 +71,7 @@ The base image uses a dated package snapshot, so a package you add comes from th
 
 ### Status
 
-Tested with stub `podman` and `distrobox` (`test/host_test.sh`) and, on one real host (Arch, Podman 6.2.1, Distrobox 1.8.2.5, Intel GPU), by running `doctor`, `setup`, `update`, `new`, `run`, an `extra.Containerfile` layer, `remove`, the emulator (headless and with a window) and an Android debug build. `test/android_test.sh` runs the Android setup in a pseudo-terminal with a stub `sdkmanager`; with `LIVE=1` inside the box it also checks every package ID against the real `sdkmanager --list` and that `flutter doctor` accepts the toolchain. Not run end to end: `up`, and the accept path with the real `sdkmanager` (a refusal was run for real; accepting means agreeing to Google's terms, which is yours to do). The package was built and its file layout checked, but not installed. `box/distrobox.ini` is only used by the manual steps below; the script writes its own manifest from your settings.
+Tested with stub `podman` and `distrobox` (`test/host_test.sh`) and, on one real host (Arch, Podman 6.2.1, Distrobox 1.8.2.5, Intel GPU), by running `doctor`, `setup`, `update`, `new`, `run`, an `extra.Containerfile` layer, `remove`, the emulator (headless and with a window) and an Android debug build. `test/android_test.sh` runs the Android setup in a pseudo-terminal with a stub `sdkmanager`; with `LIVE=1` inside the box it also checks every package ID against the real `sdkmanager --list` and that `flutter doctor` accepts the toolchain. Not run end to end: `up` (its steps were run one by one), and the accept path with the real `sdkmanager` (a refusal was run for real; accepting means agreeing to Google's terms, which is yours to do). The package was built and its file layout checked, but not installed. `box/distrobox.ini` is only used by the manual steps below; the script writes its own manifest from your settings.
 
 The first start of a new box runs `pacman` and can fail on a slow mirror; `setup` and `update` retry it three times. Commands run in the box through a login shell, because `GEM_HOME` and `CHROME_EXECUTABLE` come from `/etc/profile.d`.
 

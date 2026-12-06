@@ -63,6 +63,10 @@ check "emulator defaults to start" 0 "bash saasdevbox-emulator start" env BOX_EX
 check "emulator passes arguments" 0 "bash saasdevbox-emulator start --headless" env BOX_EXISTS=1 bash "$script" emulator start --headless
 check "emulator without a box" 1 "setup' first" bash "$script" emulator stop
 check "up stops when the host check fails" 1 "FAIL  disk" env FREE_KB=1000 bash "$script" up
+# Regression: `up` used to open the emulator window, which takes screen and 3 GB of RAM.
+check "up installs Android but does not start the emulator" 0 "emulator start (or, inside the box" env BOX_EXISTS=1 bash "$script" up
+called "bash saasdevbox-android-setup --emulator"
+not_called "saasdevbox-emulator start"
 not_called "podman build"
 check "update replaces the box" 0 "assemble create --replace --file" env BOX_EXISTS=1 bash "$script" update
 called "podman tag localhost/saasdevbox:latest localhost/saasdevbox:previous"
