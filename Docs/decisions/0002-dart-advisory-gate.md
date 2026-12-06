@@ -1,6 +1,6 @@
 # Dart advisory gate
 
-Date: 2026-12-05. Status: **proposed, not adopted**. No workflow or generated project runs it.
+Date: 2026-12-05. Status: **adopted on 2026-12-06** at the maintainer's request, in the generated CI only (see [0004](0004-flutter-quality-tools.md)). It has not run on GitHub. Below is the original proposal and its observations.
 
 ## Proposal
 
@@ -25,7 +25,7 @@ OSV-Scanner 2.7.1 (Google release, SHA-256 `fb7dab19a8bd9bbe5c3189f09d4b7ee1820c
 
 With the service unreachable, OSV-Scanner still prints "Total 0 packages affected": only its exit status is reliable.
 
-Exceptions: an `[[IgnoredVulns]]` entry with `id`, `reason` and a future `ignoreUntil` gave exit 0 and printed the reason; a past date gave exit 1. The tool reports `ignoreUntil` as deprecated in favor of `effectiveUntil`, which was not tried. Unlike the other tools in the generated `docs/checks.md`, the expiry is enforced.
+Exceptions: an `[[IgnoredVulns]]` entry with `id`, `reason` and a future `ignoreUntil` gave exit 0 and printed the reason; a past date gave exit 1. The tool reports `ignoreUntil` as deprecated in favor of `effectiveUntil`, which was not tried. The current generated API checks separately inspect recognized bundler-audit review dates; that does not establish that all exceptions have valid dates or have been reviewed.
 
 ## Coverage and data
 

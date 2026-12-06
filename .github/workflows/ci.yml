@@ -8,35 +8,40 @@ on:
 permissions:
   contents: read
 
+env:
+  # mise refuses any tool that mise.lock does not cover, and checks its checksum.
+  MISE_LOCKED: "true"
+
 jobs:
   ci:
     name: ci
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    env:
-      GITLEAKS_VERSION: 8.30.1
-      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
 
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+
       - name: Secret scan
         run: |
-          cd "$RUNNER_TEMP"
-          curl -fsSLo gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v$GITLEAKS_VERSION/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
-          echo "$GITLEAKS_SHA256  gitleaks.tar.gz" | sha256sum -c -
-          tar -xzf gitleaks.tar.gz gitleaks
           # gitleaks exits 0 when there is no repository or commit to scan.
-          git -C "$GITHUB_WORKSPACE" rev-parse -q --verify HEAD >/dev/null
-          ./gitleaks git --redact "$GITHUB_WORKSPACE"
+          git rev-parse -q --verify HEAD >/dev/null
+          gitleaks git --redact "$GITHUB_WORKSPACE"
 
       - name: Test the host script
         run: test/host_test.sh
 
       - name: Test the Android setup script
         run: test/android_test.sh
+
+      - name: Test the script/dev database lifecycle
+        run: test/dev_test.sh
+
+      - name: Test the script/e2e database ownership
+        run: test/e2e_test.sh
 
       - name: Build the box
         run: |
