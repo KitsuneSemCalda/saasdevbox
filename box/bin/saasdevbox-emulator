@@ -11,7 +11,12 @@ avd=${SAASDEVBOX_AVD:-saasdevbox}
 gpu=${SAASDEVBOX_EMULATOR_GPU:-auto}
 log=${TMPDIR:-/tmp}/saasdevbox-emulator.log
 boot_timeout=${SAASDEVBOX_EMULATOR_TIMEOUT:-300}
-adb=$sdk/platform-tools/adb
+adb_bin=$sdk/platform-tools/adb
+# Our emulator gets a fixed console port, so its serial is known and every adb
+# call names it: another emulator or a phone on the same adb server is left alone.
+port=${SAASDEVBOX_EMULATOR_PORT:-5554}
+serial=emulator-$port
+adb() { "$adb_bin" -s "$serial" "$@"; }
 
 die() { echo "saasdevbox-emulator: $*" >&2; exit 1; }
 
@@ -29,7 +34,17 @@ SAASDEVBOX_EMULATOR_GPU=swiftshader_indirect saasdevbox-emulator start
 TEXT
 }
 
-booted() { [ "$("$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; }
+booted() { [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; }
+
+# 0: our virtual device is on the serial; 1: nothing is; otherwise stops, because
+# something else (another AVD, a phone) is using it.
+ours() {
+  adb get-state >/dev/null 2>&1 || return 1
+  local name
+  name=$(adb emu avd name 2>/dev/null | head -n 1 | tr -d '\r')
+  [ "$name" = "$avd" ] ||
+    die "$serial is in use by another device (${name:-unknown}). Set SAASDEVBOX_EMULATOR_PORT to a free even port between 5554 and 5584."
+}
 
 preflight() {
   local imgdir="$sdk/$image"
@@ -52,31 +67,32 @@ case "${1:-}" in
     headless=()
     case "${2:-}" in "") ;; --headless) headless=(-no-window -no-audio) ;; *) usage >&2; exit 2 ;; esac
     preflight
-    if "$adb" get-state >/dev/null 2>&1 && booted; then echo "An emulator is already running."; exit 0; fi
+    if ours && booted; then echo "The emulator is already running as $serial."; exit 0; fi
     if ! "$sdk/cmdline-tools/latest/bin/avdmanager" list avd -c | grep -qx "$avd"; then
       echo "Creating the virtual device '$avd'..."
       # "no" declines the custom hardware profile prompt.
       echo no | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd -n "$avd" -k "${image//\//;}" -d pixel_6 >/dev/null
     fi
     echo "Starting the emulator (log: $log)..."
-    nohup "$sdk/emulator/emulator" -avd "$avd" -gpu "$gpu" -no-snapshot-save "${headless[@]}" >"$log" 2>&1 &
+    nohup "$sdk/emulator/emulator" -avd "$avd" -port "$port" -gpu "$gpu" -no-snapshot-save "${headless[@]}" >"$log" 2>&1 &
     pid=$!
-    "$adb" start-server >/dev/null
+    "$adb_bin" start-server >/dev/null
     for _ in $(seq "$boot_timeout"); do
       if ! kill -0 "$pid" 2>/dev/null; then
         tail -n 15 "$log" >&2
         die "the emulator exited. See the log above; try SAASDEVBOX_EMULATOR_GPU=swiftshader_indirect."
       fi
       if booted; then
-        echo "Ready. Run an app on it with: flutter run -d emulator-5554"
+        echo "Ready. Run an app on it with: flutter run -d $serial"
         exit 0
       fi
       sleep 1
     done
     die "Android did not finish booting in ${boot_timeout}s; the emulator is still running (log: $log)."
     ;;
-  stop) "$adb" emu kill >/dev/null 2>&1 && echo "Stopped." || echo "No emulator is running." ;;
-  status) "$adb" devices ;;
+  stop)
+    if ours; then adb emu kill >/dev/null 2>&1 && echo "Stopped $serial." || die "could not stop $serial"; else echo "No emulator is running on $serial."; fi ;;
+  status) "$adb_bin" devices; echo "saasdevbox emulator: $serial" ;;
   -h|--help|help) usage ;;
   *) usage >&2; exit 2 ;;
 esac

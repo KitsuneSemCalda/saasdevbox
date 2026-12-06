@@ -5,13 +5,17 @@ set -euo pipefail
 
 usage() {
   echo "Usage: saasdevbox-db start|stop|status postgresql|mysql" >&2
-  echo "       saasdevbox-db exists|create|drop postgresql|mysql DATABASE" >&2
+  echo "       saasdevbox-db exists postgresql|mysql DATABASE" >&2
+  echo "       saasdevbox-db create|drop postgresql|mysql DATABASE [TOKEN]" >&2
+  echo "  With a TOKEN, create records it in the database and drop removes only a database that carries it" >&2
+  echo "  (exit 3 otherwise), so a database that was replaced since is not dropped." >&2
   exit 64
 }
 [ $# -ge 2 ] || usage
-action=$1 engine=$2 database=${3:-}
+action=$1 engine=$2 database=${3:-} token=${4:-}
 case $action in
-  exists | create | drop) [[ $# = 3 && $database =~ ^[a-z0-9_]+$ ]] || usage ;;
+  exists) [[ $# = 3 && $database =~ ^[a-z0-9_]+$ ]] || usage ;;
+  create | drop) [[ $# -ge 3 && $# -le 4 && $database =~ ^[a-z0-9_]+$ && $token =~ ^[A-Za-z0-9]*$ ]] || usage ;;
   *) [ $# = 2 ] || usage ;;
 esac
 
@@ -32,7 +36,11 @@ case $engine in
     stop() { pg_ctl -D "$data" -m fast -w stop >/dev/null; }
     query() { psql -h "$run" -d postgres -v ON_ERROR_STOP=1 -tAc "$1"; }
     find_sql="select datname from pg_database where datname = '$database'"
-    create() { createdb -h "$run" "$database"; }
+    create() {
+      createdb -h "$run" "$database"
+      [ -z "$token" ] || query "comment on database \"$database\" is 'saasdevbox:$token'" >/dev/null
+    }
+    owner() { query "select shobj_description(oid, 'pg_database') from pg_database where datname = '$database'"; }
     drop() { dropdb -h "$run" --if-exists "$database"; }
     ;;
   mysql) # MariaDB
@@ -40,7 +48,7 @@ case $engine in
     socket=$run/mysql.sock
     running() { mariadb-admin --no-defaults --socket="$socket" -u root ping >/dev/null 2>&1; }
     start() {
-      [ -d "$data/mysql" ] || mariadb-install-db --no-defaults --datadir="$data" \
+      [ -d "$data/mysql" ] || mariadb-install-db --no-defaults --basedir=/usr --datadir="$data" \
         --auth-root-authentication-method=normal --skip-test-db >/dev/null
       nohup mariadbd --no-defaults --datadir="$data" --socket="$socket" --skip-networking \
         --pid-file="$run/mysql.pid" >"$state/mysql.log" 2>&1 9>&- &
@@ -54,7 +62,8 @@ case $engine in
     stop() { mariadb-admin --no-defaults --socket="$socket" -u root shutdown; }
     query() { mariadb --no-defaults --socket="$socket" -u root -N -e "$1"; }
     find_sql="select schema_name from information_schema.schemata where schema_name = '$database'"
-    create() { query "create database \`$database\`"; }
+    create() { query "create database \`$database\`${token:+ comment 'saasdevbox:$token'}"; }
+    owner() { query "select schema_comment from information_schema.schemata where schema_name = '$database'"; }
     drop() { query "drop database if exists \`$database\`"; }
     ;;
   *) usage ;;
@@ -64,14 +73,22 @@ case $action in
   start) # Locked, so that concurrent callers do not initialize or start the server twice.
     exec 9>"$state/$engine.lock"
     flock 9
-    running || start
-    echo "$engine is running" ;;
+    # Says which happened, so a caller can tell whether it started the server.
+    if running; then echo "$engine is already running"; else start; echo "$engine started"; fi ;;
   stop) if running; then stop; fi; echo "$engine is stopped" ;;
   status) if running; then echo "$engine is running"; else echo "$engine is stopped"; exit 3; fi ;;
   exists) # 0: it exists; 1: it does not; 2: could not tell.
     found=$(query "$find_sql") || exit 2
     [ -n "$found" ] ;;
-  create) create ;; # Fails if the database already exists.
-  drop) drop ;;
+  create) # Fails if the database already exists. Serialized with other helper calls.
+    exec 9>"$state/$engine.lock"; flock 9
+    create ;;
+  drop)
+    exec 9>"$state/$engine.lock"; flock 9
+    if [ -n "$token" ] && [ "$(owner)" != "saasdevbox:$token" ]; then
+      echo "saasdevbox-db: $database is not the database that carried this token; left in place" >&2
+      exit 3
+    fi
+    drop ;;
   *) usage ;;
 esac
