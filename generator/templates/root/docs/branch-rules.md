@@ -7,4 +7,12 @@ The workflow in `.github/workflows/ci.yml` reports a result. It does not block a
 3. Require a pull request, block force pushes and deletion, and require the status check `ci` with branches up to date.
 4. Verify the gate: open a pull request with a deliberately failing test and confirm that it cannot be merged. Check who is allowed to bypass the ruleset.
 
-Required checks and rulesets may depend on your GitHub plan and repository visibility.
+Things that went wrong when this was set up for the box repository that generated this project:
+
+- The workflow file must exist on the branch a pull request targets. A pull request into a branch without it shows no checks and stays blocked, which looks like a working gate but proves nothing.
+- Require the job's `name` (`ci`), not the workflow's.
+- A ruleset lets the repository administrator bypass it by default. Set the bypass to pull requests only, or remove it, or you will not be blocked yourself.
+- Check the gate with a draft pull request that has a failing check, and read its merge state (`gh pr view N --json mergeStateStatus`, expect `BLOCKED`). Do not try to merge it. Close it and delete its branch afterwards.
+- A ruleset can be kept in the repository as JSON and applied with `gh api -X PUT repos/OWNER/REPO/rulesets/ID --input ruleset.json`.
+
+This is the experience from one repository, not a tested procedure for this project. Required checks and rulesets may depend on your GitHub plan and repository visibility.
