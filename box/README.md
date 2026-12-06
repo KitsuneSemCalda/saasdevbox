@@ -4,27 +4,71 @@ This repository distributes the **description** of the box (`Containerfile`, `di
 
 Inputs, versions and limits are in the [pilot definition](../Docs/decisions/0001-pilot.md). Only an x86_64 host is covered.
 
-## Host prerequisites
+## Requirements
 
-- Rootless Podman (tested input: 6.2.1)
-- [Distrobox](https://distrobox.it) (tested: 1.8.2.5), from your distribution: on Arch, `sudo pacman -S distrobox`
-- A graphical session for the Flutter desktop client
-- Network access and at least 15 GB of free disk space (the image is about 8.6 GB)
+| Need | Why | Required |
+| --- | --- | --- |
+| x86_64 Linux host | The only architecture checked | Yes |
+| Rootless Podman (tested: 6.2.1) with subordinate ids for your user in `/etc/subuid` and `/etc/subgid` | Builds and runs the box | Yes |
+| [Distrobox](https://distrobox.it) (tested: 1.8.2.5) | Creates the box and shares your home | Yes |
+| 15 GB free in your home (the image is about 8.6 GB) | Image build | Yes |
+| Network access | Setup and project generation download packages | Yes |
+| A graphical session (Wayland or X11) | The Flutter desktop client | For the client |
+| Access to `/dev/kvm` | The optional Android emulator | No |
+
+On Arch: `sudo pacman -S podman distrobox`. Run `saasdevbox-host doctor` to check all of this and get the fix for each gap; it changes nothing.
 
 ## Install and enter
 
-`saasdevbox-host` checks the host (x86_64, Podman, Distrobox, 15 GB free), builds the image locally and creates the box. The build takes a while and still downloads the packages and tools the Containerfile lists.
+`saasdevbox-host` checks the host, builds the image locally and creates the box. The build takes a while and still downloads the packages and tools the Containerfile lists.
 
 On Arch Linux, including Omarchy, install the package. It is built from the repository's default branch and is not published to the AUR:
 
 ```sh
 git clone https://github.com/KitsuneSemCalda/saasdevbox.git && cd saasdevbox/packaging/arch
 makepkg -si      # installs saasdevbox-host, podman and distrobox
+saasdevbox-host doctor
 saasdevbox-host setup
-saasdevbox-host enter
 ```
 
-Without the package, run the same script from a clone: `box/saasdevbox-host setup`. `update` rebuilds and recreates the box, keeping the previous image as `saasdevbox:previous`. `remove` deletes the box and image but keeps the box home and its databases. Tested with stub `podman` and `distrobox` only (`test/host_test.sh`); the script has not yet driven a real build. The package was built and its file layout checked, but not installed.
+Without the package, run the same script from a clone: `box/saasdevbox-host setup`.
+
+| Command | What it does |
+| --- | --- |
+| `doctor` | Checks the host against the requirements |
+| `setup` | Builds the image and creates the box |
+| `enter` | Opens a shell in the box |
+| `run -- CMD...` | Runs a command in the box, in the current directory |
+| `new NAME [options]` | Creates a project from the host; same options as `saasdevbox new` |
+| `update` | Rebuilds and recreates the box, keeping the previous image as `saasdevbox:previous` |
+| `remove` | Deletes the box and its image, keeping the box home and its databases |
+
+### Settings
+
+`~/.config/saasdevbox/config` holds one `key=value` per line (`#` starts a comment); all keys are optional and an unknown key or value is an error.
+
+```ini
+name=saasdevbox                          # box and image name
+home=~/.local/share/saasdevbox/home      # the box's $HOME: caches, configuration, databases
+projects=~/Projects                      # where `new` creates projects unless you pass --dir
+database=postgresql                      # or mysql; the default for `new`
+```
+
+### Extra packages
+
+To add packages or tools without editing this repository, create `~/.config/saasdevbox/extra.Containerfile`. It is built on top of the base image, and `update` rebuilds it:
+
+```dockerfile
+ARG BASE
+FROM ${BASE}
+RUN pacman -S --noconfirm neovim
+```
+
+The base image uses a dated package snapshot, so a package you add comes from that snapshot, not from current Arch. The extra layer is your responsibility: it is not tested here.
+
+### Status
+
+Tested with stub `podman` and `distrobox` (`test/host_test.sh`), plus `doctor`, a rebuild and the Android SDK install on one real host. `test/android_test.sh` runs the Android setup in a pseudo-terminal with a stub `sdkmanager`; with `LIVE=1` inside the box it also checks every package ID against the real `sdkmanager --list`. The script has not yet driven a real build, a real `run`/`new`, or an extra layer. The package was built and its file layout checked, but not installed. `box/distrobox.ini` is only used by the manual steps below; the script writes its own manifest from your settings.
 
 The manual steps it runs, from the repository root:
 
@@ -43,7 +87,7 @@ flutter doctor
 command -v saasdevbox
 ```
 
-`flutter doctor` is expected to warn about Android and browser toolchains, which the box does not include.
+`flutter doctor` is expected to warn about Android until you run `saasdevbox-host android`. The box ships Chromium (`CHROME_EXECUTABLE=/usr/bin/chromium`) for Flutter web; this is untested on a real build, including whether Chromium's sandbox starts in the box. The host's Chrome is not used: `distrobox-host-exec` failed with exit 127 and no message when tried.
 
 ## Create a project
 
@@ -77,7 +121,7 @@ Servers listen on Unix sockets in `~/.saasdevbox/run` only, without passwords. T
 ## Other targets
 
 - **AppImage:** `script/appimage` in a generated project. Expect it not to run on distributions older than the box's libraries.
-- **Android:** `saasdevbox-android-setup` (in a terminal) shows Google's terms and installs the SDK only if you type `accept`. Add `--emulator` to also install the emulator and a system image (override with `ANDROID_SYSTEM_IMAGE`). Tested only up to the question: refusal and non-interactive runs install nothing; the install path and the default image are unverified. Generated projects have no Android platform; add it with `flutter create --platforms=android .` in `app/`.
+- **Android:** `saasdevbox-android-setup` (in a terminal) shows Google's terms and installs the SDK only if you type `accept`. Add `--emulator` to also install the emulator and a system image (override with `ANDROID_SYSTEM_IMAGE`). Tested only up to the question: refusal and non-interactive runs install nothing; the SDK, platforms 35 and 36, build tools, the emulator and the image `system-images/android-35/google_apis/x86_64` install, and `flutter doctor` then reports no issues; `saasdevbox-emulator start --headless`, `status` and `stop` work on one real host (KVM, headless). The windowed emulator and GPU modes are unverified. The packages and versions above match Flutter 3.50.2; a newer Flutter may ask for others. The old `;` form is still accepted in `ANDROID_SYSTEM_IMAGE`. Generated projects have no Android platform; add it with `flutter create --platforms=android .` in `app/`.
 - **Windows:** `saasdevbox-wine program.exe` runs Windows programs with Proton-GE. Building a Flutter Windows app here does not work and is not set up.
 
 ## Files and persistence

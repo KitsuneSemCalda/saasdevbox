@@ -76,6 +76,13 @@ RUN curl -fsSL -o /tmp/proton.tar.gz "https://github.com/GloriousEggroll/proton-
     && mkdir /opt/proton-ge && tar -xzf /tmp/proton.tar.gz -C /opt/proton-ge --strip-components=1 \
     && rm /tmp/proton.tar.gz
 
+# Chromium is what `flutter run -d chrome` and Flutter web need; the host's
+# Chrome cannot be used from the box (distrobox-host-exec fails here).
+RUN pacman -S --noconfirm --needed chromium && pacman -Scc --noconfirm
+
+# The Android emulator's QEMU needs these two and does not bundle them.
+RUN pacman -S --noconfirm --needed libxkbfile libbsd && pacman -Scc --noconfirm
+
 COPY box/bin/ /usr/local/bin/
 COPY box/profile.sh /etc/profile.d/saasdevbox.sh
 ENV PATH=/opt/flutter/bin:$PATH

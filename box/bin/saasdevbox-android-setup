@@ -5,14 +5,16 @@
 set -euo pipefail
 
 # --emulator also installs the emulator and one system image. Override the
-# image with ANDROID_SYSTEM_IMAGE; the default is not yet checked on a real run.
+# image with ANDROID_SYSTEM_IMAGE. sdkmanager 24 lists packages as
+# system-images/android-35/google_apis/x86_64; the old ";" form is converted.
 emulator=false
 case "${1:-}" in
   "") ;;
   --emulator) emulator=true ;;
   *) echo "usage: saasdevbox-android-setup [--emulator]" >&2; exit 2 ;;
 esac
-image=${ANDROID_SYSTEM_IMAGE:-system-images;android-35;google_apis;x86_64}
+image=${ANDROID_SYSTEM_IMAGE:-system-images/android-35/google_apis/x86_64}
+image=${image//;//}
 
 if [ ! -t 0 ]; then
   echo "saasdevbox-android-setup: run it in a terminal, so that you can answer." >&2
@@ -33,12 +35,16 @@ if [ "$answer" != accept ]; then
 fi
 
 sdk=${ANDROID_HOME:-$HOME/Android/Sdk}
+sdkmanager=${SAASDEVBOX_SDKMANAGER:-/opt/android-cmdline-tools/bin/sdkmanager}
 mkdir -p "$sdk"
-# Flutter's Gradle build fetches the platform, build tools and NDK it needs.
-/opt/android-cmdline-tools/bin/sdkmanager --sdk_root="$sdk" "platform-tools" "cmdline-tools;latest"
+# `flutter doctor` ignores an SDK without a platform and build tools, and
+# Flutter 3.50 asks for platform 36 and build tools 28.0.3 (checked on a real
+# run); Gradle fetches the NDK and anything else on demand.
+"$sdkmanager" --sdk_root="$sdk" "platform-tools" "cmdline-tools/latest" \
+  "platforms/android-35" "platforms/android-36" "build-tools/28.0.3" "build-tools/35.0.0"
 if $emulator; then
   # The emulator needs KVM; check it with the box, not here.
-  /opt/android-cmdline-tools/bin/sdkmanager --sdk_root="$sdk" "emulator" "$image"
+  "$sdkmanager" --sdk_root="$sdk" "emulator" "$image"
 fi
 flutter config --android-sdk "$sdk"
 flutter doctor

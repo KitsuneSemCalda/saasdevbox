@@ -35,6 +35,9 @@ jobs:
       - name: Test the host script
         run: test/host_test.sh
 
+      - name: Test the Android setup script
+        run: test/android_test.sh
+
       - name: Build the box
         run: |
           docker build -t localhost/saasdevbox:latest -f box/Containerfile .
