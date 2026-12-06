@@ -1,0 +1,3 @@
+# The box plus a virtual display, for running the pilot without a desktop session.
+FROM localhost/saasdevbox:latest
+RUN pacman -S --noconfirm --needed xorg-server-xvfb xorg-xauth && pacman -Scc --noconfirm

@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# Runs inside the test image (test/Containerfile) with this repository at /src:
+# CLI tests, then a freshly generated project with all of its checks.
+set -euo pipefail
+
+ruby /src/test/generator_test.rb
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/pilot work XXXXXX") # The spaces are intentional.
+names=()
+cleanup() {
+  # Databases outlive project directories; drop the ones this run created.
+  for entry in "${names[@]}"; do
+    for suffix in development test e2e; do
+      saasdevbox-db drop "${entry%%:*}" "${entry#*:}_$suffix" || true
+    done
+  done
+  rm -rf "$work"
+}
+trap cleanup EXIT
+
+# Runs script/dev in the current project, then closes the app as a user would.
+check_dev() {
+  local database=$1 name=$2 log="$work/dev.log" pid
+  API_PORT=3987 timeout 600 xvfb-run -a script/dev >"$log" 2>&1 &
+  pid=$!
+  for _ in $(seq 600); do
+    # Wait until `flutter run` has attached; closing the app earlier leaves it retrying.
+    grep -q 'Flutter run key commands' "$log" && break
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 0.5
+  done
+  if ! curl -sf -o /dev/null http://127.0.0.1:3987/up || ! pkill -f "bundle/$name\$"; then
+    echo "script/dev did not start the API and the app with $database" >&2
+    cat "$log" >&2
+    return 1
+  fi
+  wait "$pid" || true # `flutter run` reports a lost connection when the app closes.
+  if curl -s -o /dev/null http://127.0.0.1:3987/up; then
+    echo "script/dev left the API running" >&2
+    return 1
+  fi
+}
+for database in ${DATABASES:-postgresql mysql}; do
+  echo "=== $database"
+  name=shop_${database}_$$ # unique, so an earlier run's databases do not collide
+  saasdevbox new "$name" --dir "$work" --database "$database"
+  names+=("$database:$name")
+  cd "$work/$name"
+
+  # A fresh repository with nothing committed, and nothing generated that should not be tracked.
+  [ -d .git ] && ! git rev-parse -q --verify HEAD >/dev/null
+  [ ! -e api/README.md ] && [ ! -e app/README.md ]
+
+  (cd api && bin/rails test && bin/rubocop && bin/brakeman --no-pager -q && bin/bundler-audit)
+  (cd app && flutter analyze && flutter test && flutter build linux)
+  xvfb-run -a script/e2e
+  script/appimage
+  # The app must still be running when the timeout ends it (status 124).
+  status=0
+  APPIMAGE_EXTRACT_AND_RUN=1 timeout 8 xvfb-run -a "dist/$name-x86_64.AppImage" || status=$?
+  [ "$status" = 124 ] || { echo "AppImage exited with status $status" >&2; exit 1; }
+
+  # After logs, builds and packaging: no key, database, log or build output would be tracked.
+  if git ls-files --others --exclude-standard |
+    grep -E '\.(key|pem|sqlite3?|log|AppImage)$|(^|/)(tmp|log|build|dist|\.dart_tool|storage/.+\.db)/|(^|/)\.env'; then
+    echo "these files should be ignored by git" >&2
+    exit 1
+  fi
+
+  # script/dev stops only a database server that it started.
+  saasdevbox-db stop "$database"
+  check_dev "$database" "$name"
+  if saasdevbox-db status "$database"; then
+    echo "script/dev left the server it started running" >&2
+    exit 1
+  fi
+  saasdevbox-db start "$database"
+  check_dev "$database" "$name"
+  saasdevbox-db status "$database"
+done
+
+# Concurrent generation of one name in two places: at most one may own the databases.
+for database in ${DATABASES:-postgresql mysql}; do
+  name=race_${database}_$$
+  mkdir -p "$work/race a" "$work/race b"
+  names+=("$database:$name")
+  saasdevbox new "$name" --dir "$work/race a" --database "$database" >"$work/race-a.log" 2>&1 &
+  first=$!
+  saasdevbox new "$name" --dir "$work/race b" --database "$database" >"$work/race-b.log" 2>&1 &
+  second=$!
+  winners=0
+  wait "$first" && winners=$((winners + 1))
+  wait "$second" && winners=$((winners + 1))
+  projects=$(find "$work/race a" "$work/race b" -mindepth 1 -maxdepth 1 -name "$name" | wc -l)
+  echo "race $database: $winners winner(s), $projects project(s)"
+  [ "$winners" -le 1 ] && [ "$projects" = "$winners" ]
+  if [ "$winners" = 1 ]; then
+    for suffix in development test e2e; do
+      saasdevbox-db exists "$database" "${name}_$suffix"
+    done
+  fi
+done
+
+# The same name must now be refused, with its data left in place.
+for entry in "${names[@]}"; do
+  if saasdevbox new "${entry#*:}" --dir "$work/.." --database "${entry%%:*}"; then
+    echo "generator adopted existing databases" >&2
+    exit 1
+  fi
+  saasdevbox-db exists "${entry%%:*}" "${entry#*:}_development"
+done

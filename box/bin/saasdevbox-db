@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Development database servers for the box. Unix sockets only, in a private
+# directory: no TCP port to clash with the host's, and no password needed.
+set -euo pipefail
+
+usage() {
+  echo "Usage: saasdevbox-db start|stop|status postgresql|mysql" >&2
+  echo "       saasdevbox-db exists|create|drop postgresql|mysql DATABASE" >&2
+  exit 64
+}
+[ $# -ge 2 ] || usage
+action=$1 engine=$2 database=${3:-}
+case $action in
+  exists | create | drop) [[ $# = 3 && $database =~ ^[a-z0-9_]+$ ]] || usage ;;
+  *) [ $# = 2 ] || usage ;;
+esac
+
+state=$HOME/.saasdevbox
+run=$state/run
+umask 077
+mkdir -p "$run"
+chmod 700 "$state" "$run"
+
+case $engine in
+  postgresql)
+    data=$state/postgresql
+    running() { pg_ctl -D "$data" status >/dev/null 2>&1; }
+    start() {
+      [ -f "$data/PG_VERSION" ] || initdb -D "$data" --auth=trust --encoding=UTF8 --locale=C.UTF-8 >/dev/null
+      pg_ctl -D "$data" -l "$state/postgresql.log" -w -o "-k '$run' -c listen_addresses=''" start >/dev/null 9>&-
+    }
+    stop() { pg_ctl -D "$data" -m fast -w stop >/dev/null; }
+    query() { psql -h "$run" -d postgres -v ON_ERROR_STOP=1 -tAc "$1"; }
+    find_sql="select datname from pg_database where datname = '$database'"
+    create() { createdb -h "$run" "$database"; }
+    drop() { dropdb -h "$run" --if-exists "$database"; }
+    ;;
+  mysql) # MariaDB
+    data=$state/mysql
+    socket=$run/mysql.sock
+    running() { mariadb-admin --no-defaults --socket="$socket" -u root ping >/dev/null 2>&1; }
+    start() {
+      [ -d "$data/mysql" ] || mariadb-install-db --no-defaults --datadir="$data" \
+        --auth-root-authentication-method=normal --skip-test-db >/dev/null
+      nohup mariadbd --no-defaults --datadir="$data" --socket="$socket" --skip-networking \
+        --pid-file="$run/mysql.pid" >"$state/mysql.log" 2>&1 9>&- &
+      for _ in $(seq 150); do
+        running && return
+        sleep 0.2
+      done
+      echo "saasdevbox-db: MariaDB did not start; see $state/mysql.log" >&2
+      return 1
+    }
+    stop() { mariadb-admin --no-defaults --socket="$socket" -u root shutdown; }
+    query() { mariadb --no-defaults --socket="$socket" -u root -N -e "$1"; }
+    find_sql="select schema_name from information_schema.schemata where schema_name = '$database'"
+    create() { query "create database \`$database\`"; }
+    drop() { query "drop database if exists \`$database\`"; }
+    ;;
+  *) usage ;;
+esac
+
+case $action in
+  start) # Locked, so that concurrent callers do not initialize or start the server twice.
+    exec 9>"$state/$engine.lock"
+    flock 9
+    running || start
+    echo "$engine is running" ;;
+  stop) if running; then stop; fi; echo "$engine is stopped" ;;
+  status) if running; then echo "$engine is running"; else echo "$engine is stopped"; exit 3; fi ;;
+  exists) # 0: it exists; 1: it does not; 2: could not tell.
+    found=$(query "$find_sql") || exit 2
+    [ -n "$found" ] ;;
+  create) create ;; # Fails if the database already exists.
+  drop) drop ;;
+  *) usage ;;
+esac

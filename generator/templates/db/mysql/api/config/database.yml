@@ -1,0 +1,25 @@
+# Development and test use the box's MariaDB socket (`saasdevbox-db start mysql`).
+# DB_HOST and DB_PASSWORD switch to TCP, as in CI.
+default: &default
+  adapter: trilogy
+  encoding: utf8mb4
+  max_connections: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
+  username: root
+<% if ENV["DB_HOST"] %>
+  host: <%= ENV["DB_HOST"] %>
+  password: <%= ENV["DB_PASSWORD"] %>
+<% else %>
+  socket: <%= File.expand_path("~/.saasdevbox/run/mysql.sock") %>
+<% end %>
+
+development:
+  <<: *default
+  database: __NAME___development
+
+test:
+  <<: *default
+  database: <%= ENV.fetch("TEST_DATABASE", "__NAME___test") %>
+
+production:
+  adapter: trilogy
+  url: <%= ENV["DATABASE_URL"] %>

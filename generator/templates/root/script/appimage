@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Packages the Linux release build as dist/__NAME__-x86_64.AppImage.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+(cd app && flutter build linux --release)
+
+appdir=$(mktemp -d)
+trap 'rm -rf "$appdir"' EXIT
+cp -r app/build/linux/x64/release/bundle/. "$appdir/"
+cp packaging/icon.svg "$appdir/__NAME__.svg"
+ln -s __NAME__ "$appdir/AppRun"
+cat >"$appdir/__NAME__.desktop" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=__NAME__
+Exec=__NAME__
+Icon=__NAME__
+Categories=Utility;
+DESKTOP
+chmod 755 "$appdir"
+
+mkdir -p dist
+ARCH=x86_64 appimagetool "$appdir" dist/__NAME__-x86_64.AppImage

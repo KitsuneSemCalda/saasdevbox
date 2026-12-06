@@ -1,0 +1,19 @@
+# Development and test use the box's PostgreSQL socket (`saasdevbox-db start postgresql`).
+# PGHOST, PGUSER and PGPASSWORD override it, as in CI.
+default: &default
+  adapter: postgresql
+  encoding: unicode
+  max_connections: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
+  host: <%= ENV.fetch("PGHOST") { File.expand_path("~/.saasdevbox/run") } %>
+
+development:
+  <<: *default
+  database: __NAME___development
+
+test:
+  <<: *default
+  database: <%= ENV.fetch("TEST_DATABASE", "__NAME___test") %>
+
+production:
+  adapter: postgresql
+  url: <%= ENV["DATABASE_URL"] %>

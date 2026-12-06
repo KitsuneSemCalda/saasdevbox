@@ -1,0 +1,278 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "fileutils"
+require "optparse"
+require "shellwords"
+require "tempfile"
+
+TEMPLATES = File.expand_path("../templates", __dir__)
+VERSION = "0.1.0"
+USAGE = "Usage: saasdevbox new NAME [options]"
+DESCRIPTION = <<~TEXT
+  Creates a Rails API (api/) and a Flutter Linux desktop client (app/) with a
+  synthetic "notes" example, in a new directory called NAME. Run inside the box.
+
+  NAME: a-z, 0-9 and _, starting with a letter, at most 50 characters. Names
+  reserved by Dart, Ruby, Rails or the example are refused.
+
+  Examples:
+    saasdevbox new shop --dir ~/Projects
+    saasdevbox new blog --database mysql
+TEXT
+# Dart reserved words, plus names that collide with Dart packages, Rails or the example.
+RESERVED = %w[
+  abstract api app application as assert async await base break case catch class const continue
+  covariant default deferred destroy do dynamic else enum export extends extension external factory
+  false final finally flutter flutter_lints flutter_test for function get hide if implements import
+  in integration_test interface is late library mixin new note notes null of on operator part plugin
+  rails required rethrow return runner sealed set show static super switch sync test this throw true
+  try type typedef var void when while with yield
+].freeze
+
+# --database value => `rails new` adapter. "mysql" is served by MariaDB.
+DATABASES = { "postgresql" => "postgresql", "mysql" => "mariadb-trilogy" }.freeze
+
+# GitHub Actions service and job environment for the generated workflow.
+CI_DATABASES = {
+  "postgresql" => <<~YAML,
+    services:
+      database:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGPASSWORD: postgres
+  YAML
+  "mysql" => <<~YAML
+    services:
+      database:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: mariadb
+        ports: ["3306:3306"]
+        options: --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 5s --health-retries 20
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PASSWORD: mariadb
+  YAML
+}.freeze
+
+class Failure < StandardError; end
+
+# Prints one line per step and sends the output of its commands to a log file.
+class Reporter
+  attr_reader :path
+
+  def initialize(name, verbose:)
+    @verbose = verbose
+    @log = Tempfile.create(["saasdevbox-#{name}-", ".log"])
+    @log.sync = true
+    @path = @log.path
+  end
+
+  def step(title)
+    puts "==> #{title}"
+    $stdout.flush
+  end
+
+  # Argument vector: user input never goes through a shell.
+  def run(dir, *command)
+    line = "$ #{command.join(' ')}"
+    @log.puts(line)
+    puts line if @verbose
+    return if capture(dir, command)
+
+    raise Failure, "command failed: #{command.join(' ')}"
+  end
+
+  def dump
+    warn File.read(path)
+  end
+
+  private
+
+  def capture(dir, command)
+    return system(*command, chdir: dir, out: @log, err: @log) unless @verbose
+
+    IO.popen(command, chdir: dir, err: %i[child out]) do |output|
+      output.each_line do |text|
+        $stdout.write(text)
+        @log.write(text)
+      end
+    end
+    $?.success?
+  end
+end
+
+def check_name(name)
+  constant = name.split("_").map(&:capitalize).join
+  unless name.match?(/\A[a-z][a-z0-9_]*\z/) && name.length <= 50
+    raise Failure, "invalid name #{name.inspect}: use a-z, 0-9 and _, starting with a letter, at most 50 characters"
+  end
+  return unless RESERVED.include?(name) || Object.const_defined?(constant)
+
+  raise Failure, "invalid name #{name.inspect}: reserved by Dart, Ruby, Rails or the example"
+end
+
+def check_tools
+  paths = ENV.fetch("PATH", "").split(File::PATH_SEPARATOR)
+  missing = %w[rails flutter git saasdevbox-db].reject { |tool| paths.any? { |dir| File.executable?(File.join(dir, tool)) } }
+  raise Failure, "missing tools: #{missing.join(', ')}. Run this inside the box." unless missing.empty?
+end
+
+def database_names(name)
+  %w[development test e2e].map { |suffix| "#{name}_#{suffix}" }
+end
+
+# Databases outlive project directories. Creating them is what claims them: the
+# server refuses a name that exists, so data this run did not create is never
+# adopted, even by a concurrent run. Each claimed name is added to +claimed+.
+def claim_databases(report, parent, name, database, claimed)
+  database_names(name).each do |db|
+    # An interrupt must not separate creating a database from recording it.
+    created = Thread.handle_interrupt(Interrupt => :never) do
+      report.run(parent, "saasdevbox-db", "create", database, db)
+      claimed << db
+      true
+    rescue Failure
+      false
+    end
+    next if created
+
+    unless system("saasdevbox-db", "exists", database, db)
+      raise Failure, "could not create database #{db}"
+    end
+
+    raise Failure, "database already exists: #{db}. Choose another name, or remove it " \
+                   "with `saasdevbox-db drop #{database} #{db}` if its data is not needed."
+  end
+end
+
+def overlay(part, destination, substitutions)
+  source = File.join(TEMPLATES, part)
+  Dir.glob("**/*", File::FNM_DOTMATCH, base: source).each do |relative|
+    from = File.join(source, relative)
+    next if File.directory?(from)
+
+    to = File.join(destination, relative)
+    FileUtils.mkdir_p(File.dirname(to))
+    File.write(to, File.read(from).gsub(Regexp.union(substitutions.keys), substitutions))
+    File.chmod(File.stat(from).mode & 0o777, to)
+  end
+end
+
+def generate(report, name, project, database)
+  substitutions = {
+    "__NAME__" => name,
+    "__DATABASE__" => database,
+    "    __CI_DATABASE__\n" => CI_DATABASES.fetch(database).gsub(/^/, "    ")
+  }
+  api = File.join(project, "api")
+  app = File.join(project, "app")
+
+  report.step "Creating the Rails API (downloads gems)"
+  report.run project, "rails", "new", "api", "--name=#{name}", "--api", "--database=#{DATABASES.fetch(database)}",
+             "--skip-git", "--skip-docker", "--skip-kamal", "--skip-thruster", "--skip-solid", "--skip-ci",
+             "--skip-action-mailer", "--skip-action-mailbox", "--skip-action-text", "--skip-active-job",
+             "--skip-active-storage", "--skip-action-cable"
+  report.run api, "bundle", "check" # `rails new` succeeds even when its bundle install fails.
+  report.step "Adding the notes example and preparing the database"
+  report.run api, "bin/rails", "generate", "model", "Note", "title:string!", "--no-fixture"
+  overlay "api", api, substitutions
+  overlay "db/#{database}/api", api, substitutions
+  report.run api, "bin/rails", "db:prepare"
+
+  report.step "Creating the Flutter app (downloads packages)"
+  report.run project, "flutter", "create", "--platforms=linux", "--project-name=#{name}", "app"
+  report.run app, "flutter", "pub", "add", "dev:integration_test:{\"sdk\":\"flutter\"}"
+  FileUtils.rm_f(File.join(app, "test", "widget_test.dart"))
+  overlay "app", app, substitutions
+
+  report.step "Adding project files and initializing git"
+  # The framework READMEs are placeholders; the project's README is at the root.
+  FileUtils.rm_f([File.join(api, "README.md"), File.join(app, "README.md")])
+  overlay "root", project, substitutions
+  report.run project, "git", "init"
+end
+
+def next_steps(project)
+  <<~TEXT
+
+    Created #{project}
+
+      cd #{Shellwords.escape(project)}
+      script/dev          # database, API and app; close the app or press q to stop
+      cat README.md       # tests, packaging and cleanup
+  TEXT
+end
+
+def create(name, parent, database, verbose:)
+  check_name(name)
+  raise Failure, "unknown database #{database.inspect}: use #{DATABASES.keys.join(' or ')}" unless DATABASES.key?(database)
+
+  check_tools
+  raise Failure, "parent directory does not exist: #{parent}" unless File.directory?(parent)
+
+  project = File.expand_path(name, parent)
+  raise Failure, "destination already exists: #{project}" if File.exist?(project) || File.symlink?(project)
+
+  report = Reporter.new(name, verbose: verbose)
+  claimed = []
+  made = done = false
+  begin
+    report.step "Starting #{database} and creating the databases"
+    report.run parent, "saasdevbox-db", "start", database
+    claim_databases(report, parent, name, database, claimed)
+    begin
+      Dir.mkdir(project) # Fails if anything is already there, so nothing existing is touched.
+    rescue Errno::EEXIST
+      raise Failure, "destination already exists: #{project}"
+    end
+    made = true
+    generate(report, name, project, database)
+    done = true
+  ensure
+    # Only removes what this run created: its databases and its directory.
+    unless done
+      report.dump unless verbose
+      claimed.each { |db| system("saasdevbox-db", "drop", database, db) }
+      if made
+        FileUtils.rm_rf(project)
+        warn "Removed the incomplete project #{project}"
+      end
+      warn "Full log: #{report.path}"
+    end
+  end
+  puts next_steps(project)
+  puts "\nFull log: #{report.path}"
+end
+
+parent = Dir.pwd
+database = "postgresql"
+verbose = false
+parser = OptionParser.new("#{USAGE}\n\n#{DESCRIPTION}\nOptions:") do |options|
+  options.version = VERSION
+  options.on("--dir PARENT", "Directory that will contain the project (default: current)") { |v| parent = v }
+  options.on("--database NAME", "postgresql (default) or mysql (MariaDB)") { |v| database = v }
+  options.on("--verbose", "Show the output of every command") { verbose = true }
+end
+begin
+  if ARGV.empty?
+    puts parser
+    exit
+  end
+  arguments = parser.parse(ARGV)
+  raise Failure, "#{USAGE} (see saasdevbox --help)" unless arguments.length == 2 && arguments.first == "new"
+
+  create(arguments.last, parent, database, verbose: verbose)
+rescue Failure, OptionParser::ParseError, SystemCallError => e
+  warn "saasdevbox: #{e.message}"
+  exit 1
+rescue Interrupt
+  exit 130
+end

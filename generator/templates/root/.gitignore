@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+/api/log/
+/api/tmp/
+/api/config/*.key
+/app/build/
+/app/.dart_tool/
+/dist/

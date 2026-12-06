@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Create a note through the app, restart the API, read it back, then stop the API
+# and check that the app reports it. Uses its own database and needs a display.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+root=$PWD
+port=${E2E_PORT:-3999}
+url=http://127.0.0.1:$port
+server=
+
+export RAILS_ENV=test
+# A database of its own, so a failed run cannot leave rows behind for `bin/rails test`.
+export TEST_DATABASE=__NAME___e2e
+# Locally, start the box's server. CI provides its own and sets PGHOST or DB_HOST.
+if [ -z "${PGHOST:-}${DB_HOST:-}" ]; then
+  saasdevbox-db start __DATABASE__
+fi
+
+stop() {
+  if [ -n "$server" ]; then
+    kill "$server" 2>/dev/null || true
+    wait "$server" 2>/dev/null || true
+    server=
+  fi
+}
+trap stop EXIT
+
+start() {
+  if curl -s -o /dev/null "$url/up"; then
+    echo "e2e: something already listens on $url" >&2
+    exit 1
+  fi
+  (cd "$root/api" && exec bin/rails server -b 127.0.0.1 -p "$port" -P "$root/api/tmp/pids/e2e.pid") &
+  server=$!
+  for _ in $(seq 100); do
+    curl -sf -o /dev/null "$url/up" && return
+    sleep 0.2
+  done
+  echo "e2e: the API did not start" >&2
+  exit 1
+}
+
+phase() {
+  (cd "$root/app" && flutter test integration_test -d linux \
+    --dart-define=API_URL="$url" --dart-define=E2E_PHASE="$1")
+}
+
+(cd api && bin/rails db:create db:schema:load)
+start
+phase create
+stop
+start
+phase read
+stop
+phase down
+(cd api && bin/rails db:schema:load)
+echo "e2e: passed"
