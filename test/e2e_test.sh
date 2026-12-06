@@ -17,7 +17,7 @@ echo "$TEST_DATABASE $*" >>"$DB/calls"
 case $1 in
   runner) [ -d "$DB/$TEST_DATABASE" ] ;;
   db:create) mkdir "$DB/$TEST_DATABASE" ;;
-  db:drop) rm -rf "$DB/$TEST_DATABASE" ;;
+  db:drop) sleep "${DROP_DELAY:-0}"; rm -rf "$DB/$TEST_DATABASE" ;;
   server) port=$5; : >"$DB/up.$port"; trap 'rm -f "$DB/up.$port"; exit 0' TERM
           while :; do sleep 0.1; done ;;
 esac
@@ -67,7 +67,7 @@ expect "... and never creates or drops anything" bash -c "! grep -Eq 'db:(create
 reset
 # Hung runs are signalled as a group, as Ctrl-C does, and never outlive the test.
 hung() { # PORT PHASE: starts a run whose app phase hangs; sets $pid when it has hung
-  (cd "$project" && exec setsid env DB="$db" PATH="$bin" PGHOST=stub E2E_PORT="$1" HANG="$2" timeout 30 script/e2e >"$tmp/e2e.$1" 2>&1) &
+  (cd "$project" && exec setsid env DB="$db" PATH="$bin" PGHOST=stub E2E_PORT="$1" HANG="$2" DROP_DELAY=1 timeout 30 script/e2e >"$tmp/e2e.$1" 2>&1) &
   pid=$!
 }
 waiting_for() { for _ in $(seq 100); do [ "$(ls "$db"/hanging.* 2>/dev/null | wc -l)" -ge "$1" ] && return; sleep 0.1; done; }
@@ -75,7 +75,11 @@ waiting_for() { for _ in $(seq 100); do [ "$(ls "$db"/hanging.* 2>/dev/null | wc
 hung 4101 create; first=$pid; hung 4102 create; second=$pid
 waiting_for 2
 expect "concurrent runs use different databases" test "$(ls -d "$db"/shop_e2e_* | wc -l)" = 2
-kill -TERM -- "-$first" "-$second" 2>/dev/null; wait "$first" "$second" 2>/dev/null
+kill -TERM -- "-$first" "-$second" 2>/dev/null
+# A second signal while the cleanup runs (timeout forwards one, a person presses Ctrl-C twice)
+# must not cut the cleanup short.
+sleep 0.3; kill -TERM -- "-$first" "-$second" 2>/dev/null
+wait "$first" "$second" 2>/dev/null
 expect "interrupted runs drop their own databases" eventually none_left
 no_api() { [ -z "$(ls "$db"/up.* 2>/dev/null)" ]; }
 expect "... and stop their APIs" eventually no_api

@@ -28,6 +28,7 @@ stop() {
 # Drops only the database this run created: `owned` is set after the name was
 # checked to be unused and creation succeeded.
 cleanup() {
+  trap '' INT TERM HUP # A second signal must not cut the cleanup short.
   stop
   if [ -n "$owned" ]; then
     (cd "$root/api" && bin/rails db:drop) || echo "e2e: could not drop $TEST_DATABASE; drop it by hand" >&2
