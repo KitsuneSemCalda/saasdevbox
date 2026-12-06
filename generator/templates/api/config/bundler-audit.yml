@@ -1,0 +1,13 @@
+# Audit all gems listed in the Gemfile for known security problems by running bin/bundler-audit.
+# Each exception: the advisory, why it does not apply, and `review-by: DATE`.
+# bin/check-exceptions (run by bin/checks) fails when the date is missing, malformed or past.
+
+ignore:
+  # rubyzip < 3.4.0 path traversal. Only license_finder 7.2.1 (the latest
+  # release) requires rubyzip < 3. It uses rubyzip to read archives (NuGet
+  # packages, and license and notice files inside a package's archive) and
+  # extracts nothing, which the advisory needs.
+  # Remove this when license_finder supports rubyzip 3.
+  # reviewer: not yet reviewed by a person (added when the project was generated)
+  # review-by: __REVIEW_DATE__
+  - GHSA-47m2-wp7j-p9vc

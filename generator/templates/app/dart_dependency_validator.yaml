@@ -1,0 +1,5 @@
+# Every dependency is pinned to an exact version on purpose; see docs/tools.md.
+allow_pins: true
+ignore:
+  # An app needs the Flutter SDK even though the code imports material_ui.
+  - flutter

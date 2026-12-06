@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Mutation testing: changes the code one line at a time and checks that a test
+     fails. Slow (minutes), so it is not part of tool/checks: `dart run mutation_test
+     mutation-test.xml`. A report is written to mutation-test-report/. -->
+<mutations version="1.0">
+  <files>
+    <file>lib/notes_api.dart</file>
+    <file>lib/notes_page.dart</file>
+  </files>
+  <commands>
+    <command group="test" expected-return="0" timeout="120">flutter test --exclude-tags golden</command>
+  </commands>
+  <threshold failure="80"/>
+</mutations>

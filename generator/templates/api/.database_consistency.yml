@@ -1,0 +1,4 @@
+# Every checker runs. Add a `<Table>: <column>: <Checker>: enabled: false`
+# entry only with a comment that says why, and when to look at it again.
+configuration:
+  color: false

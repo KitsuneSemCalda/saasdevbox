@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# Runs every check of the API in order and stops at the first failure.
+# A check that cannot run counts as a failure, not as a pass.
+# UNDERCOVER_COMPARE=origin/master also checks that the lines changed since
+# that ref are covered (CI sets it on pull requests).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p tmp
+
+step() { printf '\n==> %s\n' "$*"; }
+fail() { echo "checks: $*" >&2; exit 1; }
+# These tools print their findings but exit 0, so look at what they print.
+must_print() { # must_print "text that means clean" command...
+  local clean=$1 output; shift
+  output=$("$@" 2>&1) || { printf '%s\n' "$output"; fail "$1 failed"; }
+  printf '%s\n' "$output"
+  grep -q -- "$clean" <<<"$output" || fail "$1 did not report a clean result"
+}
+
+step "Gemfile and Gemfile.lock agree (frozen)"
+BUNDLE_FROZEN=true bundle check
+
+step "Advisory exceptions have a valid review date that has not passed"
+bin/check-exceptions
+
+step "Specs: coverage, factories in use, N+1 queries, OpenAPI contract"
+rm -f tmp/factory_trace.json
+FB_TRACE=trace_only FB_TRACE_FILE=tmp/factory_trace.json bundle exec rspec
+bundle exec factory_trace tmp/factory_trace.json
+if [ -n "${UNDERCOVER_COMPARE:-}" ]; then
+  step "Changed lines are covered (undercover, against $UNDERCOVER_COMPARE)"
+  bundle exec undercover --git-dir ../.git --no-hint --compare "$UNDERCOVER_COMPARE"
+fi
+
+step "openapi/v1.yml is generated from the specs and is current"
+cp openapi/v1.yml tmp/v1.yml
+MIN_COVERAGE=0 bin/rake rswag:specs:swaggerize >/dev/null
+cmp -s openapi/v1.yml tmp/v1.yml || { cp tmp/v1.yml openapi/v1.yml; fail "openapi/v1.yml was stale: run bin/rake rswag:specs:swaggerize and review the diff"; }
+
+step "RuboCop (omakase, Rails, performance, RSpec, thread safety, Rake)"
+bin/rubocop
+
+step "Brakeman"
+bin/brakeman --no-pager -q
+
+step "Reek (code smells)"
+bundle exec reek app lib
+
+step "Flog (no method above 20) and Flay (no duplication)"
+bundle exec flog -m app lib | tee tmp/flog.txt
+awk '/^ *[0-9]+\.[0-9]+: [A-Z][A-Za-z0-9_:]*[#.]/ { if ($1 + 0 > 20) bad = 1 } END { exit bad }' tmp/flog.txt \
+  || fail "a method scores above 20 in flog"
+must_print "= 0$" bundle exec flay app lib
+
+step "RubyCritic (score of at least 95)"
+bundle exec rubycritic --minimum-score 95 --format console --no-browser app lib
+
+step "Debride (dead code; REST actions are checked by traceroute)"
+# The tool's own status is checked first: a tool that cannot run is not a clean result.
+report=$(bundle exec debride --whitelist .debride_whitelist app lib 2>&1) || { printf '%s\n' "$report"; fail "debride did not run"; }
+[ -n "$report" ] || fail "debride printed nothing, so it cannot be trusted"
+dead=$(grep -v '^NOTE:' <<<"$report" || true) # grep exits 1 when nothing is left
+printf '%s\n' "$dead"
+[ "$(grep -c '^  ' <<<"$dead")" = 0 ] || fail "debride found methods that might not be called"
+
+step "Rails Best Practices"
+bundle exec rails_best_practices .
+
+step "Routes and actions match (traceroute)"
+FAIL_ON_ERROR=1 bundle exec rake traceroute
+
+step "Schema consistency (active_record_doctor, database_consistency)"
+# The test database is the one that exists in CI.
+RAILS_ENV=test bundle exec rake active_record_doctor
+RAILS_ENV=test bundle exec database_consistency
+
+step "Documentation (YARD, 100% documented)"
+must_print "100.00% documented" bundle exec yard stats --list-undoc
+
+step "Ruby advisories (bundler-audit, with an update)"
+bin/bundler-audit check --update
+
+step "Licenses of the dependencies that ship (license_finder)"
+bundle exec license_finder
+
+step "SBOM (CycloneDX) in tmp/sbom.xml"
+bundle exec cyclonedx-ruby -p . -o tmp/sbom.xml
+
+echo
+echo "All API checks passed."

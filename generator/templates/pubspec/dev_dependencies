@@ -1,0 +1,12 @@
+# Dart packages added to the app as exact versions: `name:version`, one per line.
+# `pubspec.lock` records a hash for each, which `flutter pub get --enforce-lockfile` checks.
+# docs/tools.md explains each one; test/generator_test.rb checks both.
+alchemist:0.15.0
+api_validator:1.0.0
+dart_code_linter:4.4.5
+dependency_validator:5.1.1
+kiri_check:1.4.0
+leak_tracker_flutter_testing:3.0.10
+mocktail:1.0.5
+mutation_test:1.8.1
+very_good_analysis:11.1.0

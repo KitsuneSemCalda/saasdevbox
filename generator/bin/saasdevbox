@@ -1,12 +1,16 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+require "date"
 require "fileutils"
+require "securerandom"
 require "optparse"
 require "shellwords"
 require "tempfile"
 
 TEMPLATES = File.expand_path("../templates", __dir__)
+GEMFILE_ADDITIONS = File.join(TEMPLATES, "gems", "Gemfile")
+DART_PACKAGES = File.join(TEMPLATES, "pubspec", "dev_dependencies")
 VERSION = "0.1.0"
 USAGE = "Usage: saasdevbox new NAME [options]"
 DESCRIPTION = <<~TEXT
@@ -62,6 +66,15 @@ CI_DATABASES = {
   YAML
 }.freeze
 
+# Settings that would point Rails or the database tools at another server or
+# database. Every command runs without them, so the databases the helper claims
+# in the box are the ones `db:prepare` fills.
+SERVER_ENV = %w[
+  DATABASE_URL DB_HOST DB_PASSWORD DB_PORT DB_SOCKET DB_USER TEST_DATABASE RAILS_ENV RACK_ENV
+  PGHOST PGHOSTADDR PGPORT PGUSER PGPASSWORD PGDATABASE PGSERVICE PGSERVICEFILE PGPASSFILE PGOPTIONS
+  MYSQL_HOST MYSQL_TCP_PORT MYSQL_UNIX_PORT MYSQL_PWD
+].to_h { |key| [key, nil] }.freeze
+
 class Failure < StandardError; end
 
 # Prints one line per step and sends the output of its commands to a log file.
@@ -97,9 +110,9 @@ class Reporter
   private
 
   def capture(dir, command)
-    return system(*command, chdir: dir, out: @log, err: @log) unless @verbose
+    return system(SERVER_ENV, *command, chdir: dir, out: @log, err: @log) unless @verbose
 
-    IO.popen(command, chdir: dir, err: %i[child out]) do |output|
+    IO.popen(SERVER_ENV, command, chdir: dir, err: %i[child out]) do |output|
       output.each_line do |text|
         $stdout.write(text)
         @log.write(text)
@@ -121,30 +134,34 @@ end
 
 def check_tools
   paths = ENV.fetch("PATH", "").split(File::PATH_SEPARATOR)
-  missing = %w[rails flutter git saasdevbox-db].reject { |tool| paths.any? { |dir| File.executable?(File.join(dir, tool)) } }
+  missing = %w[rails flutter dart git saasdevbox-db].reject { |tool| paths.any? { |dir| File.executable?(File.join(dir, tool)) } }
   raise Failure, "missing tools: #{missing.join(', ')}. Run this inside the box." unless missing.empty?
 end
 
 def database_names(name)
-  %w[development test e2e].map { |suffix| "#{name}_#{suffix}" }
+  %w[development test].map { |suffix| "#{name}_#{suffix}" }
 end
 
 # Databases outlive project directories. Creating them is what claims them: the
 # server refuses a name that exists, so data this run did not create is never
-# adopted, even by a concurrent run. Each claimed name is added to +claimed+.
+# adopted, even by a concurrent run. Each database also records a token of this
+# run, so that cleanup drops only the database it created, not one that someone
+# deleted and recreated under the same name. Each claim is added to +claimed+ as
+# [name, token].
 def claim_databases(report, parent, name, database, claimed)
   database_names(name).each do |db|
     # An interrupt must not separate creating a database from recording it.
+    token = SecureRandom.alphanumeric(24)
     created = Thread.handle_interrupt(Interrupt => :never) do
-      report.run(parent, "saasdevbox-db", "create", database, db)
-      claimed << db
+      report.run(parent, "saasdevbox-db", "create", database, db, token)
+      claimed << [db, token]
       true
     rescue Failure
       false
     end
     next if created
 
-    unless system("saasdevbox-db", "exists", database, db)
+    unless system(SERVER_ENV, "saasdevbox-db", "exists", database, db)
       raise Failure, "could not create database #{db}"
     end
 
@@ -170,6 +187,7 @@ def generate(report, name, project, database)
   substitutions = {
     "__NAME__" => name,
     "__DATABASE__" => database,
+    "__REVIEW_DATE__" => (Date.today + 90).iso8601, # exceptions are reviewed within 90 days
     "    __CI_DATABASE__\n" => CI_DATABASES.fetch(database).gsub(/^/, "    ")
   }
   api = File.join(project, "api")
@@ -177,12 +195,15 @@ def generate(report, name, project, database)
 
   report.step "Creating the Rails API (downloads gems)"
   report.run project, "rails", "new", "api", "--name=#{name}", "--api", "--database=#{DATABASES.fetch(database)}",
-             "--skip-git", "--skip-docker", "--skip-kamal", "--skip-thruster", "--skip-solid", "--skip-ci",
+             "--skip-git", "--skip-docker", "--skip-kamal", "--skip-thruster", "--skip-solid", "--skip-ci", "--skip-test",
              "--skip-action-mailer", "--skip-action-mailbox", "--skip-action-text", "--skip-active-job",
              "--skip-active-storage", "--skip-action-cable"
   report.run api, "bundle", "check" # `rails new` succeeds even when its bundle install fails.
+  report.step "Installing the quality, security and test gems (downloads gems)"
+  File.open(File.join(api, "Gemfile"), "a") { |gemfile| gemfile.write(File.read(GEMFILE_ADDITIONS)) }
+  report.run api, "bundle", "install"
   report.step "Adding the notes example and preparing the database"
-  report.run api, "bin/rails", "generate", "model", "Note", "title:string!", "--no-fixture"
+  report.run api, "bin/rails", "generate", "model", "Note", "title:string{200}!", "--no-fixture"
   overlay "api", api, substitutions
   overlay "db/#{database}/api", api, substitutions
   report.run api, "bin/rails", "db:prepare"
@@ -190,8 +211,17 @@ def generate(report, name, project, database)
   report.step "Creating the Flutter app (downloads packages)"
   report.run project, "flutter", "create", "--platforms=linux", "--project-name=#{name}", "app"
   report.run app, "flutter", "pub", "add", "dev:integration_test:{\"sdk\":\"flutter\"}"
+  # flutter_lints is replaced by very_good_analysis, and the app uses no Cupertino icons.
+  report.run app, "flutter", "pub", "remove", "flutter_lints", "cupertino_icons"
+  packages = File.readlines(DART_PACKAGES, chomp: true).reject { |line| line.empty? || line.start_with?("#") }
+  report.run app, "flutter", "pub", "add", *packages.map { |package| "dev:#{package}" }
   FileUtils.rm_f(File.join(app, "test", "widget_test.dart"))
   overlay "app", app, substitutions
+  report.step "Formatting the app and recording its golden images"
+  # Import order depends on the project name, so let the tools order it.
+  report.run app, "dart", "fix", "--apply"
+  report.run app, "dart", "format", "."
+  report.run app, "flutter", "test", "--update-goldens"
 
   report.step "Adding project files and initializing git"
   # The framework READMEs are placeholders; the project's README is at the root.
@@ -240,7 +270,11 @@ def create(name, parent, database, verbose:)
     # Only removes what this run created: its databases and its directory.
     unless done
       report.dump unless verbose
-      claimed.each { |db| system("saasdevbox-db", "drop", database, db) }
+      claimed.each do |db, token|
+        next if system(SERVER_ENV, "saasdevbox-db", "drop", database, db, token)
+
+        warn "Left database #{db} in place: it is not the one this run created, or it could not be dropped."
+      end
       if made
         FileUtils.rm_rf(project)
         warn "Removed the incomplete project #{project}"

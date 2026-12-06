@@ -1,0 +1,52 @@
+---
+# Licenses of the dependencies that ship to production. Development and test
+# gems are not distributed, so their groups are ignored. To add a license,
+# `bin/bundle exec license_finder permitted_licenses add LICENSE --why "..."`.
+- - :ignore_group
+  - development
+  - :who: saasdevbox
+    :why: Not shipped
+    :versions: []
+    :when: 2026-12-06 00:00:00.000000000 Z
+- - :ignore_group
+  - test
+  - :who: saasdevbox
+    :why: Not shipped
+    :versions: []
+    :when: 2026-12-06 00:00:00.000000000 Z
+- - :permit
+  - MIT
+  - :who: saasdevbox
+    :why: Permissive
+    :versions: []
+    :when: 2026-12-06 00:00:00.000000000 Z
+- - :permit
+  - Apache 2.0
+  - :who: saasdevbox
+    :why: Permissive
+    :versions: []
+    :when: 2026-12-06 00:00:00.000000000 Z
+- - :permit
+  - Simplified BSD
+  - :who: saasdevbox
+    :why: Permissive
+    :versions: []
+    :when: 2026-12-06 00:00:00.000000000 Z
+- - :permit
+  - New BSD
+  - :who: saasdevbox
+    :why: Permissive
+    :versions: []
+    :when: 2026-12-06 00:00:00.000000000 Z
+- - :permit
+  - ruby
+  - :who: saasdevbox
+    :why: The Ruby license is permissive
+    :versions: []
+    :when: 2026-12-06 00:00:00.000000000 Z
+- - :permit
+  - ISC
+  - :who: saasdevbox
+    :why: Permissive
+    :versions: []
+    :when: 2026-12-06 00:00:00.000000000 Z

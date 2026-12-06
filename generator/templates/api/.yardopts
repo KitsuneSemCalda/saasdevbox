@@ -1,0 +1,5 @@
+--no-save
+--no-cache
+--markup markdown
+--fail-on-warning
+app lib
