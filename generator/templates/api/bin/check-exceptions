@@ -1,0 +1,41 @@
+#!/usr/bin/env ruby
+# Every advisory exception in config/bundler-audit.yml needs a `# review-by: YYYY-MM-DD`
+# comment in the comment block right above it, with a real date that has not passed.
+# A missing, malformed or expired date fails. It cannot tell whether a person did the review.
+require "date"
+
+file = ARGV.fetch(0, File.expand_path("../config/bundler-audit.yml", __dir__))
+today = ENV["CHECK_TODAY"] ? Date.iso8601(ENV["CHECK_TODAY"]) : Date.today
+problems = []
+comments = []
+inside = false
+
+File.foreach(file, chomp: true).with_index(1) do |line, number|
+  if line.match?(/\A\s*#/)
+    comments << line
+  elsif line.match?(/\Aignore:\s*\z/)
+    inside = true
+    comments = []
+  elsif inside && (entry = line[/\A\s*-\s+(\S+)/, 1])
+    dates = comments.filter_map { |text| text[/review-by:\s*(\S+)/, 1] }
+    if dates.size != 1
+      problems << "#{file}:#{number}: #{entry} needs exactly one `# review-by: YYYY-MM-DD` comment above it"
+    else
+      due = begin
+        Date.strptime(dates.first, "%Y-%m-%d") if dates.first.match?(/\A\d{4}-\d{2}-\d{2}\z/)
+      rescue Date::Error
+        nil
+      end
+      if due.nil?
+        problems << "#{file}:#{number}: #{entry} has an invalid review-by date #{dates.first.inspect}"
+      elsif due < today
+        problems << "#{file}:#{number}: #{entry} was due for review on #{due}"
+      end
+    end
+    comments = []
+  elsif !line.strip.empty?
+    comments = []
+  end
+end
+
+abort(problems.join("\n")) unless problems.empty?

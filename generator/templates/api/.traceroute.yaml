@@ -1,0 +1,5 @@
+# Routes and actions that Rails itself provides.
+ignore_unused_routes:
+  - ^rails/health#show # the health check, used by script/dev and by load balancers
+ignore_unreachable_actions:
+  - ^rails/mailers#

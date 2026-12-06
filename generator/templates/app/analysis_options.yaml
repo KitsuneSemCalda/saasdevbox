@@ -1,0 +1,37 @@
+# Very Good Analysis: the strictest lint set that is in wide use. flutter analyze
+# fails on every finding, including infos.
+include: package:very_good_analysis/analysis_options.yaml
+
+plugins:
+  import_rules: 0.0.9
+
+import_rules:
+  rules:
+    - reason: The API client only talks to the network; keep it free of Flutter.
+      target: lib/notes_api.dart
+      disallow: package:flutter/**
+    - reason: The API client must not depend on the screens that use it.
+      target: lib/notes_api.dart
+      disallow: package:__NAME__/notes_page.dart
+
+analyzer:
+  exclude:
+    - build/**
+    - linux/**
+
+linter:
+  rules:
+    # `flutter pub add` appends dependencies and does not sort them.
+    sort_pub_dependencies: false
+
+# Complexity and size limits, checked by `dart run dart_code_linter:metrics`.
+dart_code_linter:
+  metrics:
+    cyclomatic-complexity: 10
+    maximum-nesting-level: 4
+    number-of-parameters: 4
+    source-lines-of-code: 50
+    number-of-methods: 15
+  metrics-exclude:
+    - test/**
+    - integration_test/**

@@ -1,0 +1,31 @@
+# Omakase Ruby styling for Rails, plus the plugins installed in the Gemfile.
+inherit_gem: { rubocop-rails-omakase: rubocop.yml }
+
+plugins:
+  - rubocop-performance
+  - rubocop-rails
+  - rubocop-rake
+  - rubocop-rspec
+  - rubocop-rspec_rails
+  - rubocop-thread_safety
+
+AllCops:
+  NewCops: enable
+  SuggestExtensions: false
+  Exclude:
+    - "bin/**/*"
+    - "db/schema.rb"
+    - "tmp/**/*"
+    - "vendor/**/*"
+    - "coverage/**/*"
+
+# The example's request specs are the OpenAPI source, so their DSL is not plain RSpec.
+RSpec/EmptyExampleGroup:
+  Exclude:
+    - "spec/requests/**/*"
+RSpec/VariableName:
+  Exclude:
+    - "spec/requests/**/*"
+RSpec/ScatteredSetup:
+  Exclude:
+    - "spec/requests/**/*"

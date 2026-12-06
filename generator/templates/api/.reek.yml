@@ -1,0 +1,9 @@
+# Every smell is a failure. Exclude a directory only for a reason written here.
+detectors:
+  IrresponsibleModule:
+    enabled: false # YARD covers documentation: see bin/checks
+exclude_paths:
+  - db
+  - spec
+  - vendor
+  - tmp

@@ -3,7 +3,12 @@
 !.env.example
 /api/log/
 /api/tmp/
+/api/coverage/
+/api/.yardoc/
+/api/doc/yard/
 /api/config/*.key
 /app/build/
+/app/coverage/
+/app/mutation-test-report/
 /app/.dart_tool/
 /dist/

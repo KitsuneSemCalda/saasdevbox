@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Runs every check of the Flutter app in order and stops at the first failure.
+# A check that cannot run counts as a failure, not as a pass.
+# MIN_COVERAGE=0 lets you run one test file without failing on coverage.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+step() { printf '\n==> %s\n' "$*"; }
+fail() { echo "checks: $*" >&2; exit 1; }
+
+step "Dependencies match pubspec.lock, hashes included"
+flutter pub get --enforce-lockfile
+
+step "Format (dart format)"
+dart format --output=none --set-exit-if-changed .
+
+step "Analyze (very_good_analysis, import_rules, every finding blocks)"
+flutter analyze
+
+step "Dependencies are declared, used and nothing else (dependency_validator)"
+dart run dependency_validator
+
+step "Complexity, size, unused files and unused code (dart_code_linter)"
+dart run dart_code_linter:metrics analyze lib --set-exit-on-violation-level=warning
+dart run dart_code_linter:metrics check-unused-files lib
+dart run dart_code_linter:metrics check-unused-code lib
+
+step "Tests: unit, widget, accessibility, leaks, properties, contract, goldens"
+rm -rf coverage
+flutter test --coverage
+
+step "Line coverage"
+minimum=${MIN_COVERAGE:-100}
+awk -F: -v min="$minimum" '
+  /^LF:/ { found += $2 } /^LH:/ { hit += $2 }
+  END {
+    if (found == 0) { print "no coverage data"; exit 1 }
+    pct = 100 * hit / found
+    printf "%d of %d lines (%.1f%%), minimum %s%%\n", hit, found, pct, min
+    exit (pct + 1e-9 < min)
+  }' coverage/lcov.info || fail "coverage is below $minimum%"
+
+step "Documentation (dart doc, links checked)"
+# dart doc exits 0 on a broken link, so read its summary instead.
+docs=$(dart doc --output build/doc --validate-links 2>&1) || { echo "$docs"; fail "dart doc failed"; }
+echo "$docs"
+grep -q "Found 0 warnings and 0 errors" <<<"$docs" || fail "dart doc reported warnings"
+
+echo
+echo "All app checks passed."

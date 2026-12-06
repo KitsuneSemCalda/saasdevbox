@@ -1,7 +1,6 @@
+import 'package:__NAME__/notes_api.dart';
+import 'package:__NAME__/notes_page.dart';
 import 'package:material_ui/material_ui.dart';
-
-import 'notes_api.dart';
-import 'notes_page.dart';
 
 /// Override with `--dart-define=API_URL=http://host:port`.
 const apiUrl = String.fromEnvironment(
@@ -9,11 +8,18 @@ const apiUrl = String.fromEnvironment(
   defaultValue: 'http://127.0.0.1:3000',
 );
 
+/// Starts the app. Only `script/e2e` runs it: unit tests build the app
+/// themselves.
+// coverage:ignore-start
 void main() => runApp(NotesApp(api: NotesApi(Uri.parse(apiUrl))));
+// coverage:ignore-end
 
+/// The app: a single screen of notes.
 class NotesApp extends StatelessWidget {
-  const NotesApp({super.key, required this.api});
+  /// Creates the app for the API behind [api].
+  const new({required this.api, super.key});
 
+  /// Where the notes come from.
   final NotesApi api;
 
   @override

@@ -8,11 +8,10 @@ permissions:
   contents: read
 
 env:
-  # Keep in step with the box used to generate this project.
-  FLUTTER_VERSION: 3.50.2
-  FLUTTER_SHA256: 7a625ddf6a3370342e36e9a8b81092150f02455457ba81a17286e1ad0fd71462
-  GITLEAKS_VERSION: 8.30.1
-  GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+  # Install exactly what Gemfile.lock records, checksums included.
+  BUNDLE_FROZEN: "true"
+  # mise refuses any tool that mise.lock does not cover, and checks its checksum.
+  MISE_LOCKED: "true"
 
 jobs:
   ci:
@@ -26,15 +25,13 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+
       - name: Secret scan
         run: |
-          cd "$RUNNER_TEMP"
-          curl -fsSLo gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v$GITLEAKS_VERSION/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
-          echo "$GITLEAKS_SHA256  gitleaks.tar.gz" | sha256sum -c -
-          tar -xzf gitleaks.tar.gz gitleaks
           # gitleaks exits 0 when there is no repository or commit to scan.
-          git -C "$GITHUB_WORKSPACE" rev-parse -q --verify HEAD >/dev/null
-          ./gitleaks git --redact "$GITHUB_WORKSPACE"
+          git rev-parse -q --verify HEAD >/dev/null
+          gitleaks git --redact "$GITHUB_WORKSPACE"
 
       - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
         with:
@@ -43,31 +40,58 @@ jobs:
 
       - name: API checks
         working-directory: api
+        env:
+          # On pull requests, the lines the PR changes must be covered by specs.
+          UNDERCOVER_COMPARE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
         run: |
-          # `rails test` succeeds when it finds no tests.
-          find test -name '*_test.rb' | grep -q .
-          bin/rails db:test:prepare test
-          bin/rubocop
-          bin/brakeman --no-pager
-          bin/bundler-audit check --update # fails if the advisories cannot be updated
+          bin/rails db:test:prepare
+          bin/checks # see docs/checks.md for what each step blocks
 
-      - name: Install Linux desktop dependencies and Flutter
+      - name: Install Linux desktop dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y clang cmake ninja-build pkg-config libpq-dev libgtk-3-dev libstdc++-12-dev libglu1-mesa xvfb
-          cd "$RUNNER_TEMP"
-          curl -fsSLo flutter.tar.xz "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
-          echo "$FLUTTER_SHA256  flutter.tar.xz" | sha256sum -c -
-          tar -xf flutter.tar.xz
-          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
 
       - name: Client checks
         working-directory: app
+        run: tool/checks # see docs/checks.md for what each step blocks
+
+      - name: Client build
+        working-directory: app
+        run: flutter build linux --analyze-size
+
+      - name: Dart advisories (OSV-Scanner)
+        # Blocks on a known advisory and on a scanner that could not run.
+        run: osv-scanner scan source --lockfile app/pubspec.lock
+
+      - name: API contract changes (oasdiff)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: origin/${{ github.base_ref }}
         run: |
-          flutter pub get --enforce-lockfile
-          flutter analyze
-          flutter test
-          flutter build linux
+          if git cat-file -e "$BASE:api/openapi/v1.yml" 2>/dev/null; then
+            git show "$BASE:api/openapi/v1.yml" > "$RUNNER_TEMP/base.yml"
+            oasdiff breaking "$RUNNER_TEMP/base.yml" api/openapi/v1.yml --fail-on ERR
+          else
+            echo "The base branch has no api/openapi/v1.yml: nothing to compare."
+          fi
+
+      - name: Mutation tests
+        if: github.event_name == 'pull_request'
+        working-directory: app
+        run: dart run mutation_test mutation-test.xml
+
+      - name: SBOM
+        run: syft scan dir:. -o cyclonedx-json=sbom.cdx.json
+
+      - name: Keep the SBOMs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: |
+            sbom.cdx.json
+            api/tmp/sbom.xml
+          if-no-files-found: error
 
       - name: Client to live API
         run: xvfb-run -a script/e2e

@@ -28,7 +28,7 @@ class GeneratorTest < Minitest::Test
   end
 
   def stub_tools
-    %w[rails flutter git].each { |tool| stub_tool(tool, "exit 0") }
+    %w[rails flutter dart git].each { |tool| stub_tool(tool, "exit 0") }
     stub_database
   end
 
@@ -54,9 +54,11 @@ class GeneratorTest < Minitest::Test
     stub_tool("saasdevbox-db", <<~SH)
       echo "$@" >> '#{database_log}'
       case $1 in
-        create) [ "$3" = '#{broken}' ] && exit 1; /bin/mkdir '#{databases}'/"$3" ;;
+        create) [ "$3" = '#{broken}' ] && exit 1; /bin/mkdir '#{databases}'/"$3" && echo "$4" > '#{databases}'/"$3"/token ;;
         exists) [ -d '#{databases}'/"$3" ] ;;
-        drop) /bin/rm -rf '#{databases}'/"$3" ;;
+        drop) # With a token, only a database that carries it; like the real helper.
+          if [ -n "$4" ] && [ "$(/bin/cat '#{databases}'/"$3"/token 2>/dev/null)" != "$4" ]; then exit 3; fi
+          /bin/rm -rf '#{databases}'/"$3" ;;
       esac
     SH
   end
@@ -70,11 +72,29 @@ class GeneratorTest < Minitest::Test
   end
 
   def drops
-    File.readlines(database_log, chomp: true).grep(/\Adrop /).map { |line| line.split.last }
+    File.readlines(database_log, chomp: true).grep(/\Adrop /).map { |line| line.split[2] }
   end
 
-  def cli(*arguments, path: @tools)
-    Open3.capture2e({ "PATH" => path, "TMPDIR" => @root }, RbConfig.ruby, CLI, *arguments)
+  def cli(*arguments, path: @tools, env: {})
+    Open3.capture2e({ "PATH" => path, "TMPDIR" => @root }.merge(env), RbConfig.ruby, CLI, *arguments)
+  end
+
+  def test_commands_do_not_inherit_settings_that_point_at_another_server
+    stub_working_tools
+    seen = File.join(@root, "seen")
+    stub_tool("rails", <<~SH)
+      /bin/mkdir -p api/bin
+      printf '#!/bin/sh\\n/usr/bin/env >> "#{seen}"\\n' > api/bin/rails
+      /bin/chmod +x api/bin/rails
+    SH
+    elsewhere = { "PGHOST" => "db.example", "DB_HOST" => "db.example", "DATABASE_URL" => "postgres://db.example/x",
+                  "TEST_DATABASE" => "other", "RAILS_ENV" => "production", "PGSERVICE" => "other" }
+
+    output, status = cli("new", "shop", "--dir", @parent, env: elsewhere)
+
+    assert status.success?, output
+    leaked = File.read(seen).lines.grep(/\A(#{elsewhere.keys.join('|')})=/)
+    assert_empty leaked
   end
 
   def test_rejects_invalid_and_reserved_names
@@ -91,7 +111,7 @@ class GeneratorTest < Minitest::Test
     output, status = cli("new", "shop", "--dir", @parent)
 
     refute status.success?
-    assert_includes output, "missing tools: rails, flutter, git, saasdevbox-db"
+    assert_includes output, "missing tools: rails, flutter, dart, git, saasdevbox-db"
     assert_empty Dir.children(@parent)
   end
 
@@ -119,13 +139,33 @@ class GeneratorTest < Minitest::Test
 
   def test_stops_when_it_cannot_create_a_database
     stub_tools
-    stub_database(broken: "shop_e2e")
+    stub_database(broken: "shop_test")
 
     output, status = cli("new", "shop", "--dir", @parent)
 
     refute status.success?
-    assert_includes output, "could not create database shop_e2e"
-    assert_equal %w[shop_development shop_test], drops
+    assert_includes output, "could not create database shop_test"
+    assert_equal %w[shop_development], drops
+    assert_empty Dir.children(@parent)
+  end
+
+  # Another process deletes a claimed database and creates its own under the same
+  # name before the failed run cleans up: the replacement and its data must survive.
+  def test_a_replaced_database_is_not_dropped_by_cleanup
+    stub_tools
+    stub_tool("rails", <<~SH)
+      /bin/rm -rf '#{databases}/shop_development'
+      /bin/mkdir '#{databases}/shop_development'
+      echo theirs > '#{databases}/shop_development/data'
+      exit 1
+    SH
+
+    output, status = cli("new", "shop", "--dir", @parent)
+
+    refute status.success?
+    assert_includes output, "Left database shop_development in place"
+    assert_equal "theirs\n", File.read(File.join(databases, "shop_development", "data"))
+    refute_includes Dir.children(databases), "shop_test"
     assert_empty Dir.children(@parent)
   end
 
@@ -139,12 +179,12 @@ class GeneratorTest < Minitest::Test
       winners = results.count { |_, status| status.success? }
       assert_operator winners, :<=, 1, results.map(&:first).join
       # A loser may have claimed nothing, but never removes the winner's data.
-      expected = winners == 1 ? %w[shop_development shop_e2e shop_test] : []
+      expected = winners == 1 ? %w[shop_development shop_test] : []
       assert_equal expected, Dir.children(databases).sort
       assert_equal winners, parents.sum { |dir| Dir.children(dir).size }
 
       parents.each { |dir| FileUtils.rm_rf(File.join(dir, "shop")) }
-      Dir.children(databases).each { |db| Dir.rmdir(File.join(databases, db)) }
+      Dir.children(databases).each { |db| FileUtils.rm_rf(File.join(databases, db)) }
     end
   end
 
@@ -165,7 +205,7 @@ class GeneratorTest < Minitest::Test
     output, status = cli("new", "shop", "--dir", @parent)
 
     assert status.success?, output
-    assert_equal 5, output.scan(/^==> /).size
+    assert_equal 7, output.scan(/^==> /).size
     refute_includes output, "rails output"
     assert_includes output, "cd #{File.join(@parent, 'shop').gsub(' ', '\\ ')}\n"
     assert_includes output, "script/dev"
@@ -176,6 +216,7 @@ class GeneratorTest < Minitest::Test
     refute File.exist?(File.join(project, "api", "README.md"))
     refute File.exist?(File.join(project, "app", "README.md"))
     assert File.file?(File.join(project, "README.md"))
+    assert_includes File.read(File.join(project, "api", "Gemfile")), 'gem "rspec-rails", "= '
   end
 
   def test_verbose_shows_command_output
@@ -230,7 +271,7 @@ class GeneratorTest < Minitest::Test
 
     refute status.success?
     assert_includes output, "command failed: rails new"
-    assert_equal %w[shop_development shop_test shop_e2e], drops
+    assert_equal %w[shop_development shop_test], drops
     assert_equal ["keep"], Dir.children(@parent)
   end
 
@@ -246,13 +287,92 @@ class GeneratorTest < Minitest::Test
     assert_includes output, "Usage:"
   end
 
-  def test_generated_ci_uses_the_box_flutter_release
+  def test_every_added_gem_is_pinned_exactly_and_explained
+    root = File.expand_path("..", __dir__)
+    gems = File.readlines(File.join(root, "generator/templates/gems/Gemfile")).grep(/^\s+gem /)
+    docs = File.read(File.join(root, "generator/templates/root/docs/tools.md"))
+
+    refute_empty gems
+    gems.each do |line|
+      assert_match(/gem "[^"]+", "= \d+(\.\d+)+"/, line, "pin the exact version")
+      assert_includes docs, line[/gem "([^"]+)"/, 1], "docs/tools.md does not mention #{line.strip}"
+    end
+  end
+
+  # The Debride step must not treat a tool that failed, or printed nothing, as clean.
+  def test_debride_step_fails_closed
+    checks = File.read(File.expand_path("../generator/templates/api/bin/checks", __dir__))
+    step = checks[/^step "Debride.*?(?=^step "Rails Best)/m]
+    refute_nil step
+
+    cases = {
+      "echo 'Total suspect LOC: 0'" => true,
+      "printf 'MIGHT not be called:\\n  Foo\\n    bar\\n'" => false,
+      "echo boom >&2; return 1" => false,
+      "return 0" => false
+    }
+    cases.each do |fake, passes|
+      script = "step(){ :; }; fail(){ exit 1; }; bundle(){ #{fake}; }\n#{step}"
+      assert_equal passes, system("bash", "-c", script, out: File::NULL, err: File::NULL), fake
+    end
+  end
+
+  # Missing, malformed and expired review dates must fail; a current one must pass.
+  def test_advisory_exceptions_need_a_valid_review_date
+    script = File.expand_path("../generator/templates/api/bin/check-exceptions", __dir__)
+    file = File.join(@root, "bundler-audit.yml")
+    entry = "  # why it does not apply\n  %s\n  - GHSA-aaaa-bbbb-cccc\n"
+    cases = {
+      "# review-by: 2026-12-31" => true,
+      "# review-by: 2026-12-06" => true, # due today is still current
+      "# review-by: 2026-12-05" => false,
+      "# review-by: 2026-13-45" => false,
+      "# review-by: soon" => false,
+      "# review-by: __REVIEW_DATE__" => false,
+      "# reviewed by nobody" => false,
+      "# review-by: 2026-12-31\n  # review-by: 2027-12-31" => false
+    }
+    cases.each do |comment, passes|
+      File.write(file, "ignore:\n#{format(entry, comment)}")
+      ok = system({ "CHECK_TODAY" => "2026-12-06" }, script, file, out: File::NULL, err: File::NULL)
+      assert_equal passes, ok, comment
+    end
+
+    # A date above one entry does not cover the next one, and no entries is fine.
+    File.write(file, "ignore:\n  # review-by: 2026-12-31\n  - GHSA-one\n  - GHSA-two\n")
+    refute system({ "CHECK_TODAY" => "2026-12-06" }, script, file, out: File::NULL, err: File::NULL)
+    File.write(file, "ignore:\n")
+    assert system({ "CHECK_TODAY" => "2026-12-06" }, script, file, out: File::NULL, err: File::NULL)
+  end
+
+  def test_every_added_dart_package_is_pinned_exactly_and_explained
+    root = File.expand_path("..", __dir__)
+    lines = File.readlines(File.join(root, "generator/templates/pubspec/dev_dependencies"), chomp: true)
+    packages = lines.reject { |line| line.empty? || line.start_with?("#") }
+    docs = File.read(File.join(root, "generator/templates/root/docs/tools.md"))
+
+    refute_empty packages
+    packages.each do |package|
+      assert_match(/\A[a-z0-9_]+:\d+(\.\d+)+\z/, package, "pin the exact version")
+      assert_includes docs, package.split(":").first, "docs/tools.md does not mention #{package}"
+    end
+  end
+
+  def test_generated_toolchain_matches_the_box_and_the_pinned_checksums
     root = File.expand_path("..", __dir__)
     box = File.read(File.join(root, "box/Containerfile"))
-    ci = File.read(File.join(root, "generator/templates/root/.github/workflows/ci.yml"))
+    templates = File.join(root, "generator/templates/root")
+    tools = File.read(File.join(templates, "mise.toml"))
+    lock = File.read(File.join(templates, "mise.lock"))
 
-    %w[FLUTTER_VERSION FLUTTER_SHA256].each do |key|
-      assert_equal box[/^ARG #{key}=(\S+)/, 1], ci[/#{key}: (\S+)/, 1], key
-    end
+    assert_equal box[/^ARG FLUTTER_VERSION=(\S+)/, 1], tools[/^flutter = "([^"]+)"/, 1]
+    assert_includes lock, %(sha256:#{box[/^ARG FLUTTER_SHA256=(\S+)/, 1]})
+
+    own = File.read(File.join(root, "mise.toml"))[/^gitleaks = "([^"]+)"/, 1]
+    assert_equal own, tools[/^gitleaks = "([^"]+)"/, 1]
+    # The checksum the project pinned before moving to mise, from the release page.
+    gitleaks = "sha256:551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+    assert_equal "8.30.1", own
+    [lock, File.read(File.join(root, "mise.lock"))].each { |l| assert_includes l, gitleaks }
   end
 end

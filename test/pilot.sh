@@ -4,13 +4,14 @@
 set -euo pipefail
 
 ruby /src/test/generator_test.rb
+/src/test/db_test.sh # needs the real servers: database ownership tokens
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/pilot work XXXXXX") # The spaces are intentional.
 names=()
 cleanup() {
   # Databases outlive project directories; drop the ones this run created.
   for entry in "${names[@]}"; do
-    for suffix in development test e2e; do
+    for suffix in development test; do
       saasdevbox-db drop "${entry%%:*}" "${entry#*:}_$suffix" || true
     done
   done
@@ -51,8 +52,8 @@ for database in ${DATABASES:-postgresql mysql}; do
   [ -d .git ] && ! git rev-parse -q --verify HEAD >/dev/null
   [ ! -e api/README.md ] && [ ! -e app/README.md ]
 
-  (cd api && bin/rails test && bin/rubocop && bin/brakeman --no-pager -q && bin/bundler-audit check --update)
-  (cd app && flutter analyze && flutter test && flutter build linux)
+  (cd api && bin/checks)
+  (cd app && tool/checks && flutter build linux --analyze-size)
   xvfb-run -a script/e2e
   script/appimage
   # The app must still be running when the timeout ends it (status 124).
@@ -95,7 +96,7 @@ for database in ${DATABASES:-postgresql mysql}; do
   echo "race $database: $winners winner(s), $projects project(s)"
   [ "$winners" -le 1 ] && [ "$projects" = "$winners" ]
   if [ "$winners" = 1 ]; then
-    for suffix in development test e2e; do
+    for suffix in development test; do
       saasdevbox-db exists "$database" "${name}_$suffix"
     done
   fi

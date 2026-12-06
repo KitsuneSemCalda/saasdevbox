@@ -1,9 +1,9 @@
 // Talks to a real API. Run it through script/e2e, which controls the server.
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
 import 'package:__NAME__/main.dart';
 import 'package:__NAME__/notes_api.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 const phase = String.fromEnvironment('E2E_PHASE', defaultValue: 'create');
 const title = 'Note written by the integration test';

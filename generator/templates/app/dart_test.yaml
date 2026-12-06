@@ -1,0 +1,3 @@
+# `flutter test --tags golden` runs only the screenshot tests.
+tags:
+  golden:

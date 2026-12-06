@@ -1,0 +1,75 @@
+---
+openapi: 3.0.1
+info:
+  title: __NAME__ API
+  version: v1
+paths:
+  "/notes":
+    get:
+      summary: Lists the notes, oldest first
+      responses:
+        '200':
+          description: the notes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required:
+                  - id
+                  - title
+                  - created_at
+                  additionalProperties: false
+                  properties:
+                    id:
+                      type: integer
+                    title:
+                      type: string
+                    created_at:
+                      type: string
+                      format: date-time
+    post:
+      summary: Creates a note
+      parameters: []
+      responses:
+        '201':
+          description: the new note
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - id
+                - title
+                - created_at
+                additionalProperties: false
+                properties:
+                  id:
+                    type: integer
+                  title:
+                    type: string
+                  created_at:
+                    type: string
+                    format: date-time
+        '422':
+          description: a missing, blank, too long or non-string title
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - errors
+                additionalProperties: false
+                properties:
+                  errors:
+                    type: array
+                    items:
+                      type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: {}

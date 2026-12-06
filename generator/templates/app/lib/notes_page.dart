@@ -1,10 +1,14 @@
+import 'dart:async';
+
+import 'package:__NAME__/notes_api.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'notes_api.dart';
-
+/// The notes screen: a field to add a note and the list of notes.
 class NotesPage extends StatefulWidget {
-  const NotesPage({super.key, required this.api});
+  /// Creates the screen for the API behind [api].
+  const new({required this.api, super.key});
 
+  /// Where the notes come from.
   final NotesApi api;
 
   @override
@@ -20,7 +24,7 @@ class _NotesPageState extends State<NotesPage> {
   @override
   void initState() {
     super.initState();
-    _run(() async {});
+    unawaited(_run(() async {}));
   }
 
   @override
@@ -47,10 +51,15 @@ class _NotesPageState extends State<NotesPage> {
     }
   }
 
-  void _add() => _run(() async {
-        await widget.api.create(_title.text);
-        _title.clear();
-      });
+  void _add() => unawaited(
+    _run(() async {
+      final text = _title.text;
+      await widget.api.create(text);
+      // Keep what was typed while the request was pending, and do not touch
+      // a controller that was disposed in the meantime.
+      if (mounted && _title.text == text) _title.clear();
+    }),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -61,7 +70,7 @@ class _NotesPageState extends State<NotesPage> {
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Reload',
-            onPressed: _busy ? null : () => _run(() async {}),
+            onPressed: _busy ? null : () => unawaited(_run(() async {})),
           ),
         ],
       ),
