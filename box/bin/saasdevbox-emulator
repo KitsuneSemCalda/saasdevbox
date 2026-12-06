@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Starts, stops and reports on the Android emulator. The SDK, emulator and
+# system image come from `saasdevbox-android-setup --emulator`.
+set -euo pipefail
+
+sdk=${ANDROID_HOME:-$HOME/Android/Sdk}
+# Keep in step with saasdevbox-android-setup.
+image=${ANDROID_SYSTEM_IMAGE:-system-images/android-35/google_apis/x86_64}
+image=${image//;//}   # accept the old ";" form too
+avd=${SAASDEVBOX_AVD:-saasdevbox}
+gpu=${SAASDEVBOX_EMULATOR_GPU:-auto}
+log=${TMPDIR:-/tmp}/saasdevbox-emulator.log
+boot_timeout=${SAASDEVBOX_EMULATOR_TIMEOUT:-300}
+adb=$sdk/platform-tools/adb
+
+die() { echo "saasdevbox-emulator: $*" >&2; exit 1; }
+
+usage() {
+  cat <<'TEXT'
+Usage: saasdevbox-emulator start [--headless] | stop | status
+
+  start   create the virtual device if needed, start the emulator and wait until Android has booted
+  stop    close the emulator
+  status  list running devices
+
+Setup first, once: saasdevbox-android-setup --emulator
+If the window stays black or the emulator crashes, retry with
+SAASDEVBOX_EMULATOR_GPU=swiftshader_indirect saasdevbox-emulator start
+TEXT
+}
+
+booted() { [ "$("$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; }
+
+preflight() {
+  local imgdir="$sdk/$image"
+  { [ -x "$sdk/emulator/emulator" ] && [ -d "$imgdir" ]; } ||
+    die "the emulator or system image is not installed. Run: saasdevbox-android-setup --emulator"
+  local kvm=${SAASDEVBOX_KVM:-/dev/kvm}
+  if [ ! -r "$kvm" ] || [ ! -w "$kvm" ]; then
+    die "/dev/kvm is not accessible. On the host, add your user to the kvm group (sudo usermod -aG kvm \$USER) and log in again; check with 'saasdevbox-host doctor'."
+  fi
+  local missing
+  # The emulator ships most of its libraries; its launcher adds these paths.
+  local e=$sdk/emulator
+  missing=$(LD_LIBRARY_PATH=$e/lib64:$e/lib64/qt/lib:$e/lib64/gles_swiftshader:$e/lib64/vulkan \
+    ldd "$e"/qemu/linux-x86_64/qemu-system-x86_64* 2>/dev/null | awk '/not found/ {print $1}' | sort -u | tr '\n' ' ')
+  [ -z "$missing" ] || die "missing libraries in the box: $missing"
+}
+
+case "${1:-}" in
+  start)
+    headless=()
+    case "${2:-}" in "") ;; --headless) headless=(-no-window -no-audio) ;; *) usage >&2; exit 2 ;; esac
+    preflight
+    if "$adb" get-state >/dev/null 2>&1 && booted; then echo "An emulator is already running."; exit 0; fi
+    if ! "$sdk/cmdline-tools/latest/bin/avdmanager" list avd -c | grep -qx "$avd"; then
+      echo "Creating the virtual device '$avd'..."
+      # "no" declines the custom hardware profile prompt.
+      echo no | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd -n "$avd" -k "${image//\//;}" -d pixel_6 >/dev/null
+    fi
+    echo "Starting the emulator (log: $log)..."
+    nohup "$sdk/emulator/emulator" -avd "$avd" -gpu "$gpu" -no-snapshot-save "${headless[@]}" >"$log" 2>&1 &
+    pid=$!
+    "$adb" start-server >/dev/null
+    for _ in $(seq "$boot_timeout"); do
+      if ! kill -0 "$pid" 2>/dev/null; then
+        tail -n 15 "$log" >&2
+        die "the emulator exited. See the log above; try SAASDEVBOX_EMULATOR_GPU=swiftshader_indirect."
+      fi
+      if booted; then
+        echo "Ready. Run an app on it with: flutter run -d emulator-5554"
+        exit 0
+      fi
+      sleep 1
+    done
+    die "Android did not finish booting in ${boot_timeout}s; the emulator is still running (log: $log)."
+    ;;
+  stop) "$adb" emu kill >/dev/null 2>&1 && echo "Stopped." || echo "No emulator is running." ;;
+  status) "$adb" devices ;;
+  -h|--help|help) usage ;;
+  *) usage >&2; exit 2 ;;
+esac

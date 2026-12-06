@@ -3,75 +3,233 @@
 # Run it on the host, never inside the box.
 set -euo pipefail
 
-name=saasdevbox
 min_free_gb=15
 root=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
-ini="$root/box/distrobox.ini"
+config_dir=${XDG_CONFIG_HOME:-$HOME/.config}/saasdevbox
+config=$config_dir/config
+extra=$config_dir/extra.Containerfile
+
+# Settings, overridable in the config file (see `saasdevbox-host --help`).
+name=saasdevbox
+home=$HOME/.local/share/saasdevbox/home
+projects=$HOME/Projects
+database=postgresql
 
 die() { echo "saasdevbox-host: $*" >&2; exit 1; }
+
+load_config() {
+  [ -f "$config" ] || return 0
+  local line key value n=0
+  while IFS= read -r line || [ -n "$line" ]; do
+    n=$((n + 1))
+    case $line in ''|'#'*) continue ;; esac
+    key=${line%%=*}; value=${line#*=}
+    [ "$key" != "$line" ] || die "$config:$n: expected key=value."
+    value=${value/#\~\//$HOME/}
+    case $key in
+      name) [[ $value =~ ^[a-z][a-z0-9_-]*$ ]] || die "$config:$n: name must be lowercase letters, digits, - or _."
+            name=$value ;;
+      home) home=$value ;;
+      projects) projects=$value ;;
+      database) case $value in postgresql|mysql) database=$value ;; *) die "$config:$n: database must be postgresql or mysql." ;; esac ;;
+      *) die "$config:$n: unknown setting '$key' (use name, home, projects or database)." ;;
+    esac
+  done <"$config"
+}
 
 usage() {
   cat <<'TEXT'
 Usage: saasdevbox-host COMMAND
 
-  setup    check the host, build the image (about 8.6 GB) and create the box
-  enter    open a shell in the box
-  update   rebuild the image and recreate the box; the box home is kept
-  remove   delete the box and its image; the box home and databases are kept
+  doctor            check the host against the requirements and say how to fix each gap
+  up                everything in one go: check, build the box, then Android (asks you to accept Google's terms)
+  setup             check the host, build the image (about 8.6 GB) and create the box
+  enter             open a shell in the box
+  run -- CMD...     run a command in the box, in the current directory
+  new NAME [opts]   create a project from the host (same options as `saasdevbox new`)
+  android           install the Android SDK, emulator and system image in the box (asks first)
+  emulator [ARGS]   start, stop or check the Android emulator: start [--headless] | stop | status
+  update            rebuild the image and recreate the box; the box home is kept
+  remove            delete the box and its image; the box home and databases are kept
 
 The image is built on your machine from the files shipped with this tool;
 nothing is downloaded as a prebuilt image. See box/README.md for details.
+
+Settings: ~/.config/saasdevbox/config, one key=value per line, "#" for comments.
+  name=saasdevbox          box and image name
+  home=~/.local/share/saasdevbox/home   the box's $HOME (caches, databases)
+  projects=~/Projects      where `new` puts projects unless you pass --dir
+  database=postgresql      or mysql: the default for `new`
+
+Extra packages: put a Containerfile at ~/.config/saasdevbox/extra.Containerfile
+that starts with the two lines below; it is built on top of the base image.
+  ARG BASE
+  FROM ${BASE}
 TEXT
 }
 
+in_container() { [ -f /run/.containerenv ] || [ -f /.dockerenv ]; }
+
 require_host() {
-  [ ! -f /run/.containerenv ] || die "run this on the host, not inside a container."
+  ! in_container || die "run this on the host, not inside a container."
   [ "$(uname -m)" = x86_64 ] || die "only x86_64 hosts are covered; this one is $(uname -m)."
   command -v podman >/dev/null || die "podman is missing. On Arch: sudo pacman -S podman"
   command -v distrobox >/dev/null || die "distrobox is missing. On Arch: sudo pacman -S distrobox"
 }
 
+free_gb() { df -Pk "$HOME" | awk 'NR==2 {print int($4 / 1048576)}'; }
+
 check_disk() {
   local free
-  free=$(df -Pk "$HOME" | awk 'NR==2 {print int($4 / 1048576)}')
+  free=$(free_gb)
   [ "$free" -ge "$min_free_gb" ] || die "need $min_free_gb GB free in your home, found $free GB."
 }
 
 box_exists() { podman container exists "$name"; }
 
-build() { podman build -t "$name" -f "$root/box/Containerfile" "$root"; }
+# The base image is always built; an extra Containerfile adds a layer on top.
+build() {
+  podman build -t "localhost/$name-base:latest" -f "$root/box/Containerfile" "$root"
+  if [ -f "$extra" ]; then
+    podman build -t "localhost/$name:latest" --build-arg "BASE=localhost/$name-base:latest" \
+      -f "$extra" "$config_dir"
+  else
+    podman tag "localhost/$name-base:latest" "localhost/$name:latest"
+  fi
+}
+
+# Writes the Distrobox manifest for the current settings and prints its path.
+manifest() {
+  local file
+  file=$(mktemp "${TMPDIR:-/tmp}/saasdevbox-XXXXXX.ini")
+  printf '[%s]\nimage=localhost/%s:latest\npull=false\nhome=%s\n' "$name" "$name" "$home" >"$file"
+  echo "$file"
+}
+
+with_manifest() { # command... : appends --file MANIFEST and removes it afterwards
+  local file status=0
+  file=$(manifest)
+  "$@" --file "$file" || status=$?
+  rm -f "$file"
+  return $status
+}
+
+row() { printf '%-5s %-12s %s\n' "$1" "$2" "$3"; }
+
+doctor() {
+  local failed=0 free
+  ok() { row ok "$1" "$2"; }
+  bad() { row FAIL "$1" "$2"; failed=1; }
+  warn() { row warn "$1" "$2"; }
+
+  if in_container; then bad host "this is a container; run doctor on the host."; fi
+  if [ "$(uname -m)" = x86_64 ]; then ok arch x86_64; else bad arch "$(uname -m) is not covered; only x86_64 is."; fi
+  if command -v podman >/dev/null; then
+    if podman info >/dev/null 2>&1; then ok podman "$(podman --version)"
+    else bad podman "installed but 'podman info' fails; run it to see why (rootless setup)."; fi
+    if grep -q "^$(id -un):" /etc/subuid 2>/dev/null && grep -q "^$(id -un):" /etc/subgid 2>/dev/null; then
+      ok subuid "subordinate ids found for $(id -un)"
+    else
+      bad subuid "none for $(id -un) in /etc/subuid and /etc/subgid; rootless builds need them: sudo usermod --add-subuids 100000-165535 --add-subgids 100000-165535 $(id -un)"
+    fi
+  else
+    bad podman "missing. On Arch: sudo pacman -S podman"
+  fi
+  if command -v distrobox >/dev/null; then ok distrobox "$(distrobox --version | head -1)"
+  else bad distrobox "missing. On Arch: sudo pacman -S distrobox"; fi
+  free=$(free_gb)
+  if [ "$free" -ge "$min_free_gb" ]; then ok disk "$free GB free in $HOME"
+  else bad disk "$free GB free in $HOME; need $min_free_gb GB (the image is about 8.6 GB)."; fi
+  if [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]; then ok display "graphical session found"
+  else warn display "no WAYLAND_DISPLAY or DISPLAY; the Flutter desktop client needs a graphical session."; fi
+  if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then ok kvm "/dev/kvm is usable"
+  else warn kvm "/dev/kvm is not accessible; only the optional Android emulator needs it."; fi
+  warn network "not checked: setup and project generation download packages."
+  if [ -f "$config" ]; then ok config "$config"; else ok config "none; defaults are used"; fi
+  if [ -f "$extra" ]; then ok extra "$extra will be built on top of the base image"; fi
+  if ! in_container && command -v podman >/dev/null && box_exists 2>/dev/null; then ok box "'$name' exists"
+  else warn box "'$name' does not exist yet; run: saasdevbox-host setup"; fi
+  return $failed
+}
+
+load_config
+
+setup() {
+  require_host
+  box_exists && die "the box already exists. Use 'update' to rebuild it or 'enter' to use it."
+  check_disk
+  build
+  mkdir -p "$home"
+  with_manifest distrobox assemble create
+}
+
+in_box() { distrobox enter "$name" -- "$@"; }
 
 case "${1:-}" in
-  setup)
+  doctor) doctor ;;
+  setup) setup; echo "Done. Enter the box with: saasdevbox-host enter" ;;
+  up)
     require_host
-    box_exists && die "the box already exists. Use 'update' to rebuild it or 'enter' to use it."
-    check_disk
-    build
-    distrobox assemble create --file "$ini"
-    echo "Done. Enter the box with: saasdevbox-host enter"
+    if ! doctor; then die "fix the FAIL lines above, then run 'up' again."; fi
+    if box_exists; then echo "The box already exists; skipping the build."; else setup; fi
+    in_box saasdevbox-android-setup --emulator
+    in_box saasdevbox-emulator start
+    echo "Done. Create a project with: saasdevbox-host new NAME"
+    ;;
+  android)
+    require_host
+    box_exists || die "no box yet. Run 'saasdevbox-host setup' first."
+    in_box saasdevbox-android-setup --emulator
+    ;;
+  emulator)
+    shift
+    require_host
+    box_exists || die "no box yet. Run 'saasdevbox-host setup' first."
+    in_box saasdevbox-emulator "${@:-start}"
     ;;
   enter)
     require_host
     box_exists || die "no box yet. Run 'saasdevbox-host setup' first."
     exec distrobox enter "$name"
     ;;
+  run)
+    shift
+    [ "${1:-}" != -- ] || shift
+    [ $# -gt 0 ] || die "usage: saasdevbox-host run -- COMMAND [ARGS]"
+    require_host
+    box_exists || die "no box yet. Run 'saasdevbox-host setup' first."
+    exec distrobox enter "$name" -- "$@"
+    ;;
+  new)
+    shift
+    [ $# -gt 0 ] || die "usage: saasdevbox-host new NAME [options]"
+    require_host
+    box_exists || die "no box yet. Run 'saasdevbox-host setup' first."
+    args=("$@")
+    has_dir=false; has_db=false
+    for a in "$@"; do
+      case $a in --dir|--dir=*) has_dir=true ;; --database|--database=*) has_db=true ;; esac
+    done
+    $has_dir || { mkdir -p "$projects"; args+=(--dir "$projects"); }
+    $has_db || args+=(--database "$database")
+    exec distrobox enter "$name" -- saasdevbox new "${args[@]}"
+    ;;
   update)
     require_host
     box_exists || die "no box yet. Run 'saasdevbox-host setup' first."
     check_disk
     # Keep the previous image so a bad rebuild can be undone by hand.
-    podman tag "$name" "$name:previous" 2>/dev/null || true
+    podman tag "localhost/$name:latest" "localhost/$name:previous" 2>/dev/null || true
     build
-    distrobox assemble create --replace --file "$ini"
+    with_manifest distrobox assemble create --replace
     echo "Done. In each project run 'bundle install' and 'flutter pub get' again."
     ;;
   remove)
     require_host
-    box_exists && distrobox assemble rm --file "$ini"
-    podman rmi "$name" 2>/dev/null || true
-    echo "Removed. Kept: $HOME/.local/share/saasdevbox/home (caches, configuration and ALL DATABASES)."
+    box_exists && with_manifest distrobox assemble rm
+    podman rmi "localhost/$name:latest" "localhost/$name-base:latest" 2>/dev/null || true
+    echo "Removed. Kept: $home (caches, configuration and ALL DATABASES)."
     ;;
   -h|--help|help) usage ;;
-  "") usage >&2; exit 2 ;;
   *) usage >&2; exit 2 ;;
 esac
