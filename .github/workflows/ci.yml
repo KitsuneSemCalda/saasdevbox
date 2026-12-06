@@ -1,22 +1,30 @@
 name: CI
 
+# A graph of small jobs that run in parallel; the job named `ci` at the end is the
+# single check the `Protect master` ruleset requires. Pushes to other branches
+# are covered by their pull request, so nothing runs twice for one commit.
 on:
   push:
-    branches: [master, dev]
+    branches: [master]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 env:
   # mise refuses any tool that mise.lock does not cover, and checks its checksum.
   MISE_LOCKED: "true"
 
 jobs:
-  ci:
-    name: ci
+  secrets:
+    name: secret scan
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -25,42 +33,35 @@ jobs:
 
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
 
-      - name: Secret scan
+      - name: Scan the history
         run: |
           # gitleaks exits 0 when there is no repository or commit to scan.
           git rev-parse -q --verify HEAD >/dev/null
           gitleaks git --redact "$GITHUB_WORKSPACE"
 
-      - name: Test the host script
+  scripts:
+    name: shell script tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Host script
         run: test/host_test.sh
-
-      - name: Test the Android setup script
+      - name: Android setup script
         run: test/android_test.sh
-
-      - name: Test the script/dev database lifecycle
+      - name: script/dev database lifecycle
         run: test/dev_test.sh
-
-      - name: Test the script/e2e database ownership
+      - name: script/e2e database ownership
         run: test/e2e_test.sh
 
-      - name: Build the box
-        run: |
-          docker build -t localhost/saasdevbox:latest -f box/Containerfile .
-          docker build -t saasdevbox-test - < test/Containerfile
-
-      - name: Generate a project and run its checks
-        run: |
-          # The runner's uid has no entry in the image; initdb refuses to start without one.
-          docker run --rm saasdevbox-test cat /etc/passwd >"$RUNNER_TEMP/passwd"
-          echo "runner:x:$(id -u):$(id -g)::/tmp/home:/bin/bash" >>"$RUNNER_TEMP/passwd"
-          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp/home -v "$PWD:/src:ro" \
-            -v "$RUNNER_TEMP/passwd:/etc/passwd:ro" \
-            saasdevbox-test bash -lc 'mkdir -p "$HOME" && /src/test/pilot.sh'
-
-  conventional-commits:
+  commits:
     name: conventional commits
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -78,3 +79,50 @@ jobs:
             printf 'Not Conventional Commits:\n%s\n' "$bad"
             exit 1
           fi
+
+  # Builds the box and generates a project with all of its checks, once per database,
+  # in parallel. Each leg builds its own image: the image is not published (decision 0001).
+  pilot:
+    name: pilot (${{ matrix.database }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [postgresql, mysql]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the box
+        run: |
+          docker build -t localhost/saasdevbox:latest -f box/Containerfile .
+          docker build -t saasdevbox-test - < test/Containerfile
+
+      - name: Generate a project and run its checks
+        run: |
+          # The runner's uid has no entry in the image; initdb refuses to start without one.
+          docker run --rm saasdevbox-test cat /etc/passwd >"$RUNNER_TEMP/passwd"
+          echo "runner:x:$(id -u):$(id -g)::/tmp/home:/bin/bash" >>"$RUNNER_TEMP/passwd"
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp/home -e DATABASES="${{ matrix.database }}" \
+            -v "$PWD:/src:ro" -v "$RUNNER_TEMP/passwd:/etc/passwd:ro" \
+            saasdevbox-test bash -lc 'mkdir -p "$HOME" && /src/test/pilot.sh'
+
+  # The one check the ruleset requires. A job that was skipped does not count as a
+  # failure; one that failed or was cancelled does.
+  ci:
+    name: ci
+    if: always()
+    needs: [secrets, scripts, commits, pilot]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Every job passed or was skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for result in $RESULTS; do
+            case $result in success | skipped) ;; *) exit 1 ;; esac
+          done
