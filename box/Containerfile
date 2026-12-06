@@ -12,7 +12,9 @@ ARG FLUTTER_SHA256=7a625ddf6a3370342e36e9a8b81092150f02455457ba81a17286e1ad0fd71
 # snapshot. Move the date and the base image digest together.
 ARG ARCH_SNAPSHOT=2026/12/04
 ENV LANG=C.UTF-8
-RUN echo "Server=https://archive.archlinux.org/repos/${ARCH_SNAPSHOT}/\$repo/os/\$arch" > /etc/pacman.d/mirrorlist \
+# The Archive is slow at times; a download below 1 byte/s for 10 s would otherwise fail the build.
+RUN sed -i 's/^\[options\]/[options]\nDisableDownloadTimeout/' /etc/pacman.conf \
+    && echo "Server=https://archive.archlinux.org/repos/${ARCH_SNAPSHOT}/\$repo/os/\$arch" > /etc/pacman.d/mirrorlist \
     && pacman -Syyuu --noconfirm --needed \
       git curl unzip xz zip which sqlite postgresql mariadb openssl libyaml zlib libffi readline \
       clang cmake ninja pkgconf gtk3 glu mesa mesa-utils \
