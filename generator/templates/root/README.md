@@ -53,11 +53,15 @@ It is built against the box's Arch Linux libraries, so expect it to **fail on di
 ## Check
 
 ```sh
-(cd api && bin/rails test && bin/rubocop && bin/brakeman --no-pager && bin/bundler-audit)
+(cd api && bin/rails test && bin/rubocop && bin/brakeman --no-pager && bin/bundler-audit check --update)
 (cd app && flutter analyze && flutter test && flutter build linux)
 script/e2e                       # client to live API; needs a display
 ```
 
-CI runs the same checks and a secret scan (`.github/workflows/ci.yml`); to make it block merges, see `docs/branch-rules.md`.
+CI runs the same checks and a secret scan (`.github/workflows/ci.yml`); to make it block merges, see `docs/branch-rules.md`. What blocks, and how to record an exception, is in `docs/checks.md`.
 
 The secret scan matches known patterns only, and `bundler-audit` covers Ruby gems only: Dart packages have no equivalent advisory gate here. Toolchain versions are recorded in `api/.ruby-version`, `api/Gemfile.lock`, `app/pubspec.lock` and the workflow.
+
+## Updating
+
+`saasdevbox new` only creates the initial project. There is no tested way to re-apply newer templates to an existing project without overwriting your changes, so treat the generated files as yours and port template changes by hand.

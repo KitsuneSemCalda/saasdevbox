@@ -4,7 +4,7 @@
 
 SaaSDevBox is for developers who want a reusable workspace and a practical starting point for projects they can understand, test, and maintain. Inspired by [WebDevBox](https://github.com/akitaonrails/webdevbox), it combines a development box with a generator for new SaaS projects.
 
-> **Status: early prototype.** The box image and generator have been run with Podman on one x86_64 host, with GUI tests on a virtual display. Creating the box with Distrobox, using a real desktop session and the CI workflows are **not yet validated**. See the [evidence](Docs/evidence/2026-12-05-container-pilot.md).
+> **Status: early prototype.** The box and generator have been run on one x86_64 host, with Podman and with Distrobox on a Wayland session. Other hosts and the CI workflows are **not yet validated**. See the evidence for [Podman](Docs/evidence/2026-12-05-container-pilot.md) and [Distrobox](Docs/evidence/2026-12-05-distrobox.md).
 
 ## The idea
 

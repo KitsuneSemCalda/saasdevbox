@@ -32,6 +32,8 @@ jobs:
           curl -fsSLo gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v$GITLEAKS_VERSION/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
           echo "$GITLEAKS_SHA256  gitleaks.tar.gz" | sha256sum -c -
           tar -xzf gitleaks.tar.gz gitleaks
+          # gitleaks exits 0 when there is no repository or commit to scan.
+          git -C "$GITHUB_WORKSPACE" rev-parse -q --verify HEAD >/dev/null
           ./gitleaks git --redact "$GITHUB_WORKSPACE"
 
       - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
@@ -42,10 +44,12 @@ jobs:
       - name: API checks
         working-directory: api
         run: |
+          # `rails test` succeeds when it finds no tests.
+          find test -name '*_test.rb' | grep -q .
           bin/rails db:test:prepare test
           bin/rubocop
           bin/brakeman --no-pager
-          bin/bundler-audit
+          bin/bundler-audit check --update # fails if the advisories cannot be updated
 
       - name: Install Linux desktop dependencies and Flutter
         run: |

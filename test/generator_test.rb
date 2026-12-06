@@ -148,6 +148,17 @@ class GeneratorTest < Minitest::Test
     end
   end
 
+  def test_an_interrupt_removes_what_the_run_created
+    stub_tools
+    stub_tool("rails", "kill -INT $PPID")
+
+    output, status = cli("new", "shop", "--dir", @parent)
+
+    assert_equal 130, status.exitstatus, output
+    assert_empty Dir.children(databases)
+    assert_empty Dir.children(@parent)
+  end
+
   def test_shows_steps_and_keeps_command_output_in_a_log
     stub_working_tools
 

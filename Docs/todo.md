@@ -2,7 +2,7 @@
 
 This checklist turns [the implementation plan](implementation-plan.md), [project foundations](research/2026-12-05-project-foundations.md), and [security and agent research](research/2026-12-05-security-agent-ecosystem.md) into a sequence of work. Unchecked items are proposed, not completed. Record actual commands, versions, outcomes, and limitations as work proceeds. Keep code and documentation in English.
 
-A checked item is done within the limits recorded in the [pilot definition](decisions/0001-pilot.md) and the [container pilot evidence](evidence/2026-12-05-container-pilot.md). Milestone "Done when" criteria for sections 2 to 5 are **not yet met**.
+A checked item is done within the limits recorded in the [pilot definition](decisions/0001-pilot.md), the [container pilot evidence](evidence/2026-12-05-container-pilot.md) and the [Distrobox evidence](evidence/2026-12-05-distrobox.md). Milestone "Done when" criteria for sections 2 to 5 are **not yet met**.
 
 ## 1. Define the pilot
 
@@ -20,16 +20,15 @@ A checked item is done within the limits recorded in the [pilot definition](deci
 ## 2. Build and recreate the box
 
 - [x] Write the image recipe and Distrobox configuration with only the pilot's required tools and Linux desktop build dependencies.
-- [ ] Document host prerequisites, installation, entry, updates, project paths, actual mounts, and persistence. Keep credentials and real customer data out of the shared image and templates.
-  - Partial: Written in `box/README.md`; the Distrobox steps have not been run.
-- [ ] Make the generator available in the box using the chosen distribution method; verify its version and discoverability.
-  - Partial: In the image; `saasdevbox --version` checked with Podman, not inside a Distrobox box.
-- [ ] From a clean environment, create the box and record versions, setup time, disk usage, host characteristics, and errors. Run tool version checks and `flutter doctor`; record platform-specific warnings.
-  - Partial: Image build and tools recorded with Podman; the box was not created (Distrobox missing).
-- [ ] Verify a project directory survives exit and recreation as documented. Check file ownership, network addressing, and graphical desktop access on the chosen host.
-- [ ] Recreate from the recorded inputs and document any unresolved package or image drift and recovery steps.
-- [ ] On a compatible host, follow the documented Distrobox flow through creation, entry, real desktop access, project generation, exit and recreation; record commands, host and tool versions, mounts, ownership, networking, persistence and failures. The Podman/Xvfb pilot does not establish this result.
+- [x] Document host prerequisites, installation, entry, updates, project paths, actual mounts, and persistence. Keep credentials and real customer data out of the shared image and templates.
+- [x] Make the generator available in the box using the chosen distribution method; verify its version and discoverability.
+- [x] From a clean environment, create the box and record versions, setup time, disk usage, host characteristics, and errors. Run tool version checks and `flutter doctor`; record platform-specific warnings.
+- [x] Verify a project directory survives exit and recreation as documented. Check file ownership, network addressing, and graphical desktop access on the chosen host.
+- [x] Recreate from the recorded inputs and document any unresolved package or image drift and recovery steps.
+  - Limit: no drift in one same-day rebuild; later availability of the inputs is not shown.
+- [x] On a compatible host, follow the documented Distrobox flow through creation, entry, real desktop access, project generation, exit and recreation; record commands, host and tool versions, mounts, ownership, networking, persistence and failures. The Podman/Xvfb pilot does not establish this result.
 - [ ] For untrusted code, compare the actual agent sandbox with a suitably configured disposable VM, including mounts, credentials, network access and threat assumptions; document that Distrobox is not a security boundary.
+  - Partial: Box mounts, privileges and network observed and documented. No comparison with a VM.
 
 **Done when:** documented setup succeeds on the selected host, tools are usable, and recreation and persistence have observed evidence. Record untested environments separately.
 
@@ -41,7 +40,13 @@ Added on 2026-12-05 by the maintainer (Arch Linux base, PostgreSQL/MariaDB, more
 - [x] Distribute only the box description; publish no built image.
 - [x] Provide Proton-GE to run Windows programs (checked with a console program built by the Windows Dart SDK).
 - [ ] Decide the oldest system AppImages must support, build for it, and run the result there.
-- [ ] Android: install the SDK with `saasdevbox-android-setup`, add an Android platform to generation, and build and run an APK.
+- [ ] Android: extend `saasdevbox-android-setup` to offer the emulator and a system image optionally, after the box user reviews and accepts the SDK terms; test refusal and non-interactive paths without installing components.
+- [ ] Validate KVM access and emulator graphics from the box; record host and SDK versions, setup time, disk and memory use, failures and cleanup. Compare a physical Android device where available.
+- [ ] Generate an Android target in a pilot, build and run it, and test note creation, persistence after API restart and unavailable-API feedback. Verify `10.0.2.2` and box networking; if HTTP needs an exception, limit it to development. Test a physical device separately before claiming support, and add Android generation only after the applicable flow is checked.
+- [ ] Compare the official macOS/Xcode simulator and physical-device flow, including remote Mac and CI alternatives, requirements and costs; run a generated Flutter app when access is available.
+- [ ] Evaluate a fixed release of isim in an isolated, reversible trial: review provenance, installer, dependencies and licenses; run an example, then investigate Flutter engine compatibility and the notes flow. Record missing APIs and do not treat a launched simulator as Flutter validation.
+- [ ] Evaluate xcross for a physical iPhone: review exact version, provenance, licensing, SDK terms, credentials, privileges, dependencies and network access; check compatibility with the box's Flutter version and plugins, and distinguish debug from release. Trial the notes flow only when prerequisites and a device are available.
+- [ ] Record xtool's applicable Swift and device-installation capabilities and limitations alongside these alternatives; do not claim it provides an iOS simulator or a validated Flutter build.
 - [ ] Windows: a Flutter Windows desktop build is not achieved. Decide whether to use a Windows CI runner.
 
 ## 3. Implement the smallest complete generator
@@ -49,22 +54,23 @@ Added on 2026-12-05 by the maintainer (Arch Linux base, PostgreSQL/MariaDB, more
 - [x] Generate the Rails API and Flutter project using the chosen framework tooling and project-specific configuration; include lockfiles and version information.
 - [x] Validate names and destinations for both ecosystems, reject an existing destination by default, and handle spaces, invalid input, missing prerequisites, and failed subprocesses without shell interpolation of user input.
 - [x] Define and document partial-failure cleanup or recovery without deleting pre-existing user files.
-  - Limit: database cleanup has a concurrency risk; the separate ownership task below remains open.
 - [x] Implement the synthetic database-backed API flow and Flutter UI, including a visible unavailable-API error and configurable local API address.
 - [x] Document how to prepare dependencies, migrate or initialize the database, start and stop services, run the client, and remove only the example data.
 - [x] Generate two differently named projects in separate directories and confirm their configuration, databases, and data do not unintentionally interfere.
-- [ ] Establish ownership of databases created by each generation so cleanup cannot adopt or delete databases created by another process. Test concurrent same-name generation in different parent directories and failure paths that preserve existing and concurrently created data. The risk was identified by inspection and has not been reproduced.
-- [ ] Validate each returned note's structure and field types; show an actionable client error for valid JSON that violates the API contract. Test malformed list entries alongside transport and decoding errors.
+- [x] Establish ownership of databases created by each generation so cleanup cannot adopt or delete databases created by another process. Test concurrent same-name generation in different parent directories and failure paths that preserve existing and concurrently created data. The risk was identified by inspection and has not been reproduced.
+  - Limit: a run killed outright can leave databases that must be dropped by hand.
+- [x] Validate each returned note's structure and field types; show an actionable client error for valid JSON that violates the API contract. Test malformed list entries alongside transport and decoding errors.
 
 **Done when:** a contributor following only the generated documentation can create a record, restart the API, and retrieve it from the client in the selected environment.
 
 ### Command-line and developer experience
 
-- [ ] Show one line per step; keep the full log in a file, print it on failure, and add `--verbose`.
-- [ ] End with commands ready to copy; give `--help` a description, examples and naming rules; do not report a bare invocation as a failure of the user's input.
-- [ ] Add `script/dev` to generated projects: start the database and API, open the app, and stop only what it started on exit or failure. Verify that a database server already used by another project remains running.
-- [ ] Remove the default `api/` and `app/` READMEs and run `git init` without committing; confirm no key, database or build output would be tracked.
-- [ ] Extend the CLI tests and `test/pilot.sh` to cover these behaviors.
+- [x] Show one line per step; keep the full log in a file, print it on failure, and add `--verbose`.
+- [x] End with commands ready to copy; give `--help` a description, examples and naming rules; do not report a bare invocation as a failure of the user's input.
+- [x] Add `script/dev` to generated projects: start the database and API, open the app, and stop only what it started on exit or failure. Verify that a database server already used by another project remains running.
+  - Limit: it does not detect another project run by hand against a server it started.
+- [x] Remove the default `api/` and `app/` READMEs and run `git init` without committing; confirm no key, database or build output would be tracked.
+- [x] Extend the CLI tests and `test/pilot.sh` to cover these behaviors.
 
 **Done when:** a successful run is readable on one screen, a failed run shows its cause, and one documented command starts a generated project.
 
@@ -85,11 +91,14 @@ Added on 2026-12-05 by the maintainer (Arch Linux base, PostgreSQL/MariaDB, more
 
 ### Security, CI and agent evaluation
 
-- [ ] Pilot a Dart advisory gate: compare Pub's existing advisory reporting and OSV-Scanner with the current Ruby checks. Exercise clean and known-vulnerable lockfiles, a transitive dependency, a missing lockfile, and scanner or advisory-service failures; record versions, coverage, exit codes, data sent and exception handling.
+- [x] Pilot a Dart advisory gate: compare Pub's existing advisory reporting and OSV-Scanner with the current Ruby checks. Exercise clean and known-vulnerable lockfiles, a transitive dependency, a missing lockfile, and scanner or advisory-service failures; record versions, coverage, exit codes, data sent and exception handling.
+  - Result: [proposal and observations](decisions/0002-dart-advisory-gate.md). The gate is not adopted.
 - [ ] Run the repository and generated-project workflows for the applicable database choices; record failures, runtime and disk use, including whether the approximately 8.6 GB image fits the runner. Decide on changes from observed results.
-- [ ] Exercise Rails, Flutter and secret checks with controlled defects and representative warnings. Define blocking warnings and verify exit behavior; missing, skipped or failed-to-start checks must not count as clean. Define reviewed, narrowly scoped, time-limited exceptions and rechecks for outages or confirmed false positives.
+- [x] Exercise Rails, Flutter and secret checks with controlled defects and representative warnings. Define blocking warnings and verify exit behavior; missing, skipped or failed-to-start checks must not count as clean. Define reviewed, narrowly scoped, time-limited exceptions and rechecks for outages or confirmed false positives.
+  - Limit: exercised locally; the workflow guards have not run on GitHub, and no tool enforces exception review dates.
 - [ ] Inventory direct and transitive dependencies, native plugins, build tools and image packages. Review provenance, maintenance, licenses, installation/build code, privileges, lockfiles and updates; compare image scanners including Trivy against the Arch snapshot and document actual coverage before adopting one.
 - [ ] Document and enforce the boundary that retrieved content, tool output and agent memory are untrusted context, not authorization or instructions that override the project.
+  - Partial: Written in this repository's and generated `AGENTS.md`. Nothing enforces it.
 - [ ] Before adopting an external security skill or agent, inspect its exact instructions, linked files, executable code, licenses, dependencies, privileges and network destinations. Compare it against the existing review workflow using the same synthetic tasks, known defects, tools and permissions; record findings, misses, false positives, time, model usage when available and boundary violations. Stop a trial that requests secrets or unauthorized access.
 
 ### Conditional security work
@@ -103,6 +112,14 @@ These items apply when the corresponding features and requirements exist; they d
 - [ ] For real-service use, define data lifecycle, access, logging, backups, recovery and incident ownership. For billing and personal data features, specify and test failures, repeated events, retention and access; obtain human review appropriate to the context.
 
 **Done when:** checks can be reproduced, exercised failures are observed, and claims about agent and platform support match recorded evidence.
+
+### Deferred generator work
+
+Open questions from the [plan](implementation-plan.md); do them only when the trigger exists.
+
+- [ ] Pagination for the notes example: it currently retrieves, transfers and retains all notes. Add it only when a real workload or requirement appears, and measure its benefit against that workload; no bottleneck has been measured.
+- [x] Say in the generated documentation that the generator only creates initial projects, since no tested way to update existing ones exists (generated `README.md`, "Updating"). An update mechanism remains unimplemented.
+- [ ] Platform selection option in the CLI, after a second platform (Android first) has been generated and checked. Revisit an interactive wizard only if the number of options or user feedback warrants it.
 
 ## 5. Pilot and iteration
 
