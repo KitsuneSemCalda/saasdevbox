@@ -1,0 +1,7 @@
+# Tools the repository's own CI runs. Checksums are in mise.lock; CI sets
+# MISE_LOCKED so that mise refuses a tool the lockfile does not cover.
+[settings]
+lockfile = true
+
+[tools]
+gitleaks = "8.30.1"
