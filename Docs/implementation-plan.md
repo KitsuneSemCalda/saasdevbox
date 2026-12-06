@@ -54,6 +54,21 @@ Direction set by the maintainer on 2026-12-05; see the [pilot definition](decisi
 - Recreate the box from its recipe in a clean installation and record what was actually reproduced. A manifest describes the process but does not by itself guarantee exact reproduction of external packages.
 - Keep credentials and real customer data out of the image and shared templates.
 
+### Mobile platform investigation
+
+The next platform pilot is Android. The host inspected on 2026-12-05 has `/dev/kvm`, but KVM access and emulator graphics inside the box have not been checked. Extend the existing Android setup to offer the official emulator and a system image as optional components; each box user must review and accept Google's SDK terms themselves before installation. Test refusal and non-interactive paths without installing anything. Compare the emulator with an Android device as a practical alternative, and record host and SDK versions, setup time, disk and memory use, failures, and cleanup.
+
+Generate an Android target in a pilot project, build and run it, and exercise the notes flow: create a note, restart the API, read the note, and show an error when the API is unavailable. The emulator's `127.0.0.1` is its own loopback; [Android documents `10.0.2.2`](https://developer.android.com/studio/run/emulator-networking-address) as an alias for the host loopback. Check that address with the box's actual networking and provide appropriate configuration. Android may restrict cleartext HTTP by default: test the client and, if needed, scope any exception to development; do not weaken production transport. Test a real device separately before claiming it works. Add Android generation or advertise support only after the relevant flow is checked.
+
+For iOS, compare these routes without treating them as equivalent or including them in the box by default:
+
+- **macOS and Xcode:** the [official Flutter iOS flow](https://docs.flutter.dev/platform-integration/ios/setup) can use a simulator or physical device. Evaluate local or remote Mac access and a macOS CI runner, including cost, credentials, simulator interaction and build limitations.
+- **isim:** an [independent Linux simulator and SDK implementation](https://github.com/kolabs-dev/isim) with partial platform coverage. Its maintainers describe Swift and Objective-C support, not verified Flutter support; it is not Apple's simulator and does not produce distribution builds. In an isolated, reversible trial, inspect a fixed release and its installer, run an example, then investigate Flutter engine compatibility and the notes flow. An opening window alone is not validation.
+- **xcross:** a [third-party Flutter-to-iPhone workflow](https://github.com/arxdeus/xcross) whose maintainers describe building, signing and debugging on a physical iPhone from Linux, not a simulator. Its [requirements](https://xcross.sh/docs/requirements/) include iOS 17 or later, Swift, LLVM and an Xcode archive. Check compatibility with the box's Flutter version and plugins, debug and release capabilities, SDK terms, credentials, licensing, dependencies and device access before any trial. Published claims are not project validation.
+- **xtool:** a candidate for Swift-based projects and device installation, not a demonstrated Flutter build or Linux iOS simulator; see its [Flutter discussion](https://github.com/xtool-org/xtool/discussions/307) and [simulator request](https://github.com/xtool-org/xtool/issues/311).
+
+For each iOS route, record the exact version, provenance, executable installation steps, licenses, privileges, network access, credentials, hardware and costs. Use synthetic data; do not embed or distribute Apple SDKs, credentials or signing keys. Test a generated Flutter app and its dependencies before claiming compatibility, and distinguish simulator, physical-device, debug, release and distribution results. Stop an experimental trial if prerequisites, permissions or terms cannot be established. None of these routes has been tested in this project.
+
 ### Project generator
 
 Provide a CLI that accepts a project name and destination and creates an initial structure with:
@@ -201,7 +216,7 @@ These are candidates, not a list of approved dependencies. Before adding one, as
 
 ## Questions to resolve during research
 
-Several have provisional answers for the pilot in the [pilot definition](decisions/0001-pilot.md): CLI, distribution, versions, databases and the first example flow. Still open: building Windows apps, an Android platform in generated projects, the oldest system AppImages should support, and whether the box image fits a hosted CI runner.
+Several have provisional answers for the pilot in the [pilot definition](decisions/0001-pilot.md): CLI, distribution, versions, databases and the first example flow. Still open: building Windows apps, Android and iOS workflows for generated projects, the oldest system AppImages should support, and whether the box image fits a hosted CI runner.
 
 - CLI name and interface, distribution format, and template system.
 - Versions of Ruby, Rails, Flutter, the database, and tools, including the update policy.

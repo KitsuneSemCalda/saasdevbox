@@ -51,7 +51,7 @@ for database in ${DATABASES:-postgresql mysql}; do
   [ -d .git ] && ! git rev-parse -q --verify HEAD >/dev/null
   [ ! -e api/README.md ] && [ ! -e app/README.md ]
 
-  (cd api && bin/rails test && bin/rubocop && bin/brakeman --no-pager -q && bin/bundler-audit)
+  (cd api && bin/rails test && bin/rubocop && bin/brakeman --no-pager -q && bin/bundler-audit check --update)
   (cd app && flutter analyze && flutter test && flutter build linux)
   xvfb-run -a script/e2e
   script/appimage

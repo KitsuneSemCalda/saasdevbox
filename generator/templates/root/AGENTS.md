@@ -4,11 +4,11 @@ __NAME__ is a Rails API in `api/` and a Flutter Linux desktop client in `app/`. 
 
 ## Verify
 
-- API: `cd api && bin/rails test && bin/rubocop && bin/brakeman --no-pager && bin/bundler-audit`
+- API: `cd api && bin/rails test && bin/rubocop && bin/brakeman --no-pager && bin/bundler-audit check --update`
 - Client: `cd app && flutter analyze && flutter test`
 - Client to live API (needs a display): `script/e2e`
 
-Run what your change affects and report what failed or could not run.
+Run what your change affects and report what failed or could not run. `docs/checks.md` says what blocks and how to record an exception.
 
 ## Boundaries
 

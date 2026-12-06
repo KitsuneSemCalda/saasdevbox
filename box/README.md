@@ -7,7 +7,7 @@ Inputs, versions and limits are in the [pilot definition](../Docs/decisions/0001
 ## Host prerequisites
 
 - Rootless Podman (tested input: 6.2.1)
-- [Distrobox](https://distrobox.it) (selected: 1.8.2.6), from your distribution: on Arch, `sudo pacman -S distrobox`
+- [Distrobox](https://distrobox.it) (tested: 1.8.2.5), from your distribution: on Arch, `sudo pacman -S distrobox`
 - A graphical session for the Flutter desktop client
 - Network access and at least 15 GB of free disk space (the image is about 8.6 GB)
 
@@ -73,9 +73,10 @@ Servers listen on Unix sockets in `~/.saasdevbox/run` only, without passwords. T
 | --- | --- | --- |
 | Your host home, same path | Yes, read and write | Yes |
 | `~/.local/share/saasdevbox/home` (the box's `$HOME`: caches, configuration, databases) | Yes | Yes |
+| Host `/tmp`, `/dev`, `/run/user/UID`; host root at `/run/host` | Yes | Yes (host files) |
 | `/opt`, `/usr` and the rest of the box filesystem | No | **No** |
 
-Keep projects under your host home. Distrobox also shares devices, network, display and other host resources: **the box is not a security boundary**. Nothing in the image or templates should contain credentials or real customer data.
+Keep projects under your host home. The container runs privileged on the host network, and also shares the display: **the box is not a security boundary**. Nothing in the image or templates should contain credentials or real customer data.
 
 Your gems go to `$HOME/.gems/ruby-4.0`, which persists with the box's home. The Flutter SDK in `/opt/flutter` is writable inside the box, because Flutter writes into it; changes there are lost on recreation.
 
@@ -85,7 +86,7 @@ The box is Arch Linux, with packages taken from one dated Arch Linux Archive sna
 
 ```sh
 podman build -t saasdevbox -f box/Containerfile .
-distrobox rm saasdevbox
+distrobox rm saasdevbox   # keeps the box home; do not pass --rm-home
 distrobox assemble create --file box/distrobox.ini
 ```
 

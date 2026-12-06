@@ -33,7 +33,7 @@ Not supported or untested: ARM64, other hosts and display servers, Docker as the
 | JDK, Android tools | 17.0.21, 17093898 | Snapshot; Google download, SHA-256 | Change version and checksum | SDK packages installed by the user |
 | AppImage tools | `appimagetool` 1.9.1, runtime 20251108 | GitHub releases, SHA-256 | Change version and checksum | None |
 | Proton-GE | GE-Proton11-16 | GitHub release, SHA-256 | Change version and checksum | The Wine prefix in the user's home |
-| Distrobox | 1.8.2.6 (host) | Host package manager (Arch `extra`) | Host updates | Follows the host |
+| Distrobox | 1.8.2.6 selected; 1.8.2.5 tested (host) | Host package manager (Arch `extra`) | Host updates | Follows the host |
 
 ## End-to-end flow
 
@@ -99,7 +99,7 @@ Alternatives: Rails application templates cover only the Rails half, so a wrappe
 
 ## Open
 
-- Whether graphical apps, file ownership and `127.0.0.1` networking work in the box on the test host.
-- Whether the box needs its own home directory, so tool caches and configuration do not mix with the host's.
+Graphical apps, file ownership and `127.0.0.1` networking were checked on the test host; see the [Distrobox evidence](../evidence/2026-12-05-distrobox.md). The box has its own home.
+
 - How to update previously generated projects.
 - How agent skills are routed in generated projects.
