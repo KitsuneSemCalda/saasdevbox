@@ -41,7 +41,7 @@ Without the package, run the same script from a clone: `box/saasdevbox-host setu
 | `run -- CMD...` | Runs a command in the box, in the current directory |
 | `new NAME [options]` | Creates a project from the host; same options as `saasdevbox new` |
 | `update` | Rebuilds and recreates the box, keeping the previous image as `saasdevbox:previous` |
-| `remove` | Deletes the box and its image, keeping the box home and its databases |
+| `remove` | Deletes the box and its images, including `saasdevbox:previous`, keeping the box home and its databases |
 
 ### Settings
 
@@ -68,7 +68,9 @@ The base image uses a dated package snapshot, so a package you add comes from th
 
 ### Status
 
-Tested with stub `podman` and `distrobox` (`test/host_test.sh`), plus `doctor`, a rebuild and the Android SDK install on one real host. `test/android_test.sh` runs the Android setup in a pseudo-terminal with a stub `sdkmanager`; with `LIVE=1` inside the box it also checks every package ID against the real `sdkmanager --list`. The script has not yet driven a real build, a real `run`/`new`, or an extra layer. The package was built and its file layout checked, but not installed. `box/distrobox.ini` is only used by the manual steps below; the script writes its own manifest from your settings.
+Tested with stub `podman` and `distrobox` (`test/host_test.sh`) and, on one real host (Arch, Podman 6.2.1, Distrobox 1.8.2.5, Intel GPU), by running `doctor`, `setup`, `update`, `new`, `run`, an `extra.Containerfile` layer, `remove`, the emulator (headless and with a window) and an Android debug build. `test/android_test.sh` runs the Android setup in a pseudo-terminal with a stub `sdkmanager`; with `LIVE=1` inside the box it also checks every package ID against the real `sdkmanager --list` and that `flutter doctor` accepts the toolchain. Not run end to end: `up`, and the accept path with the real `sdkmanager` (a refusal was run for real; accepting means agreeing to Google's terms, which is yours to do). The package was built and its file layout checked, but not installed. `box/distrobox.ini` is only used by the manual steps below; the script writes its own manifest from your settings.
+
+The first start of a new box runs `pacman` and can fail on a slow mirror; `setup` and `update` retry it three times. Commands run in the box through a login shell, because `GEM_HOME` and `CHROME_EXECUTABLE` come from `/etc/profile.d`.
 
 The manual steps it runs, from the repository root:
 
@@ -121,7 +123,7 @@ Servers listen on Unix sockets in `~/.saasdevbox/run` only, without passwords. T
 ## Other targets
 
 - **AppImage:** `script/appimage` in a generated project. Expect it not to run on distributions older than the box's libraries.
-- **Android:** `saasdevbox-android-setup` (in a terminal) shows Google's terms and installs the SDK only if you type `accept`. Add `--emulator` to also install the emulator and a system image (override with `ANDROID_SYSTEM_IMAGE`). Tested only up to the question: refusal and non-interactive runs install nothing; the SDK, platforms 35 and 36, build tools, the emulator and the image `system-images/android-35/google_apis/x86_64` install, and `flutter doctor` then reports no issues; `saasdevbox-emulator start --headless`, `status` and `stop` work on one real host (KVM, headless). The windowed emulator and GPU modes are unverified. The packages and versions above match Flutter 3.50.2; a newer Flutter may ask for others. The old `;` form is still accepted in `ANDROID_SYSTEM_IMAGE`. Generated projects have no Android platform; add it with `flutter create --platforms=android .` in `app/`.
+- **Android:** `saasdevbox-android-setup` (in a terminal) shows Google's terms and installs the SDK only if you type `accept`. Add `--emulator` to also install the emulator and a system image (override with `ANDROID_SYSTEM_IMAGE`). Tested only up to the question: refusal and non-interactive runs install nothing; the SDK, platforms 35 and 36, build tools, the emulator and the image `system-images/android-35/google_apis/x86_64` install, and `flutter doctor` then reports no issues; `saasdevbox-host emulator start` works headless and with a window (host GPU through Vulkan, about 3 GB of RAM, 20 to 40 seconds to boot); one run of the emulator shut down by itself minutes after it started and the cause was not found. The packages and versions above match Flutter 3.50.2; a newer Flutter may ask for others. The old `;` form is still accepted in `ANDROID_SYSTEM_IMAGE`. Generated projects have no Android platform and `script/dev` only runs the Linux client. To try one on the emulator: `flutter create --platforms=android .` in `app/` (about 6 minutes for the first `flutter build apk --debug`, which downloads Gradle and build tools), start the API with `rails server -b 127.0.0.1 -p 3000`, and run `adb reverse tcp:3000 tcp:3000` (in `~/Android/Sdk/platform-tools`), because `127.0.0.1` inside the emulator is the emulator itself. A note typed in the app on the emulator reached PostgreSQL this way.
 - **Windows:** `saasdevbox-wine program.exe` runs Windows programs with Proton-GE. Building a Flutter Windows app here does not work and is not set up.
 
 ## Files and persistence

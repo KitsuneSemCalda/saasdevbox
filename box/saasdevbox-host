@@ -161,9 +161,24 @@ setup() {
   build
   mkdir -p "$home"
   with_manifest distrobox assemble create
+  warm_box
 }
 
-in_box() { distrobox enter "$name" -- "$@"; }
+# A login shell loads /etc/profile.d/saasdevbox.sh, which sets GEM_HOME (without
+# it `bundle install` writes to the read-only system gems) and CHROME_EXECUTABLE.
+in_box() { distrobox enter "$name" -- bash -lc 'exec "$@"' bash "$@"; }
+
+# The first start of a new box runs pacman to sync its databases and can fail on
+# a slow mirror; do it now, with retries, so the first real command does not.
+warm_box() {
+  local try
+  for try in 1 2 3; do
+    distrobox enter "$name" -- true && return 0
+    echo "First start of the box failed (attempt $try of 3); retrying..." >&2
+    sleep 3
+  done
+  die "the box does not start. Try 'distrobox enter $name' to see the error."
+}
 
 case "${1:-}" in
   doctor) doctor ;;
@@ -198,7 +213,7 @@ case "${1:-}" in
     [ $# -gt 0 ] || die "usage: saasdevbox-host run -- COMMAND [ARGS]"
     require_host
     box_exists || die "no box yet. Run 'saasdevbox-host setup' first."
-    exec distrobox enter "$name" -- "$@"
+    in_box "$@"
     ;;
   new)
     shift
@@ -212,7 +227,7 @@ case "${1:-}" in
     done
     $has_dir || { mkdir -p "$projects"; args+=(--dir "$projects"); }
     $has_db || args+=(--database "$database")
-    exec distrobox enter "$name" -- saasdevbox new "${args[@]}"
+    in_box saasdevbox new "${args[@]}"
     ;;
   update)
     require_host
@@ -222,12 +237,14 @@ case "${1:-}" in
     podman tag "localhost/$name:latest" "localhost/$name:previous" 2>/dev/null || true
     build
     with_manifest distrobox assemble create --replace
+    warm_box
     echo "Done. In each project run 'bundle install' and 'flutter pub get' again."
     ;;
   remove)
     require_host
     box_exists && with_manifest distrobox assemble rm
-    podman rmi "localhost/$name:latest" "localhost/$name-base:latest" 2>/dev/null || true
+    # `update` keeps the old image as :previous (about 9 GB); remove it too.
+    podman rmi "localhost/$name:latest" "localhost/$name-base:latest" "localhost/$name:previous" 2>/dev/null || true
     echo "Removed. Kept: $home (caches, configuration and ALL DATABASES)."
     ;;
   -h|--help|help) usage ;;

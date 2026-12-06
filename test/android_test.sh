@@ -136,6 +136,12 @@ if [ "${LIVE:-}" = 1 ]; then
   for id in $ids; do
     expect "live: sdkmanager lists $id" grep -qx -- "$id" <<<"$listed"
   done
+  # The package set is tied to what Flutter asks for (platform 36, build tools
+  # 28.0.3 for Flutter 3.50); this fails when a newer Flutter wants others.
+  if command -v flutter >/dev/null && [ -d "${ANDROID_HOME:-$HOME/Android/Sdk}/platforms" ]; then
+    expect "live: flutter doctor accepts the Android toolchain" \
+      bash -c 'flutter doctor 2>&1 | grep -q "^\[✓\] Android toolchain"'
+  fi
 fi
 
 [ "$fail" = 0 ] && echo "all android tests passed"

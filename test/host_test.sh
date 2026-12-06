@@ -11,18 +11,22 @@ fakehome="$tmp/home"; mkdir -p "$fakehome/.config/saasdevbox"
 conf="$fakehome/.config/saasdevbox"
 fail=0
 
-for tool in bash env tr sort tail seq uname dirname readlink awk cat mktemp rm mkdir id grep head cp; do ln -s "$(command -v "$tool")" "$bin/$tool"; done
+for tool in bash env tr sort tail seq uname dirname readlink awk cat mktemp rm mkdir id grep head cp sleep; do ln -s "$(command -v "$tool")" "$bin/$tool"; done
 stub() { printf '#!/bin/bash\n%s\n' "$2" >"$bin/$1"; chmod +x "$bin/$1"; }
 stub df 'printf "Filesystem 1K-blocks Used Available Use%% Mounted\nx 1 1 ${FREE_KB:-99999999} 1%% /\n"'
 stub podman 'echo "podman $*" >>"$CALLS"; [ "$1 $2" != "container exists" ] || [ -n "${BOX_EXISTS:-}" ]'
 # Keeps a copy of the manifest, which the script deletes after the call.
+# WARM_FAILS=N makes the first N `enter` calls fail, like a first start whose pacman sync times out.
 stub distrobox 'echo "distrobox $*" >>"$CALLS"
+if [ "$1" = enter ] && [ -n "${WARM_FAILS:-}" ]; then
+  n=$(cat "$CALLS.n" 2>/dev/null || echo 0); echo $((n+1)) >"$CALLS.n"; [ "$n" -ge "$WARM_FAILS" ] || exit 1
+fi
 while [ $# -gt 0 ]; do [ "$1" != --file ] || cp "$2" "$CALLS.manifest"; shift; done'
 
 run() { CALLS=$log PATH=$bin HOME=$fakehome XDG_CONFIG_HOME= "$@" 2>&1; }
 check() { # description, expected exit ("*" = any), expected output pattern, command...
   local desc=$1 code=$2 pattern=$3 out status=0; shift 3
-  : >"$log"; rm -f "$log.manifest"
+  : >"$log"; rm -f "$log.manifest" "$log.n"
   out=$(run "$@") || status=$?
   if { [ "$code" = "*" ] || [ "$status" = "$code" ]; } && grep -q -- "$pattern" <<<"$out$(cat "$log")"; then echo "ok   $desc"
   else echo "FAIL $desc (exit $status)"; echo "$out"; cat "$log"; fail=1; fi
@@ -44,19 +48,19 @@ not_called "podman build"
 
 check "enter without a box" 1 "setup' first" bash "$script" enter
 check "enter with a box" 0 "distrobox enter saasdevbox" env BOX_EXISTS=1 bash "$script" enter
-check "run passes the command through" 0 "distrobox enter saasdevbox -- ls -la" env BOX_EXISTS=1 bash "$script" run -- ls -la
+check "run passes the command through" 0 "distrobox enter saasdevbox -- bash -lc exec \"\$@\" bash ls -la" env BOX_EXISTS=1 bash "$script" run -- ls -la
 check "run without a command" 1 "usage:" env BOX_EXISTS=1 bash "$script" run
 check "run without a box" 1 "setup' first" bash "$script" run -- ls
 
-check "new adds default dir and database" 0 "saasdevbox new shop --dir $fakehome/Projects --database postgresql" env BOX_EXISTS=1 bash "$script" new shop
+check "new adds default dir and database" 0 "bash saasdevbox new shop --dir $fakehome/Projects --database postgresql" env BOX_EXISTS=1 bash "$script" new shop
 [ -d "$fakehome/Projects" ] || { echo "FAIL projects dir not created"; fail=1; }
-check "new keeps explicit options" 0 "saasdevbox new shop --database mysql --dir /x$" env BOX_EXISTS=1 bash "$script" new shop --database mysql --dir /x
+check "new keeps explicit options" 0 "bash saasdevbox new shop --database mysql --dir /x$" env BOX_EXISTS=1 bash "$script" new shop --database mysql --dir /x
 not_called "--dir $fakehome/Projects"
 
-check "android installs through the box" 0 "distrobox enter saasdevbox -- saasdevbox-android-setup --emulator" env BOX_EXISTS=1 bash "$script" android
+check "android installs through the box" 0 "bash saasdevbox-android-setup --emulator" env BOX_EXISTS=1 bash "$script" android
 check "android without a box" 1 "setup' first" bash "$script" android
-check "emulator defaults to start" 0 "saasdevbox-emulator start" env BOX_EXISTS=1 bash "$script" emulator
-check "emulator passes arguments" 0 "saasdevbox-emulator start --headless" env BOX_EXISTS=1 bash "$script" emulator start --headless
+check "emulator defaults to start" 0 "bash saasdevbox-emulator start" env BOX_EXISTS=1 bash "$script" emulator
+check "emulator passes arguments" 0 "bash saasdevbox-emulator start --headless" env BOX_EXISTS=1 bash "$script" emulator start --headless
 check "emulator without a box" 1 "setup' first" bash "$script" emulator stop
 check "up stops when the host check fails" 1 "FAIL  disk" env FREE_KB=1000 bash "$script" up
 not_called "podman build"
@@ -64,6 +68,7 @@ check "update replaces the box" 0 "assemble create --replace --file" env BOX_EXI
 called "podman tag localhost/saasdevbox:latest localhost/saasdevbox:previous"
 check "update without a box" 1 "setup' first" bash "$script" update
 check "remove keeps the home" 0 "DATABASES" env BOX_EXISTS=1 bash "$script" remove
+called "podman rmi .*saasdevbox:previous"  # regression: the kept image was left behind, 9 GB
 called "assemble rm --file"
 not_called "rm-home"
 
@@ -71,7 +76,7 @@ printf '# comment\nname=work\nhome=~/boxhome\nprojects=~/code\ndatabase=mysql\n'
 check "config renames the box" 0 "distrobox assemble create" bash "$script" setup
 called "podman build -t localhost/work-base:latest"
 grep -q "^\[work\]" "$log.manifest" && grep -q "^home=$fakehome/boxhome$" "$log.manifest" || { echo "FAIL config manifest"; fail=1; }
-check "config sets new defaults" 0 "saasdevbox new shop --dir $fakehome/code --database mysql" env BOX_EXISTS=1 bash "$script" new shop
+check "config sets new defaults" 0 "bash saasdevbox new shop --dir $fakehome/code --database mysql" env BOX_EXISTS=1 bash "$script" new shop
 for bad in "colour=red" "database=sqlite" "name=Bad Name" "no equals sign"; do
   echo "$bad" >"$conf/config"
   check "config rejects '$bad'" 1 "config:1:" bash "$script" setup
@@ -92,6 +97,17 @@ emu=$(dirname "$script")/bin/saasdevbox-emulator
 check "emulator script: no command" 2 "Usage:" bash "$emu"
 check "emulator script: bad flag" 2 "Usage:" bash "$emu" start --nope
 check "emulator script: SDK missing" 1 "saasdevbox-android-setup --emulator" env ANDROID_HOME="$tmp/none" bash "$emu" start
+# Regression: commands ran in a non-login shell, so GEM_HOME and CHROME_EXECUTABLE
+# from /etc/profile.d were unset and `new` failed writing to the read-only system gems.
+for c in "run -- true" "new shop" "android" "emulator"; do
+  check "login shell: $c" 0 "distrobox enter saasdevbox -- bash -lc" env BOX_EXISTS=1 bash "$script" $c
+done
+# Regression: the first start of a new box failed once on a pacman timeout.
+check "setup warms the box up" 0 "distrobox enter saasdevbox -- true" bash "$script" setup
+check "warm-up retries a failed first start" 0 "attempt 2 of 3" env WARM_FAILS=2 bash "$script" setup
+check "warm-up gives up after three failures" 1 "does not start" env WARM_FAILS=9 bash "$script" setup
+check "update warms the box up" 0 "distrobox enter saasdevbox -- true" env BOX_EXISTS=1 WARM_FAILS=1 bash "$script" update
+
 rm "$bin/podman"
 check "missing podman" 1 "podman is missing" bash "$script" setup
 check "doctor fails without podman" 1 "FAIL  podman" bash "$script" doctor
