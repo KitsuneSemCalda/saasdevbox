@@ -64,7 +64,7 @@ Servers listen on Unix sockets in `~/.saasdevbox/run` only, without passwords. T
 ## Other targets
 
 - **AppImage:** `script/appimage` in a generated project. Expect it not to run on distributions older than the box's libraries.
-- **Android:** `saasdevbox-android-setup` (in a terminal) shows Google's terms and installs the SDK only if you type `accept`. Not yet tested past that question. Generated projects have no Android platform; add it with `flutter create --platforms=android .` in `app/`.
+- **Android:** `saasdevbox-android-setup` (in a terminal) shows Google's terms and installs the SDK only if you type `accept`. Add `--emulator` to also install the emulator and a system image (override with `ANDROID_SYSTEM_IMAGE`). Tested only up to the question: refusal and non-interactive runs install nothing; the install path and the default image are unverified. Generated projects have no Android platform; add it with `flutter create --platforms=android .` in `app/`.
 - **Windows:** `saasdevbox-wine program.exe` runs Windows programs with Proton-GE. Building a Flutter Windows app here does not work and is not set up.
 
 ## Files and persistence
