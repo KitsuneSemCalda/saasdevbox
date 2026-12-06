@@ -42,7 +42,7 @@ usage() {
 Usage: saasdevbox-host COMMAND
 
   doctor            check the host against the requirements and say how to fix each gap
-  up                everything in one go: check, build the box, then Android (asks you to accept Google's terms)
+  up                everything in one go: check, build the box, then Android (asks you to accept Google's terms); does not start the emulator
   setup             check the host, build the image (about 8.6 GB) and create the box
   enter             open a shell in the box
   run -- CMD...     run a command in the box, in the current directory
@@ -188,8 +188,8 @@ case "${1:-}" in
     if ! doctor; then die "fix the FAIL lines above, then run 'up' again."; fi
     if box_exists; then echo "The box already exists; skipping the build."; else setup; fi
     in_box saasdevbox-android-setup --emulator
-    in_box saasdevbox-emulator start
     echo "Done. Create a project with: saasdevbox-host new NAME"
+    echo "Start the emulator when you need it: saasdevbox-host emulator start (or, inside the box, saasdevbox-emulator start)."
     ;;
   android)
     require_host
