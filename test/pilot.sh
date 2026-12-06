@@ -6,6 +6,9 @@ set -euo pipefail
 ruby /src/test/generator_test.rb
 /src/test/db_test.sh # needs the real servers: database ownership tokens
 /src/test/server_env_test.sh # needs the real servers: generation ignores settings that point at another server
+for database in ${DATABASES:-postgresql mysql}; do
+  DEV_REAL=1 DEV_ENGINE=$database /src/test/dev_test.sh # script/dev lifecycle against the real server
+done
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/pilot work XXXXXX") # The spaces are intentional.
 names=()
