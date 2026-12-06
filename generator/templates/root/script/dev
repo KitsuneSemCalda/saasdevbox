@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
 # Starts the database server and the API, then runs the app. Closing the app or
-# pressing q or Ctrl+C stops the API, and the database server if this script
-# started it and no other script/dev is using it. API_PORT changes the port.
+# pressing q or Ctrl+C stops the API. The database server is stopped by the last
+# script/dev to leave, but only if a script/dev started it (recorded in a marker
+# file): a server that was already running is left running. Clients you start by
+# hand are not tracked, so the last script/dev to leave stops the server under them.
+# API_PORT changes the port.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$PWD
 port=${API_PORT:-3000}
 url=http://127.0.0.1:$port
 server=
-started_database=
+lock=$HOME/.saasdevbox/dev-__DATABASE__.lock
+marker=$HOME/.saasdevbox/dev-__DATABASE__.owner
 
 stop() {
   trap '' INT TERM HUP # Do not interrupt the cleanup.
@@ -16,9 +20,11 @@ stop() {
     kill "$server" 2>/dev/null || true
     wait "$server" 2>/dev/null || true
   fi
-  # The exclusive lock is only granted when no other script/dev holds the shared one.
-  if [ -n "$started_database" ] && flock -n -x 8; then
-    saasdevbox-db stop __DATABASE__ || true
+  # Leave the shared lock; the exclusive one is granted only to the last script/dev.
+  exec 8>&- || true
+  if [ -f "$marker" ] && { exec 7>>"$lock"; } 2>/dev/null && flock -n -x 7; then
+    saasdevbox-db stop __DATABASE__ 7>&- || true
+    rm -f "$marker"
   fi
 }
 trap stop EXIT
@@ -31,12 +37,13 @@ if curl -s -o /dev/null "$url/up"; then
 fi
 
 mkdir -p "$HOME/.saasdevbox"
-exec 8>>"$HOME/.saasdevbox/dev-__DATABASE__.lock"
+exec 8>>"$lock"
 flock -s 8
-if ! saasdevbox-db status __DATABASE__ >/dev/null; then
-  started_database=yes
-  saasdevbox-db start __DATABASE__
-fi
+# The helper says whether it started the server; checking first would leave a gap
+# in which someone else could start it. It must not inherit the lock (8>&-).
+database=$(saasdevbox-db start __DATABASE__ 8>&-)
+echo "$database"
+[[ $database == *" started" ]] && : >"$marker"
 
 (cd api && { bundle check >/dev/null || bundle install; } && bin/rails db:prepare) 8>&-
 (cd api && exec bin/rails server -b 127.0.0.1 -p "$port" -P "$root/api/tmp/pids/dev.pid") 8>&- &
