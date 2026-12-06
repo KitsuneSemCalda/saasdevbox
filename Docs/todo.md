@@ -55,6 +55,7 @@ See [0003](decisions/0003-api-quality-gems.md) and [0004](decisions/0004-flutter
 - [x] Rerun `test/pilot.sh` for PostgreSQL and MariaDB with the new checks.
   - Done 2026-12-06: exit 0 for both in the test image with the current `generator/` and helper mounted (API and app checks, `script/e2e`, AppImage, `script/dev` ownership, concurrent generation). Neither was timed or measured for disk; the image was not rebuilt, so the image's own copy of the generator was not exercised.
 - [ ] Find or write a maintained Dart license check; Dart licenses are not checked today.
+  - Researched 2026-12-06 (no tool installed or run): [decision 0006](decisions/0006-dart-license-check.md) compares five candidates from pub.dev metadata and recommends trying `very_good_cli`'s `check licenses` with an allowlist. Behavior is unverified, and a trial in a container was declined by the permission check, so the item stays open for the trial and the maintainer's decision.
 - [x] Review the rubyzip exception (see the High item above). Decided 2026-12-06: keep it (decision 0003).
 
 ## 1. Define the pilot
