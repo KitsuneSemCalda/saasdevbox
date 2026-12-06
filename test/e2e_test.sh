@@ -48,6 +48,8 @@ e2e() { # PORT [VAR=value...]: runs script/e2e, output to $tmp/e2e.PORT
 }
 expect() { local desc=$1; shift; if "$@"; then echo "ok   $desc"; else echo "FAIL $desc"; fail=1; fi; }
 none_left() { [ -z "$(ls -A "$db" | grep '^shop_e2e_')" ]; }
+# Cleanup after a signal finishes a moment after the process is gone, so give it time.
+eventually() { local _; for _ in $(seq 100); do "$@" && return 0; sleep 0.1; done; return 1; }
 reset() { rm -rf "$db"/*; : >"$db/calls"; }
 
 reset; e2e 4101; status=$?
@@ -74,8 +76,9 @@ hung 4101 create; first=$pid; hung 4102 create; second=$pid
 waiting_for 2
 expect "concurrent runs use different databases" test "$(ls -d "$db"/shop_e2e_* | wc -l)" = 2
 kill -TERM -- "-$first" "-$second" 2>/dev/null; wait "$first" "$second" 2>/dev/null
-expect "interrupted runs drop their own databases" none_left
-expect "... and stop their APIs" test -z "$(ls "$db"/up.* 2>/dev/null)"
+expect "interrupted runs drop their own databases" eventually none_left
+no_api() { [ -z "$(ls "$db"/up.* 2>/dev/null)" ]; }
+expect "... and stop their APIs" eventually no_api
 
 reset; e2e 4101 FAIL=read; status=$?
 expect "a failed phase fails the run" test "$status" = 1
