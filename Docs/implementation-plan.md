@@ -37,6 +37,16 @@ The first delivery does not include generating a complete SaaS from a free-form 
 
 ### Reusable environment
 
+Direction set by the maintainer on 2026-12-05; see the [pilot definition](decisions/0001-pilot.md) for versions and limits and the [evidence](evidence/2026-12-05-container-pilot.md) for what has been run.
+
+- Use Arch Linux as the default distribution, with packages from a dated snapshot. Flutter does not list Arch as a supported platform, so rely only on this project's own checks.
+- Distribute the box's description (recipe, manifest and scripts), as WebDevBox does with its Dockerfile, so that each person builds and adjusts it locally. Do not publish a built image.
+- Provide PostgreSQL and MariaDB. "MySQL" means MariaDB and does not establish compatibility with Oracle's MySQL.
+- Provide tools for these targets, claiming each only as far as it has been checked:
+  - **Linux desktop:** the first target.
+  - **AppImage:** packaging for Linux. Builds made against Arch libraries are unlikely to run on older distributions.
+  - **Android:** the SDK is installed by the user, who must agree to Google's terms.
+  - **Windows:** Proton-GE to run Windows programs. A Flutter Windows desktop build has not been achieved; it needs Visual Studio's toolchain.
 - Maintain a versioned recipe to build and configure the box with Distrobox and a compatible container engine.
 - Install the tools required for Rails, Flutter, the database, Git, and the checks selected for the first stack. Define versions and sources during implementation.
 - Document installation, entering the box, updates, recreation, and troubleshooting common problems.
@@ -49,6 +59,7 @@ The first delivery does not include generating a complete SaaS from a free-form 
 Provide a CLI that accepts a project name and destination and creates an initial structure with:
 
 - A Rails backend configured as an API, development and test databases, and a minimal example flow.
+- A database choice per project: PostgreSQL by default, MariaDB with `--database mysql`. Never adopt or delete data that existed before the run.
 - A Flutter client connected to the API, with documented local development configuration and basic handling of communication errors.
 - Documented commands to prepare dependencies, start components, and run checks.
 - Tests relevant to the example behavior, including at least one client-to-API integration test when feasible in the selected environment.
@@ -57,6 +68,33 @@ Provide a CLI that accepts a project name and destination and creates an initial
 - Initial documentation of architecture, decisions, limitations, and project evolution.
 
 The generator must refuse to overwrite an existing directory by default and provide understandable errors when tools or parameters are missing. Define interface details and options after prototyping the complete flow; avoid options that are not yet implemented and validated.
+
+#### Command-line and developer experience
+
+The current interface is a non-interactive command, `saasdevbox new NAME [--dir PARENT] [--database postgresql|mysql]`. Its intended safeguards are short actionable errors, no overwriting, no reuse of existing databases, cleanup limited to what the run created, and no dependency beyond Ruby. The concurrent database cleanup risk described below must be addressed before claiming that cleanup is limited to resources created by the run.
+
+Observed weaknesses: a run printed about 200 lines, mostly from Rails and Flutter, hiding the step markers; `--help` has no description, examples or naming rules, and running without arguments reports usage as an error; the final message only points to the README; the default `api/` and `app/` READMEs remain beside the project's; running the project takes manual commands in two terminals; the project is not under version control; and only Linux desktop can be generated.
+
+Planned improvements, in priority order:
+
+1. Concise progress: one line per step, the full log in a file and shown on failure, and a `--verbose` option.
+2. A final message with commands ready to copy, and `--help` with a description, examples and naming rules.
+3. A `script/dev` in generated projects that starts the database and API and then opens the app, stopping only processes it started, including on failure; do not stop a database server already used by other projects.
+4. Remove the default tool READMEs and run `git init` without committing.
+
+No interactive wizard or graphical interface is planned: with a name and two options, flags are enough and work for agents and CI. Revisit if the number of options or user feedback shows otherwise. Platform selection waits until a second platform has been generated and checked.
+
+### Priorities from the project analysis
+
+These are planned actions, not claims that the fixes or validations have already been completed. Address data protection first, then validate the intended environment and delivery checks before prioritizing convenience improvements.
+
+1. **Protect databases during concurrent generation.** The generator checks whether database names exist before generation, but on failure it drops those names without establishing that this run created them. A different process could create a database between the check and cleanup, including when two projects with the same name are generated under different parents. This risk follows from code inspection and has not yet been reproduced. Establish ownership of created resources so that existing or concurrently created data cannot be adopted or deleted; another existence check alone does not close the race. Exercise concurrent creation and failure paths with tests that verify data is preserved.
+2. **Validate the intended Distrobox workflow.** On a compatible host, follow the documented setup through creation, entry, real desktop access, project generation, exit and box recreation. Record commands, host and tool versions, failures, file ownership, mounts, networking and project persistence. The existing Podman and virtual-display pilot does not establish these results.
+3. **Run and verify CI and branch protection.** Run both repository and generated-project workflows for the applicable database choices, and record failures, runtime and disk use. The approximately 8.6 GB image may exceed hosted runner limits; measure before deciding whether to split or otherwise change it. Configure the documented required checks and demonstrate that a failing check blocks a pull request on the relevant commit before claiming an effective gate.
+4. **Handle incompatible API responses.** Validate the structure and field types of returned notes, including individual list entries, and surface a useful error in the client when valid JSON violates the expected contract. Add a test for malformed response structure as well as existing transport and decoding errors.
+5. **Improve the developer experience.** Implement the CLI and `script/dev` improvements above after the data-protection work. Check successful and failed generation, readable output and process cleanup, including the case where a database server was already running for another project.
+
+The example currently retrieves, transfers and retains all notes, so its work and data volume grow at least linearly with the number of records. This is acceptable for the small demonstration; no bottleneck has been measured. Revisit pagination when a real workload or requirement warrants it and validate its benefit against that workload.
 
 ### Agent preparation
 
@@ -71,6 +109,10 @@ Each generated project should contain:
 
 External skills are candidates for evaluation, not automatically trusted dependencies. Before distributing or installing them as part of the flow, examine their instructions, associated files, scripts, dependencies, and permissions. Record the origin and version of those adopted.
 
+Treat retrieved pages, tool output and agent memory as untrusted context, not authority to change instructions or permissions. Distrobox integrates with the host and is not a security boundary. For untrusted code, compare the actual agent sandbox with a suitably configured disposable VM, including mounts, credentials, network access and the assumed threat; do not promise isolation based on a tool's name.
+
+Evaluate candidate skills or agents against the existing review workflow with the same synthetic tasks, known defects, tools and permissions. Record detected and missed issues, false positives, review and execution time, model usage when available, and boundary violations. Review the exact candidate's instructions, linked files, code, license, dependencies and network access before a restricted trial. Stop a trial if it requests secrets or unauthorized access. A useful result or evaluation score is not a security certification. The [security and agent research](research/2026-12-05-security-agent-ecosystem.md) lists candidates and limits; none has been approved for distribution or tested by that research.
+
 ### Risk-proportionate checks
 
 The generated project should allow specific rules and tests to be added as the SaaS evolves. Examples of routing:
@@ -81,6 +123,30 @@ The generated project should allow specific rules and tests to be added as the S
 - Dependency changes: review necessity, lockfiles, the dependency tree, and known advisories, including build tools where applicable.
 
 These routes help formulate questions; they do not replace executable tests or review. Tests should cover risk-related behavior and, where appropriate, their ability to detect defects should be checked by deliberately causing a failure.
+
+#### Security candidates and verification
+
+The [security and agent research](research/2026-12-05-security-agent-ecosystem.md) compares the existing prototype with alternatives and records sources and proposed tests. Its findings are documentary, not a security audit or validation of a library. The notes example has no authentication, handles fictitious data and is intended for local use; do not describe it as production-ready. Select controls against an explicit threat model and actual product requirements, rather than adding all candidate packages by default.
+
+| Need | Candidates or existing alternatives | When to decide |
+| --- | --- | --- |
+| Rails authentication | Rails authentication generator, Devise, or a managed identity provider | After defining login, sessions, recovery, MFA and client requirements. |
+| Rails authorization | Pundit or local Ruby policies and scoped queries | When accounts and access rules exist; test isolation on the server. |
+| Rate limiting | Rails `rate_limit` or Rack::Attack | When abuse scenarios and the production environment are defined. |
+| Sensitive Rails fields | Active Record Encryption, built into Rails | When sensitive data, key management and recovery requirements exist. |
+| Flutter credential storage | `flutter_secure_storage` or in-memory credentials | When persistent tokens are needed and the target platform's secure storage has been checked. |
+| Flutter OAuth/OIDC | `oauth2_client`, `flutter_appauth` or a provider-supported client | If OAuth/OIDC is chosen; verify the complete flow and platform compatibility, particularly Linux. |
+| Dart dependency advisories | OSV-Scanner, a CI tool rather than an application library | Pilot now using clean and known-vulnerable lockfiles and failure cases. |
+
+These are candidates, not a list of approved dependencies. Before adding one, assess its necessity, version, origin, maintenance, license, transitive dependencies, executable code and compatibility with the selected environment. The tests and decision criteria below apply to each relevant choice.
+
+1. **Dependency and CI coverage:** Pilot a Dart advisory gate for generated projects. Pub can report advisories during dependency resolution; whether that alone provides the desired blocking behavior must be checked. OSV-Scanner is a candidate that documents `pubspec.lock` support; compare it with the existing Ruby `bundler-audit` and other appropriate checks before adoption. Test clean and known-vulnerable lockfiles, a transitive dependency, a missing lockfile, and scanner or advisory-service failure. Record versions, coverage, exit codes, data sent to services and how exceptions are reviewed. A clean result cannot rule out unknown or uncovered vulnerabilities.
+2. **Gate integrity:** Exercise the existing Rails, Flutter and secret checks with controlled defects and representative warnings; define which warnings block and verify each tool's exit behavior. A missing, skipped or failed-to-start check must not be treated as a clean result. Define a narrowly scoped, reviewed and time-limited exception for an outage or confirmed false positive, with a recheck. Verify required checks on the relevant pull-request commit and demonstrate that a failing check blocks merging.
+3. **Supply chain and environments:** Inventory the actual direct and transitive dependencies, build tools, native Flutter plugins and image packages. Review provenance, maintenance, licensing, executable installation/build steps, privileges, lockfiles and update paths. Compare image scanners, including Trivy where appropriate, against the actual Arch snapshot and document coverage; do not infer coverage from a product description or lockfile alone.
+4. **Identity and access, when required:** Define sessions or tokens, recovery, revocation, MFA and account boundaries before selecting authentication. Compare the Rails generator, Devise and a managed provider for API-only Rails and the target clients. Compare scoped queries and local Ruby policies with Pundit for authorization. Enforce access on the server and test listing, reading and modifying another account's data, guessed identifiers, roles and background jobs; remove a scope deliberately to confirm the tests fail.
+5. **Abuse, data and transport, when applicable:** Compare Rails rate limiting with Rack::Attack against actual abuse scenarios; test worker coordination, proxy configuration, shared-store failure and legitimate traffic. For sensitive fields, evaluate Rails encryption against explicit key management, rotation, recovery and query requirements; test backups and restores. Require authenticated TLS for nonlocal production traffic, reject invalid certificates and do not embed secrets in client builds.
+6. **Client credentials and platforms, when required:** Prefer no persistent credentials if the flow does not need them. If it does, evaluate `flutter_secure_storage` and alternatives on each target, including Linux keyring availability, locked or missing keyrings, logout and AppImage packaging; do not silently fall back to plaintext. If OAuth/OIDC is chosen, compare platform-compatible implementations using the external-browser and PKCE requirements for native public clients, and test redirects, cancellation, expiry and revocation. Apply mobile-specific guidance only to mobile targets actually built and checked.
+7. **Operational and business risks:** Before using generated projects for a real service, define ownership and requirements for data lifecycle, logs, backup and recovery, and incident response. For billing or personal data, define failure, repetition, retention and access scenarios as the relevant features are introduced; seek human review appropriate to the jurisdiction and context.
 
 ## Milestones
 
@@ -117,7 +183,9 @@ These routes help formulate questions; they do not replace executable tests or r
 - Add concise instructions, initial routing, and a structure for recording decisions and evidence.
 - Integrate tests, static analysis, and CI appropriate to the included code and platforms.
 - Confirm that each advertised check actually runs and detects representative errors.
+- Pilot the Dart advisory gate and verify the selected CI and dependency checks, including their own failure paths, against the criteria above.
 - Try a small task with a compatible agent and record what it read, ran, and failed to do.
+- Compare any candidate external security skill or agent against a baseline using controlled tasks and restricted permissions before adopting it.
 
 **Completion criterion:** a person can reproduce the commands, locate evidence of the results, and understand the limits of the checks. Configuration of required repository rules is documented separately from workflows.
 
@@ -132,6 +200,8 @@ These routes help formulate questions; they do not replace executable tests or r
 **Completion criterion:** a report records results, failures, limitations, and decisions for the next stage; no productivity gain is claimed without an appropriate comparison.
 
 ## Questions to resolve during research
+
+Several have provisional answers for the pilot in the [pilot definition](decisions/0001-pilot.md): CLI, distribution, versions, databases and the first example flow. Still open: building Windows apps, an Android platform in generated projects, the oldest system AppImages should support, and whether the box image fits a hosted CI runner.
 
 - CLI name and interface, distribution format, and template system.
 - Versions of Ruby, Rails, Flutter, the database, and tools, including the update policy.
