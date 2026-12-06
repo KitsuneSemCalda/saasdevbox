@@ -32,6 +32,9 @@ jobs:
           git -C "$GITHUB_WORKSPACE" rev-parse -q --verify HEAD >/dev/null
           ./gitleaks git --redact "$GITHUB_WORKSPACE"
 
+      - name: Test the host script
+        run: test/host_test.sh
+
       - name: Build the box
         run: |
           docker build -t localhost/saasdevbox:latest -f box/Containerfile .

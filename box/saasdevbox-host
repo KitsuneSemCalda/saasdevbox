@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Host-side helper: builds the box image locally and manages the Distrobox box.
+# Run it on the host, never inside the box.
+set -euo pipefail
+
+name=saasdevbox
+min_free_gb=15
+root=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
+ini="$root/box/distrobox.ini"
+
+die() { echo "saasdevbox-host: $*" >&2; exit 1; }
+
+usage() {
+  cat <<'TEXT'
+Usage: saasdevbox-host COMMAND
+
+  setup    check the host, build the image (about 8.6 GB) and create the box
+  enter    open a shell in the box
+  update   rebuild the image and recreate the box; the box home is kept
+  remove   delete the box and its image; the box home and databases are kept
+
+The image is built on your machine from the files shipped with this tool;
+nothing is downloaded as a prebuilt image. See box/README.md for details.
+TEXT
+}
+
+require_host() {
+  [ ! -f /run/.containerenv ] || die "run this on the host, not inside a container."
+  [ "$(uname -m)" = x86_64 ] || die "only x86_64 hosts are covered; this one is $(uname -m)."
+  command -v podman >/dev/null || die "podman is missing. On Arch: sudo pacman -S podman"
+  command -v distrobox >/dev/null || die "distrobox is missing. On Arch: sudo pacman -S distrobox"
+}
+
+check_disk() {
+  local free
+  free=$(df -Pk "$HOME" | awk 'NR==2 {print int($4 / 1048576)}')
+  [ "$free" -ge "$min_free_gb" ] || die "need $min_free_gb GB free in your home, found $free GB."
+}
+
+box_exists() { podman container exists "$name"; }
+
+build() { podman build -t "$name" -f "$root/box/Containerfile" "$root"; }
+
+case "${1:-}" in
+  setup)
+    require_host
+    box_exists && die "the box already exists. Use 'update' to rebuild it or 'enter' to use it."
+    check_disk
+    build
+    distrobox assemble create --file "$ini"
+    echo "Done. Enter the box with: saasdevbox-host enter"
+    ;;
+  enter)
+    require_host
+    box_exists || die "no box yet. Run 'saasdevbox-host setup' first."
+    exec distrobox enter "$name"
+    ;;
+  update)
+    require_host
+    box_exists || die "no box yet. Run 'saasdevbox-host setup' first."
+    check_disk
+    # Keep the previous image so a bad rebuild can be undone by hand.
+    podman tag "$name" "$name:previous" 2>/dev/null || true
+    build
+    distrobox assemble create --replace --file "$ini"
+    echo "Done. In each project run 'bundle install' and 'flutter pub get' again."
+    ;;
+  remove)
+    require_host
+    box_exists && distrobox assemble rm --file "$ini"
+    podman rmi "$name" 2>/dev/null || true
+    echo "Removed. Kept: $HOME/.local/share/saasdevbox/home (caches, configuration and ALL DATABASES)."
+    ;;
+  -h|--help|help) usage ;;
+  "") usage >&2; exit 2 ;;
+  *) usage >&2; exit 2 ;;
+esac

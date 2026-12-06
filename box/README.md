@@ -13,7 +13,20 @@ Inputs, versions and limits are in the [pilot definition](../Docs/decisions/0001
 
 ## Install and enter
 
-From the repository root:
+`saasdevbox-host` checks the host (x86_64, Podman, Distrobox, 15 GB free), builds the image locally and creates the box. The build takes a while and still downloads the packages and tools the Containerfile lists.
+
+On Arch Linux, including Omarchy, install the package. It is built from the repository's default branch and is not published to the AUR:
+
+```sh
+git clone https://github.com/KitsuneSemCalda/saasdevbox.git && cd saasdevbox/packaging/arch
+makepkg -si      # installs saasdevbox-host, podman and distrobox
+saasdevbox-host setup
+saasdevbox-host enter
+```
+
+Without the package, run the same script from a clone: `box/saasdevbox-host setup`. `update` rebuilds and recreates the box, keeping the previous image as `saasdevbox:previous`. `remove` deletes the box and image but keeps the box home and its databases. Tested with stub `podman` and `distrobox` only (`test/host_test.sh`); the script has not yet driven a real build. The package was built and its file layout checked, but not installed.
+
+The manual steps it runs, from the repository root:
 
 ```sh
 podman build -t saasdevbox -f box/Containerfile .
