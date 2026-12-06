@@ -4,6 +4,16 @@
 # itself, so this script has to ask before calling it.
 set -euo pipefail
 
+# --emulator also installs the emulator and one system image. Override the
+# image with ANDROID_SYSTEM_IMAGE; the default is not yet checked on a real run.
+emulator=false
+case "${1:-}" in
+  "") ;;
+  --emulator) emulator=true ;;
+  *) echo "usage: saasdevbox-android-setup [--emulator]" >&2; exit 2 ;;
+esac
+image=${ANDROID_SYSTEM_IMAGE:-system-images;android-35;google_apis;x86_64}
+
 if [ ! -t 0 ]; then
   echo "saasdevbox-android-setup: run it in a terminal, so that you can answer." >&2
   exit 1
@@ -26,5 +36,9 @@ sdk=${ANDROID_HOME:-$HOME/Android/Sdk}
 mkdir -p "$sdk"
 # Flutter's Gradle build fetches the platform, build tools and NDK it needs.
 /opt/android-cmdline-tools/bin/sdkmanager --sdk_root="$sdk" "platform-tools" "cmdline-tools;latest"
+if $emulator; then
+  # The emulator needs KVM; check it with the box, not here.
+  /opt/android-cmdline-tools/bin/sdkmanager --sdk_root="$sdk" "emulator" "$image"
+fi
 flutter config --android-sdk "$sdk"
 flutter doctor

@@ -40,7 +40,8 @@ Added on 2026-12-05 by the maintainer (Arch Linux base, PostgreSQL/MariaDB, more
 - [x] Distribute only the box description; publish no built image.
 - [x] Provide Proton-GE to run Windows programs (checked with a console program built by the Windows Dart SDK).
 - [ ] Decide the oldest system AppImages must support, build for it, and run the result there.
-- [ ] Android: extend `saasdevbox-android-setup` to offer the emulator and a system image optionally, after the box user reviews and accepts the SDK terms; test refusal and non-interactive paths without installing components.
+- [x] Android: extend `saasdevbox-android-setup` to offer the emulator and a system image optionally, after the box user reviews and accepts the SDK terms; test refusal and non-interactive paths without installing components.
+  - Implemented as `--emulator`. Tested on 2026-12-06 on the host: non-interactive run exits 1, refusal installs nothing, bad argument exits 2. Limit: the accept path and the default image `system-images;android-35;google_apis;x86_64` have not been run or checked against the repository.
 - [ ] Validate KVM access and emulator graphics from the box; record host and SDK versions, setup time, disk and memory use, failures and cleanup. Compare a physical Android device where available.
 - [ ] Generate an Android target in a pilot, build and run it, and test note creation, persistence after API restart and unavailable-API feedback. Verify `10.0.2.2` and box networking; if HTTP needs an exception, limit it to development. Test a physical device separately before claiming support, and add Android generation only after the applicable flow is checked.
 - [ ] Compare the official macOS/Xcode simulator and physical-device flow, including remote Mac and CI alternatives, requirements and costs; run a generated Flutter app when access is available.
