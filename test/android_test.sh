@@ -95,9 +95,16 @@ mkdir -p "$sdk/emulator/qemu/linux-x86_64" "$sdk/emulator/lib64" "$sdk/platform-
 printf '#!/bin/sh\n' >"$sdk/emulator/emulator"; chmod +x "$sdk/emulator/emulator"
 : >"$sdk/emulator/qemu/linux-x86_64/qemu-system-x86_64"
 : >"$tmp/kvm"
+# A stub adb with one device on the serial. ADB_AVD names it; "none" means no device.
 cat >"$sdk/platform-tools/adb" <<'STUB'
-#!/bin/sh
-[ "$1" = shell ] && echo 1
+#!/bin/bash
+echo "$*" >>"$tmp_adb"
+[ "$1" = -s ] && { serial=$2; shift 2; }
+case $1 in
+  get-state) [ "${ADB_AVD:-saasdevbox}" != none ] && [ "${serial:-}" = emulator-${ADB_PORT:-5554} ] || exit 1 ;;
+  shell) echo 1 ;;
+  emu) [ "$2" = avd ] && printf '%s\nOK\n' "${ADB_AVD:-saasdevbox}" ;;
+esac
 exit 0
 STUB
 chmod +x "$sdk/platform-tools/adb"
@@ -110,6 +117,7 @@ esac
 [ -z "${REALLY_MISSING:-}" ] || echo "	$REALLY_MISSING => not found"
 STUB
 chmod +x "$bin/ldd"
+tmp_adb=$tmp/adbcalls; export tmp_adb
 emu_run() { env ANDROID_HOME="$sdk" SAASDEVBOX_KVM="$tmp/kvm" PATH=$bin:$PATH "$@" bash "$emu" start >"$tmp/out" 2>&1; echo $? >"$tmp/status"; }
 emu_run
 expect "emulator: bundled libraries are not reported missing" test "$(status)" = 0
@@ -118,6 +126,25 @@ expect "emulator: a really missing library is reported" grep -q "missing librari
 expect "emulator: ... and blocks the start" test "$(status)" = 1
 emu_run SAASDEVBOX_KVM="$tmp/nokvm"
 expect "emulator: no KVM is reported" grep -q "/dev/kvm is not accessible" "$tmp/out"
+
+# Which device is ours: every adb call names the serial, and a device that is not
+# the saasdevbox AVD is never reported as ours nor stopped.
+emu_cmd() { env ANDROID_HOME="$sdk" SAASDEVBOX_KVM="$tmp/kvm" PATH=$bin:$PATH "$@" >"$tmp/out" 2>&1; echo $? >"$tmp/status"; }
+: >"$tmp_adb"; emu_cmd bash "$emu" start
+expect "emulator: our running device is recognized" grep -q "already running as emulator-5554" "$tmp/out"
+expect "emulator: adb calls name the serial" bash -c "! grep -Ev '^(-s emulator-5554 |start-server)' '$tmp_adb'"
+: >"$tmp_adb"; emu_cmd ADB_AVD=Pixel_Phone bash "$emu" start
+expect "emulator: another device on the serial blocks the start" test "$(status)" = 1
+expect "emulator: ... and is named" grep -q "in use by another device (Pixel_Phone)" "$tmp/out"
+: >"$tmp_adb"; emu_cmd ADB_AVD=Pixel_Phone bash "$emu" stop
+expect "emulator: stop refuses another device" test "$(status)" = 1
+expect "emulator: ... without killing it" bash -c "! grep -q 'emu kill' '$tmp_adb'"
+: >"$tmp_adb"; emu_cmd ADB_AVD=none bash "$emu" stop
+expect "emulator: stop with no device says so" grep -q "No emulator is running on emulator-5554" "$tmp/out"
+: >"$tmp_adb"; emu_cmd bash "$emu" stop
+expect "emulator: stop kills only our serial" grep -qx -e "-s emulator-5554 emu kill" "$tmp_adb"
+: >"$tmp_adb"; emu_cmd SAASDEVBOX_EMULATOR_PORT=5556 ADB_PORT=5556 bash "$emu" start
+expect "emulator: the port is configurable" grep -q "already running as emulator-5556" "$tmp/out"
 
 # The two libraries QEMU needs and does not bundle must stay in the image.
 containerfile=$(dirname "$script")/../Containerfile

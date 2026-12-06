@@ -110,6 +110,13 @@ done
 check "setup warms the box up" 0 "distrobox enter saasdevbox -- true" bash "$script" setup
 check "warm-up retries a failed first start" 0 "attempt 2 of 3" env WARM_FAILS=2 bash "$script" setup
 check "warm-up gives up after three failures" 1 "does not start" env WARM_FAILS=9 bash "$script" setup
+called "distrobox assemble create"
+not_called "podman rm"
+not_called "assemble rm"
+check "a failed start names the way to start over" 1 "saasdevbox-host remove.*saasdevbox-host setup" env WARM_FAILS=9 bash "$script" setup
+check "the refusal names the recovery and keeps the home" 1 "remove' (it keeps $fakehome/.local/share/saasdevbox" env BOX_EXISTS=1 bash "$script" setup
+not_called "assemble rm"
+not_called "podman build"
 check "update warms the box up" 0 "distrobox enter saasdevbox -- true" env BOX_EXISTS=1 WARM_FAILS=1 bash "$script" update
 
 rm "$bin/podman"

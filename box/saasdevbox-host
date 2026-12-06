@@ -156,7 +156,7 @@ load_config
 
 setup() {
   require_host
-  box_exists && die "the box already exists. Use 'update' to rebuild it or 'enter' to use it."
+  box_exists && die "the box already exists. Use 'enter' to use it or 'update' to rebuild it. If an earlier 'setup' failed before it finished, check it with 'distrobox enter $name'; to start over, run 'saasdevbox-host remove' (it keeps $home), then 'setup'."
   check_disk
   build
   mkdir -p "$home"
@@ -177,7 +177,8 @@ warm_box() {
     echo "First start of the box failed (attempt $try of 3); retrying..." >&2
     sleep 3
   done
-  die "the box does not start. Try 'distrobox enter $name' to see the error."
+  die "the box was created but does not start. Run 'distrobox enter $name' to see the error and, once fixed, use the box as usual.
+To start over: 'saasdevbox-host remove', then 'saasdevbox-host setup'. That removes the container and images, never $home (your projects, databases and caches); nothing is removed automatically."
 }
 
 case "${1:-}" in
