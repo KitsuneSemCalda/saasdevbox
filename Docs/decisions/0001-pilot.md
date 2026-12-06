@@ -1,6 +1,6 @@
 # Pilot definition
 
-Date: 2026-12-05. Status: decided for the experiment, **not validated**. Versions and platform statements come from upstream metadata and documentation read on this date.
+Date: 2026-12-05. This records the initial pilot decision and its assumptions. Later [Distrobox evidence](../evidence/2026-12-05-distrobox.md) validates the Linux flow on one host within the recorded limits; Android was partially exercised on 2026-12-06, as summarized in [todo.md](../todo.md). Neither result establishes general platform support. Versions and upstream platform statements below reflect the documentation read on the decision date.
 
 ## Target
 
@@ -16,7 +16,7 @@ Arch Linux is the project's default distribution, by the maintainer's decision o
 
 The alternative was Ubuntu 24.04, inside Flutter's supported range; it was built and passed the same pilot script earlier the same day. Revisit if a Flutter failure is traced to Arch, or if a snapshot or Flutter upgrade cannot be made to work.
 
-Generated CI runs on GitHub's `ubuntu-24.04` runner, not on Arch, so it does not exercise the box's system libraries.
+Generated CI is configured for GitHub's `ubuntu-24.04` runner, not Arch, so it would not exercise the box's system libraries. It has not been verified on GitHub.
 
 Not supported or untested: ARM64, other hosts and display servers, Docker as the box engine, and mobile, web, macOS and Windows Flutter targets.
 
@@ -67,7 +67,7 @@ Alternative: SQLite needs no server and keeps data inside the project, which mad
 | --- | --- | --- |
 | Linux desktop | Flutter, clang, CMake, Ninja, GTK | Pilot passes on a virtual display |
 | AppImage | `appimagetool` 1.9.1 and a pinned runtime | Built and launched in the box. Built against Arch's glibc, so likely to fail on older distributions; does not bundle GTK |
-| Android | JDK 17, command-line tools; `saasdevbox-android-setup` installs the SDK | **Untested beyond refusal paths.** The SDK is not in the image: the user must agree to Google's terms. The generator creates no Android platform yet |
+| Android | JDK 17, command-line tools; `saasdevbox-android-setup` installs the SDK | Initially tested only for refusal; later partial emulator and APK results are in [todo.md](../todo.md). The SDK is not in the image: the user must agree to Google's terms. The generator creates no Android platform yet |
 | Windows | Proton-GE 11-16, `saasdevbox-wine` | Runs Windows programs. The Windows Dart SDK compiled and ran a console program. **Flutter Windows desktop builds are not achieved** |
 
 Windows: Flutter [builds Windows apps with Visual Studio's C++ toolchain](https://docs.flutter.dev/platform-integration/windows/setup). Running those build tools under Wine is not supported by Flutter or Microsoft, has its own license terms and was not attempted. The maintainer chose Proton-GE over a Windows CI runner or VM. Wine-GE was also suggested, but [its repository is archived](https://github.com/GloriousEggroll/wine-ge-custom). Revisit with a Windows CI runner when a Windows build is actually needed.

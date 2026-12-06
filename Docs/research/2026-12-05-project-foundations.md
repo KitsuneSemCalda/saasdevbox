@@ -2,6 +2,8 @@
 
 Research date and access date: 2026-12-05. Scope: documentary comparison and a read-only local tool-availability check. No application, image, container, or benchmark was built or run. This is a bounded investigation, not a complete ecosystem survey or a validation of the proposed product.
 
+Later work: the [container pilot](../evidence/2026-12-05-container-pilot.md) and [Distrobox evidence](../evidence/2026-12-05-distrobox.md) record experiments after this research, including a Linux desktop flow on one host. Their results and limits supersede statements below about evidence missing at research time.
+
 ## Decision and hypotheses
 
 A reasonable first pilot is a reusable Distrobox environment plus a thin local project generator that invokes the standard Rails and Flutter generators and adds only the project-specific files needed for one end-to-end flow. This remains a hypothesis until recreated and tested on a real desktop. Rails and Flutter are the project's selected starting stack; this research does not establish that they are the best choice for every SaaS.
