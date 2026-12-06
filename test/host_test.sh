@@ -7,39 +7,92 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 bin="$tmp/bin"; mkdir "$bin"
 log="$tmp/calls"; : >"$log"
+fakehome="$tmp/home"; mkdir -p "$fakehome/.config/saasdevbox"
+conf="$fakehome/.config/saasdevbox"
 fail=0
 
-for tool in bash env uname dirname readlink awk cat; do ln -s "$(command -v "$tool")" "$bin/$tool"; done
+for tool in bash env tr sort tail seq uname dirname readlink awk cat mktemp rm mkdir id grep head cp; do ln -s "$(command -v "$tool")" "$bin/$tool"; done
 stub() { printf '#!/bin/bash\n%s\n' "$2" >"$bin/$1"; chmod +x "$bin/$1"; }
 stub df 'printf "Filesystem 1K-blocks Used Available Use%% Mounted\nx 1 1 ${FREE_KB:-99999999} 1%% /\n"'
 stub podman 'echo "podman $*" >>"$CALLS"; [ "$1 $2" != "container exists" ] || [ -n "${BOX_EXISTS:-}" ]'
-stub distrobox 'echo "distrobox $*" >>"$CALLS"'
+# Keeps a copy of the manifest, which the script deletes after the call.
+stub distrobox 'echo "distrobox $*" >>"$CALLS"
+while [ $# -gt 0 ]; do [ "$1" != --file ] || cp "$2" "$CALLS.manifest"; shift; done'
 
-run() { CALLS=$log PATH=$bin "$@" 2>&1; }
-check() { # description, expected exit, expected output pattern, command...
+run() { CALLS=$log PATH=$bin HOME=$fakehome XDG_CONFIG_HOME= "$@" 2>&1; }
+check() { # description, expected exit ("*" = any), expected output pattern, command...
   local desc=$1 code=$2 pattern=$3 out status=0; shift 3
-  : >"$log"
+  : >"$log"; rm -f "$log.manifest"
   out=$(run "$@") || status=$?
-  if [ "$status" = "$code" ] && grep -q -- "$pattern" <<<"$out$(cat "$log")"; then echo "ok   $desc"
+  if { [ "$code" = "*" ] || [ "$status" = "$code" ]; } && grep -q -- "$pattern" <<<"$out$(cat "$log")"; then echo "ok   $desc"
   else echo "FAIL $desc (exit $status)"; echo "$out"; cat "$log"; fail=1; fi
 }
+called() { grep -q -- "$1" "$log" || { echo "FAIL expected call: $1"; cat "$log"; fail=1; }; }
+not_called() { ! grep -q -- "$1" "$log" || { echo "FAIL unexpected call: $1"; fail=1; }; }
 
 check "no command prints usage and exits 2" 2 "Usage:" bash "$script"
 check "unknown command exits 2" 2 "Usage:" bash "$script" nope
-check "--help exits 0" 0 "setup" bash "$script" --help
-check "setup builds, then assembles" 0 "distrobox assemble create --file" bash "$script" setup
-grep -q "podman build -t saasdevbox" "$log" || { echo "FAIL setup did not build"; fail=1; }
+check "--help exits 0" 0 "doctor" bash "$script" --help
+
+check "setup builds, tags, then assembles" 0 "distrobox assemble create --file" bash "$script" setup
+called "podman build -t localhost/saasdevbox-base:latest"
+called "podman tag localhost/saasdevbox-base:latest localhost/saasdevbox:latest"
+grep -q "^\[saasdevbox\]" "$log.manifest" && grep -q "^image=localhost/saasdevbox:latest" "$log.manifest" || { echo "FAIL manifest"; fail=1; }
 check "setup refuses an existing box" 1 "already exists" env BOX_EXISTS=1 bash "$script" setup
 check "setup refuses low disk space" 1 "GB free" env FREE_KB=1000 bash "$script" setup
-if grep -q "podman build" "$log"; then echo "FAIL built despite low disk"; fail=1; fi
+not_called "podman build"
+
 check "enter without a box" 1 "setup' first" bash "$script" enter
 check "enter with a box" 0 "distrobox enter saasdevbox" env BOX_EXISTS=1 bash "$script" enter
-check "update replaces the box" 0 "assemble create --replace" env BOX_EXISTS=1 bash "$script" update
-grep -q "podman tag saasdevbox saasdevbox:previous" "$log" || { echo "FAIL update kept no previous image"; fail=1; }
+check "run passes the command through" 0 "distrobox enter saasdevbox -- ls -la" env BOX_EXISTS=1 bash "$script" run -- ls -la
+check "run without a command" 1 "usage:" env BOX_EXISTS=1 bash "$script" run
+check "run without a box" 1 "setup' first" bash "$script" run -- ls
+
+check "new adds default dir and database" 0 "saasdevbox new shop --dir $fakehome/Projects --database postgresql" env BOX_EXISTS=1 bash "$script" new shop
+[ -d "$fakehome/Projects" ] || { echo "FAIL projects dir not created"; fail=1; }
+check "new keeps explicit options" 0 "saasdevbox new shop --database mysql --dir /x$" env BOX_EXISTS=1 bash "$script" new shop --database mysql --dir /x
+not_called "--dir $fakehome/Projects"
+
+check "android installs through the box" 0 "distrobox enter saasdevbox -- saasdevbox-android-setup --emulator" env BOX_EXISTS=1 bash "$script" android
+check "android without a box" 1 "setup' first" bash "$script" android
+check "emulator defaults to start" 0 "saasdevbox-emulator start" env BOX_EXISTS=1 bash "$script" emulator
+check "emulator passes arguments" 0 "saasdevbox-emulator start --headless" env BOX_EXISTS=1 bash "$script" emulator start --headless
+check "emulator without a box" 1 "setup' first" bash "$script" emulator stop
+check "up stops when the host check fails" 1 "FAIL  disk" env FREE_KB=1000 bash "$script" up
+not_called "podman build"
+check "update replaces the box" 0 "assemble create --replace --file" env BOX_EXISTS=1 bash "$script" update
+called "podman tag localhost/saasdevbox:latest localhost/saasdevbox:previous"
 check "update without a box" 1 "setup' first" bash "$script" update
 check "remove keeps the home" 0 "DATABASES" env BOX_EXISTS=1 bash "$script" remove
-grep -q "assemble rm" "$log" || { echo "FAIL remove did not delete the box"; fail=1; }
-if grep -q "rm-home" "$log"; then echo "FAIL remove deleted the home"; fail=1; fi
+called "assemble rm --file"
+not_called "rm-home"
+
+printf '# comment\nname=work\nhome=~/boxhome\nprojects=~/code\ndatabase=mysql\n' >"$conf/config"
+check "config renames the box" 0 "distrobox assemble create" bash "$script" setup
+called "podman build -t localhost/work-base:latest"
+grep -q "^\[work\]" "$log.manifest" && grep -q "^home=$fakehome/boxhome$" "$log.manifest" || { echo "FAIL config manifest"; fail=1; }
+check "config sets new defaults" 0 "saasdevbox new shop --dir $fakehome/code --database mysql" env BOX_EXISTS=1 bash "$script" new shop
+for bad in "colour=red" "database=sqlite" "name=Bad Name" "no equals sign"; do
+  echo "$bad" >"$conf/config"
+  check "config rejects '$bad'" 1 "config:1:" bash "$script" setup
+done
+rm "$conf/config"
+
+printf 'ARG BASE\nFROM ${BASE}\n' >"$conf/extra.Containerfile"
+check "extra layer builds on the base" 0 "distrobox assemble create" bash "$script" setup
+called "podman build -t localhost/saasdevbox:latest --build-arg BASE=localhost/saasdevbox-base:latest -f $conf/extra.Containerfile"
+not_called "podman tag"
+rm "$conf/extra.Containerfile"
+
+check "doctor reports podman and disk" "*" "ok    podman" bash "$script" doctor
+check "doctor fails on low disk" 1 "FAIL  disk" env FREE_KB=1000 bash "$script" doctor
+check "doctor warns about a missing box" "*" "warn  box" bash "$script" doctor
+check "doctor sees an existing box" "*" "ok    box" env BOX_EXISTS=1 bash "$script" doctor
+emu=$(dirname "$script")/bin/saasdevbox-emulator
+check "emulator script: no command" 2 "Usage:" bash "$emu"
+check "emulator script: bad flag" 2 "Usage:" bash "$emu" start --nope
+check "emulator script: SDK missing" 1 "saasdevbox-android-setup --emulator" env ANDROID_HOME="$tmp/none" bash "$emu" start
 rm "$bin/podman"
 check "missing podman" 1 "podman is missing" bash "$script" setup
+check "doctor fails without podman" 1 "FAIL  podman" bash "$script" doctor
 exit $fail
