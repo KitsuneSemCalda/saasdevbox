@@ -1,6 +1,6 @@
 # 0005: CI as a graph of small jobs, and a tag-driven release
 
-Status: implemented 2026-12-06 on a branch; not yet measured on GitHub. Update this record with the run times once it has run.
+Status: implemented 2026-12-06; first measurement below.
 
 ## Context
 
@@ -20,7 +20,7 @@ The first CI was one serial job: secret scan, shell tests, the box build, then b
 
 ## Consequences
 
-- Wall time is the box build (about 5.5 minutes) plus the slower database leg, instead of the sum of both. The pilot still builds the image twice, once per leg, so total runner minutes go up. Not measured yet.
+- Measured on its own pull request (run 47704599161, one sample): wall time 17.5 min. `secret scan` 12 s, `shell script tests` 49 s, `conventional commits` 5 s, `ci` 2 s; `pilot (postgresql)` 11 min 28 s (build 314 s, generate and check 364 s) and `pilot (mysql)` 17 min 22 s (build 476 s, generate and check 560 s). The two legs ran the same steps and the MariaDB leg was about 1.5 times slower in both, so most of the gap looks like the runner, not the database, but one sample cannot tell. Compared with the single job (17 to 22 minutes), the **wall time did not improve in this sample**, because the slower leg alone took as long as both databases did in sequence before, and runner minutes rose from about 18 to about 29 because each leg builds the image. What improved is isolation and feedback: the cheap checks report in under a minute, and a failure names its job. The image build (5 to 8 minutes) is the cost left to attack; a build cache is the next candidate and needs a decision (it adds actions and uses the repository's cache quota).
 - A change to the `ci` job name or to the `needs` list changes what the gate checks; keep the ruleset in step.
 - The release workflow has never run; the first tag will be its first test.
 
