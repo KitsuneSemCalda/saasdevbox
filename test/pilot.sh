@@ -5,6 +5,7 @@ set -euo pipefail
 
 ruby /src/test/generator_test.rb
 /src/test/db_test.sh # needs the real servers: database ownership tokens
+/src/test/server_env_test.sh # needs the real servers: generation ignores settings that point at another server
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/pilot work XXXXXX") # The spaces are intentional.
 names=()
