@@ -1,6 +1,6 @@
 # Dart license check
 
-Date: 2026-12-06. Status: **proposed; `very_good_cli` was tried in a disposable container (below) and works as recommended; nothing is adopted or wired into the generated project.** The generated app has no license check for its Dart packages (the API has `license_finder`). The maintainer asked for a comparison with provenance and risks before any adoption.
+Date: 2026-12-06. Status: **adopted on 2026-12-06 by the maintainer**: `very_good_cli` 1.7.0 runs in the generated app's `tool/checks` with an allowlist of MIT, BSD-2-Clause, BSD-3-Clause and Apache-2.0 over `direct-main,transitive`. It has not run on GitHub. The generated app has no license check for its Dart packages (the API has `license_finder`). The maintainer asked for a comparison with provenance and risks before any adoption.
 
 ## What was checked
 
@@ -46,6 +46,8 @@ So an allowlist of `MIT,BSD-3-Clause,BSD-2-Clause,Apache-2.0` over `direct-main,
 - Dev dependencies: with `direct-dev` one package is `unknown` and would block unless its license is reviewed; decide whether dev tools are in scope (they do not ship).
 - The tools' SDK constraint is ^3.13.0; the Dart in the box's Flutter 3.50.2 was not checked against it.
 
-## To adopt
+## Adopted
 
-A maintainer decision, then: install by exact version in `mise.lock` or the generated `tool/checks`; list the allowed licenses with the reason for each; test a clean lockfile, a package with an unlisted license, an `unknown` license, a missing lockfile and no network; wire into `tool/checks`; record the result here.
+The step is in `generator/templates/app/tool/checks`; `docs/checks.md` and `docs/tools.md` (generated) say what it blocks and how to add a license. `test_license_step_fails_closed` runs the step with a stand-in `dart`: the pinned version listed, another version listed, not installed, failing to install, license refused (78), no lockfile (66) and a tool that cannot start (127); the step passes only when the tool runs and exits 0, and the test fails when the `|| fail` is removed. In the test image the real `tool/checks` passed on a generated PostgreSQL project, and with one cached package's `LICENSE` replaced by unrecognized text it failed in this step with the package named.
+
+Limits: the tool is installed with `dart pub global activate` at one version, but its own dependencies are resolved at that moment and are not locked or hash-checked, unlike the app's packages (stated in `docs/tools.md`); `direct-dev` packages are outside the check (one of them reports `unknown`); the generated GitHub workflow has not run; MariaDB was not run (the check does not depend on the database); `legal` was not run.

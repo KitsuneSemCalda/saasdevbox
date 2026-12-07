@@ -19,7 +19,7 @@ The maintainer asked for a list of about 80 Dart and Flutter packages and tools 
 The generated `docs/tools.md` gives the reason for every package left out. The ones that shaped the design:
 
 - **DCM** is commercial. `dart_code_linter` (MIT, maintained) gives the same metrics.
-- **glados** and **dart_license_checker** require Dart below 3. `kiri_check` replaces the first. **Dart licenses are not checked at all**: OSV-Scanner reports `UNKNOWN` for every Pub package (observed), and no maintained tool was found. This is a gap, not a decision that licenses do not matter.
+- **glados** and **dart_license_checker** require Dart below 3. `kiri_check` replaces the first. **Dart licenses were not checked at all when this was written; [0006](0006-dart-license-check.md) adds `very_good_cli` for them**: OSV-Scanner reports `UNKNOWN` for every Pub package (observed), and no maintained tool was found. This is a gap, not a decision that licenses do not matter.
 - **import_rules** is an analyzer plugin, so it is pinned in `analysis_options.yaml` but not hash-checked in `pubspec.lock`.
 - **pubguardian** repeats OSV-Scanner and fails on packages with no recent release, including ones the SDK pins.
 - **Semgrep** needs Python and mutable remote rules, which makes a run unrepeatable.
