@@ -116,6 +116,21 @@ class GeneratorTest < Minitest::Test
     assert_empty Dir.children(@parent)
   end
 
+  # Kotlin and Swift are what Flutter generates for Android and iOS today; the project
+  # names them so that a later platform does not depend on a default that may change.
+  def test_flutter_create_names_the_native_languages
+    stub_working_tools
+    log = File.join(@root, "flutter.log")
+    stub_tool("flutter", "echo \"$*\" >> #{log}\n[ \"$1\" = create ] && /bin/mkdir -p app/test && echo placeholder > app/README.md\nexit 0")
+    _, status = cli("new", "shop", "--dir", @parent)
+
+    assert status.success?
+    create = File.readlines(log).find { |line| line.start_with?("create ") }
+    refute_nil create
+    assert_includes create, "--android-language=kotlin"
+    assert_includes create, "--ios-language=swift"
+  end
+
   def test_rejects_an_unknown_database
     stub_tools
     output, status = cli("new", "shop", "--dir", @parent, "--database", "sqlite3")

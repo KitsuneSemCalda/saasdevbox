@@ -24,7 +24,8 @@ usage() {
   cat <<'TEXT'
 Usage: saasdevbox-emulator start [--headless] | stop | status
 
-  start   create the virtual device if needed, start the emulator and wait until Android has booted
+  start   create the virtual device if needed, start the emulator in a desktop window and wait until Android has booted
+          --headless: no window and no audio, for a session without a display
   stop    close the emulator
   status  list running devices
 
@@ -68,6 +69,9 @@ case "${1:-}" in
     case "${2:-}" in "") ;; --headless) headless=(-no-window -no-audio) ;; *) usage >&2; exit 2 ;; esac
     preflight
     if ours && booted; then echo "The emulator is already running as $serial."; exit 0; fi
+    if [ ${#headless[@]} -eq 0 ] && [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+      die "the emulator window needs a display (DISPLAY or WAYLAND_DISPLAY is not set). Run it from the desktop session, or use: saasdevbox-emulator start --headless"
+    fi
     if ! "$sdk/cmdline-tools/latest/bin/avdmanager" list avd -c | grep -qx "$avd"; then
       echo "Creating the virtual device '$avd'..."
       # "no" declines the custom hardware profile prompt.
