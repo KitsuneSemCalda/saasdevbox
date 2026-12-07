@@ -56,8 +56,9 @@ for database in ${DATABASES:-postgresql mysql}; do
   [ -d .git ] && ! git rev-parse -q --verify HEAD >/dev/null
   [ ! -e api/README.md ] && [ ! -e app/README.md ]
 
-  (cd api && bin/checks)
-  (cd app && tool/checks && flutter build linux --analyze-size)
+  # CI=true, as on GitHub: it changes what the specs refuse (coverage may not drop).
+  (cd api && CI=true bin/checks)
+  (cd app && CI=true tool/checks && flutter build linux --analyze-size)
   /src/test/e2e_sentinel_test.sh "$PWD" "$database" # a pre-existing database is refused and kept
   /src/test/e2e_concurrent_test.sh "$PWD" "$database" # two copies run script/e2e at once
   xvfb-run -a script/e2e
