@@ -11,6 +11,9 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 fail=0
 cp -a "$project" "$tmp/copy"
+# What Flutter generated for the original points back into it (absolute symlinks in
+# the ephemeral directory); regenerating it in the copy would break the original.
+rm -rf "$tmp/copy/app/build" "$tmp/copy/app/.dart_tool" "$tmp/copy/app/linux/flutter/ephemeral" "$tmp/copy/api/tmp"
 
 e2e_databases() {
   case $engine in
@@ -32,7 +35,7 @@ wait "$first" "$second"
 
 read -r status_a start_a end_a <"$tmp/a.result"
 read -r status_b start_b end_b <"$tmp/b.result"
-[ "$status_a" = 0 ] && [ "$status_b" = 0 ] && echo "ok   $engine: both concurrent runs passed" || { echo "FAIL $engine: statuses $status_a and $status_b"; for log in a b; do echo "--- $log"; tail -20 "$tmp/$log.log"; done; fail=1; }
+[ "$status_a" = 0 ] && [ "$status_b" = 0 ] && echo "ok   $engine: both concurrent runs passed" || { echo "FAIL $engine: statuses $status_a and $status_b"; for log in a b; do echo "--- $log"; grep -m1 -B2 -A12 -iE "error|exception|fail" "$tmp/$log.log" || tail -20 "$tmp/$log.log"; done; fail=1; }
 awk -v a="$start_a" -v b="$end_a" -v c="$start_b" -v d="$end_b" 'BEGIN { exit !(a < d && c < b) }' \
   && echo "ok   $engine: the runs overlapped in time" || { echo "FAIL $engine: the runs did not overlap, so nothing was shown"; fail=1; }
 left=$(e2e_databases)
