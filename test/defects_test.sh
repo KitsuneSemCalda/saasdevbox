@@ -37,7 +37,11 @@ run_checks() { # prints the failing step on the last line; returns the checks' s
 }
 
 # Ignored files stay after `git clean`; the ones a check writes must not reach the next defect.
-reset() { git checkout -q -- . && git clean -fdq && rm -rf app/build/doc app/coverage api/coverage api/tmp; }
+license_file() { echo "$HOME/.pub-cache/hosted/pub.dev/$(ls "$HOME/.pub-cache/hosted/pub.dev" | grep '^timezone-' | head -1)/LICENSE"; }
+reset() {
+  [ ! -f "$work/license.bak" ] || { cp "$work/license.bak" "$(license_file)"; rm -f "$work/license.bak"; }
+  git checkout -q -- . && git clean -fdq && rm -rf app/build/doc app/coverage api/coverage api/tmp
+}
 
 # One command per tool, as bin/checks and tool/checks run them (the ones that need the
 # network are left out). Each runs in the api/ or app/ directory.
@@ -72,6 +76,7 @@ unused-files|dart run dart_code_linter:metrics check-unused-files lib
 unused-code|dart run dart_code_linter:metrics check-unused-code lib
 tests|rm -rf coverage && flutter test --coverage
 coverage|[ -f coverage/lcov.info ] && awk -F: '/^LF:/ { found += $2 } /^LH:/ { hit += $2 } END { exit (found == 0 || hit < found) }' coverage/lcov.info
+licenses|dart pub global run very_good_cli:very_good packages check licenses --dependency-type=direct-main,transitive --allowed=MIT,BSD-2-Clause,BSD-3-Clause,Apache-2.0
 dart-doc|docs=$(dart doc --output build/doc --validate-links 2>&1) || { echo "$docs"; exit 1; }; grep -q 'Found 0 warnings and 0 errors' <<<"$docs" || { echo "$docs"; exit 1; }
 LIST
 }
@@ -211,6 +216,7 @@ app_behavior() { sed -i "s/_send('GET', 200)/_send('GET', 201)/" app/lib/notes_a
 app_golden() { sed -i '0,/EdgeInsets.all([0-9]*)/s//EdgeInsets.all(40)/' app/lib/notes_page.dart; }
 app_branch() { sed -i "s|  Future<List<String>> list() async {|  Future<List<String>> list() async {\n    if (baseUrl.scheme == 'ftp') {\n      throw _unexpected('ftp');\n    }|" app/lib/notes_api.dart; }
 app_branch_inline() { sed -i "s|  Future<List<String>> list() async {|  Future<List<String>> list() async {\n    if (baseUrl.scheme == 'ftp') throw _unexpected('ftp');|" app/lib/notes_api.dart; }
+app_license() { cp "$(license_file)" "$work/license.bak"; echo "All rights reserved. Do not use." >"$(license_file)"; touch app/pubspec.yaml; echo "# touched" >>app/pubspec.yaml; }
 app_doclink() { sed -i 's|/// Where the API listens.|/// Where the API listens, see [NoSuchThing].|' app/lib/notes_api.dart; }
 
 if [ "$part" = api ]; then
@@ -244,6 +250,7 @@ if [ "$part" = app ]; then
   defect "a branch no test runs (statements on their own lines)" "Line coverage|Tests" app_branch
   # Expected to pass: lcov has line data only, so an untaken branch on a covered line is invisible.
   defect "a branch no test runs (one line)" "NONE" app_branch_inline
+  defect "a package with an unrecognized license" "Licenses" app_license
   defect "a broken documentation link" "Documentation|Analyze" app_doclink
 fi
 
