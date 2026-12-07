@@ -148,7 +148,8 @@ expect "emulator: the port is configurable" grep -q "already running as emulator
 
 # Desktop mode is the default: a window needs a display, and without one the start
 # says so and offers --headless. Headless needs none and passes -no-window.
-printf '#!/bin/sh\necho "$*" >"$EMU_ARGS"\nsleep 1\n' >"$sdk/emulator/emulator"
+# The pause stands for a slow runner: the script may report before the stub has written.
+printf '#!/bin/sh\nsleep 0.5\necho "$*" >"$EMU_ARGS"\nsleep 1\n' >"$sdk/emulator/emulator"
 mkdir -p "$sdk/cmdline-tools/latest/bin"
 printf '#!/bin/sh\necho saasdevbox\n' >"$sdk/cmdline-tools/latest/bin/avdmanager"
 chmod +x "$sdk/cmdline-tools/latest/bin/avdmanager"
@@ -157,6 +158,10 @@ launch() { # [env...] -- args
   : >"$EMU_ARGS"
   env -u DISPLAY -u WAYLAND_DISPLAY ANDROID_HOME="$sdk" SAASDEVBOX_KVM="$tmp/kvm" ADB_AVD=none \
     SAASDEVBOX_EMULATOR_TIMEOUT=3 PATH=$bin:$PATH "$@" >"$tmp/out" 2>&1; echo $? >"$tmp/status"
+  # The emulator is started in the background: wait for it to record its arguments.
+  if grep -q "^Starting the emulator" "$tmp/out"; then
+    for _ in $(seq 50); do [ -s "$EMU_ARGS" ] && break; sleep 0.1; done
+  fi
 }
 launch bash "$emu" start
 expect "emulator: a window without a display is refused" grep -q "needs a display" "$tmp/out"
