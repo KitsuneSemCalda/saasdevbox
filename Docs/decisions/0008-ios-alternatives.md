@@ -1,0 +1,63 @@
+# iOS alternatives for a Linux developer
+
+Date: 2026-12-07. Status: **research only. No tool was installed or run, no Mac or iPhone was available, and nothing is adopted.** Tool facts are the projects' own claims, read at the versions named. Prices come from web search results, mostly third-party pages, and must be rechecked before spending.
+
+## Apple's own flow (the baseline)
+
+macOS with Xcode gives the only official iOS simulator and the supported device and App Store path; `flutter build ios` needs it. Costs and limits:
+
+| Way to get macOS | Cost found | Limits |
+| --- | --- | --- |
+| Own Mac | Hardware price, not researched | — |
+| [GitHub-hosted macOS runner](https://docs.github.com/en/billing/reference/actions-runner-pricing) | 0.062 USD per minute for the standard runner (private repositories), about ten times a Linux minute | CI only: builds and simulator tests, no interactive use; no physical device |
+| AWS EC2 Mac Dedicated Host | [About 0.65 to 1.23 USD per hour](https://macrun.dev/ec2-mac-alternative) (third-party figures that disagree on the cheapest model) | 24-hour minimum per allocation; billed until the host is released; no phone attached |
+| Apple signing | 99 USD per year for the developer program; a free account can test on one's own devices with [7-day profiles and small limits](https://betadrop.app/free-apple-developer-account/) (third-party summary) | TestFlight and App Store need the paid program |
+
+Xcode's current macOS requirement was not looked up, and no generated app was built for iOS.
+
+## isim 0.36.0 (simulator on Linux)
+
+[`kolabs-dev/isim`](https://github.com/kolabs-dev/isim): Apache-2.0, organization created 2026-10, 3 contributors, 79 stars, releases every few days (0.36.0 on 2026-11-10). Its `NOTICE` says it is not affiliated with Apple and includes swift-foundation sources; the release carries licenses for bundled libraries.
+
+- It builds Objective-C and Swift apps from Xcode projects against **its own reimplementation** of the frameworks and runs them on a simulated device. Its table marks device build, signing and `.ipa` as blocked.
+- Neither the README lines read here nor its feature list mention Flutter. A launched simulator would not validate a Flutter app: the Flutter engine would have to run against these reimplemented frameworks, which was not investigated.
+- Installer (read, not run): `curl … main/install.sh | bash` takes the script from `main` and the latest release; it checks a `.sha256` published beside the archive, continues with a warning if none exists, needs no `sudo`, writes to `~/.local` and adds a desktop launcher. A trial should download `v0.36.0` by hand, check it and unpack it in a disposable container.
+- Needs Linux x86_64, glibc 2.35+, `python3`, `curl`, fontconfig; Swift 6.2.4 for Swift apps.
+
+## xcross 2.2.2 (Flutter to a physical iPhone)
+
+[`arxdeus/xcross`](https://github.com/arxdeus/xcross): **AGPL-3.0**, a personal account, 10 contributors, 196 stars, created 2026-07; three releases on 2026-12-07 alone.
+
+- Says it builds Flutter (with SwiftPM plugins) and Compose apps, signs, installs and hot reloads on an iPhone with iOS 17+, with debug (JIT), profile and release (AOT) modes. Simulator builds are build-only. It is not `flutter build ios` or `xcodebuild`.
+- Needs Swift 6.4+, clang and `ld64.lld`, Python with `pymobiledevice3`, and a complete `Xcode.xip`. Apple's terms for using that SDK off macOS were not reviewed.
+- Credentials (its `docs/security.md`): Apple ID sign-in goes through a **third-party anisette server** by default (`mac-ani.jkcoxson.com`), which the page warns sees the login and signing traffic; an App Store Connect API key avoids it. Session files are encrypted with a key that any code running as the same user can read.
+- Installer (read in part, not run): downloads the latest release and may use `sudo` for the install directories. Releases carry checksums and a SLSA provenance attestation that `gh attestation verify` can check.
+- Compatibility with the box's Flutter version and plugins was not checked.
+
+If tried: pin a release and verify its attestation, use an API key or a throwaway Apple ID, a disposable container with USB access only to the test phone, and keep debug and release results apart.
+
+## xtool 1.24.0 (SwiftPM apps to a device)
+
+[`xtool-org/xtool`](https://github.com/xtool-org/xtool), MIT; README and [Linux installation guide](https://github.com/xtool-org/xtool/blob/1.24.0/Documentation/xtool.docc/Installation-Linux.md).
+
+### What it says it does
+
+- Builds a **SwiftPM package** into an iOS app on Linux, Windows (through WSL) and macOS.
+- Signs and installs apps on a **device**, lists devices, uninstalls and launches (`install`, `devices`, `uninstall`, `launch`).
+- Talks to Apple Developer Services.
+
+### What it needs on Linux
+
+- A Swift 6.4 toolchain and `usbmuxd` to reach the phone over USB.
+- `Xcode.xip` (the guide names Xcode 27.1), downloaded with an Apple ID after accepting Apple's license; xtool extracts the SDK from it.
+- An Apple login: an App Store Connect API key (paid developer program) or Apple ID and password, which the guide says uses private Apple APIs.
+- An AppImage. The guide's command downloads `latest`; a trial must pin a release and a checksum instead.
+
+### Limits for this project
+
+- **No iOS simulator:** the README and guide read here describe none.
+- **No validated Flutter build:** it builds SwiftPM packages. Support for Flutter, React Native and Compose Multiplatform is an open request ([issue 28](https://github.com/xtool-org/xtool/issues/28), open on 2026-12-07). Choosing Swift for the Flutter iOS runner does not change this.
+- A 2.0 beta announces hot reloading, Xcode projects and macOS apps. It was not evaluated.
+- Apple's license terms for using the SDK outside macOS were not reviewed.
+
+So xtool is not a way to build or run the generated Flutter app today. Revisit if issue 28 is resolved or a Swift-only client is wanted.
