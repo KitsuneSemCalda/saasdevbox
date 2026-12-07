@@ -2,8 +2,17 @@
 # Runs every check of the Flutter app in order and stops at the first failure.
 # A check that cannot run counts as a failure, not as a pass.
 # MIN_COVERAGE=0 lets you run one test file without failing on coverage.
+# --docs also runs `dart doc`, which takes about a minute (CI does).
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+docs=0
+for argument in "$@"; do
+  case $argument in
+    --docs) docs=1 ;;
+    *) echo "usage: tool/checks [--docs]" >&2; exit 2 ;;
+  esac
+done
 
 step() { printf '\n==> %s\n' "$*"; }
 fail() { echo "checks: $*" >&2; exit 1; }
@@ -19,6 +28,18 @@ flutter analyze
 
 step "Dependencies are declared, used and nothing else (dependency_validator)"
 dart run dependency_validator
+
+step "Licenses of the packages that ship (very_good_cli, allowlist)"
+# A global tool at one version; its own dependencies are resolved when it is installed,
+# not locked. Allowed licenses: see docs/checks.md before adding one.
+license_cli=1.7.0
+installed=$(dart pub global list) || fail "could not list the global Dart tools"
+if ! grep -qx "very_good_cli $license_cli" <<<"$installed"; then
+  dart pub global activate very_good_cli "$license_cli" >/dev/null || fail "could not install very_good_cli $license_cli"
+fi
+dart pub global run very_good_cli:very_good packages check licenses \
+  --dependency-type=direct-main,transitive --allowed=MIT,BSD-2-Clause,BSD-3-Clause,Apache-2.0 \
+  || fail "a package has a license that is not allowed, or the license check could not run"
 
 step "Complexity, size, unused files and unused code (dart_code_linter)"
 dart run dart_code_linter:metrics analyze lib --set-exit-on-violation-level=warning
@@ -40,11 +61,15 @@ awk -F: -v min="$minimum" '
     exit (pct + 1e-9 < min)
   }' coverage/lcov.info || fail "coverage is below $minimum%"
 
-step "Documentation (dart doc, links checked)"
-# dart doc exits 0 on a broken link, so read its summary instead.
-docs=$(dart doc --output build/doc --validate-links 2>&1) || { echo "$docs"; fail "dart doc failed"; }
-echo "$docs"
-grep -q "Found 0 warnings and 0 errors" <<<"$docs" || fail "dart doc reported warnings"
+if [ "$docs" = 1 ]; then
+  step "Documentation (dart doc, links checked)"
+  # dart doc exits 0 on a broken link, so read its summary instead.
+  output=$(dart doc --output build/doc --validate-links 2>&1) || { echo "$output"; fail "dart doc failed"; }
+  echo "$output"
+  grep -q "Found 0 warnings and 0 errors" <<<"$output" || fail "dart doc reported warnings"
+else
+  echo "Skipped: documentation (dart doc takes about a minute; run tool/checks --docs, CI does)"
+fi
 
 echo
 echo "All app checks passed."

@@ -5,7 +5,7 @@ __NAME__ is a Rails API in `api/` and a Flutter Linux desktop client in `app/`. 
 ## Verify
 
 - API: `cd api && bin/checks` (RSpec, RuboCop, Brakeman, bundler-audit and more; stops at the first failure). One spec file: `MIN_COVERAGE=0 bundle exec rspec spec/models/note_spec.rb`
-- Client: `cd app && tool/checks` (format, analyzer, lints, tests, coverage, goldens, docs). One test file: `MIN_COVERAGE=0 flutter test test/notes_page_test.dart`
+- Client: `cd app && tool/checks` (format, analyzer, lints, licenses, tests, coverage, goldens; `--docs` adds the documentation, as in CI). One test file: `MIN_COVERAGE=0 flutter test test/notes_page_test.dart`
 - Client to live API (needs a display): `script/e2e`
 
 Run what your change affects and report what failed or could not run. `docs/checks.md` says what blocks and how to record an exception.

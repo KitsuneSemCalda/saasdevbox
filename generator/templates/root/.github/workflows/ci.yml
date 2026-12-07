@@ -54,7 +54,7 @@ jobs:
 
       - name: Client checks
         working-directory: app
-        run: tool/checks # see docs/checks.md for what each step blocks
+        run: tool/checks --docs # see docs/checks.md for what each step blocks
 
       - name: Client build
         working-directory: app
