@@ -6,7 +6,7 @@
 #   test/defects_test.sh api|app     (DATABASES=postgresql by default)
 # With OVERLAP=1 every tool runs on its own for every defect, instead of stopping at the
 # first failure, to show which tools catch which defect. ONLY=regex limits the defects.
-# Neither OVERLAP nor ONLY is passed into a container by default: set them inside it.
+# TIMES=1 times each tool on the clean project. None of OVERLAP, ONLY or TIMES is passed into a container by default: set them inside it.
 set -u
 part=${1:?usage: defects_test.sh api|app}
 engine=${DATABASES:-postgresql}
@@ -118,6 +118,22 @@ baseline=$(run_checks); status=$?
 if [ "$status" != 0 ]; then echo "FAIL baseline: the generated $part checks fail"; tail -30 "$work/last.log"; exit 1; fi
 echo "ok   baseline: the generated $part checks pass"
 [ -z "${OVERLAP:-}" ] || run_each "baseline (every tool must pass on the clean project)"
+
+# TIMES=1: wall time of each tool on the clean project, three runs each, then stop.
+if [ -n "${TIMES:-}" ]; then
+  echo "tool | seconds (3 runs) | median"
+  while IFS='|' read -r name command; do
+    [ -n "$name" ] || continue
+    runs=()
+    for _ in 1 2 3; do
+      begin=$(date +%s.%N)
+      (cd "$part" && mkdir -p tmp && bash -c "$command") >/dev/null 2>&1
+      runs+=("$(awk -v b="$begin" -v e="$(date +%s.%N)" 'BEGIN { printf "%.1f", e - b }')")
+    done
+    echo "$name | ${runs[*]} | $(printf '%s\n' "${runs[@]}" | sort -n | sed -n 2p)"
+  done < <("${part}_tools")
+  exit 0
+fi
 
 # A spec for the code a defect adds, so that the specs themselves still pass.
 spec() { # spec NAME RUBY-BODY
