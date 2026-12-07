@@ -36,6 +36,16 @@ To use another address, for example when a second project holds port 3000, start
 
 Try it: add a note, stop the API, press Reload (an error appears), start the API again and press Reload (the note is back).
 
+## Android
+
+Only if the project was generated with `--android`. Set up the SDK once with `saasdevbox-android-setup --emulator`, start the emulator with `saasdevbox-emulator start` (a desktop window; `--headless` without a display), start the API, then:
+
+```sh
+cd app && flutter run -d emulator-5554 --dart-define=API_URL=http://10.0.2.2:3000
+```
+
+`10.0.2.2` is how the emulator reaches the machine's `127.0.0.1`. If the emulator crashes or closes by itself, set `SAASDEVBOX_EMULATOR_GPU=swiftshader_indirect`. `script/dev` and `script/e2e` run the Linux app only.
+
 ## Package as an AppImage
 
 ```sh

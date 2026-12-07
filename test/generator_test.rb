@@ -131,6 +131,20 @@ class GeneratorTest < Minitest::Test
     assert_includes create, "--ios-language=swift"
   end
 
+  def test_android_is_added_only_when_asked
+    stub_working_tools
+    log = File.join(@root, "flutter.log")
+    stub_tool("flutter", "echo \"$*\" >> #{log}\n[ \"$1\" = create ] && /bin/mkdir -p app/test && echo placeholder > app/README.md\nexit 0")
+
+    [[[], "--platforms=linux "], [["--android"], "--platforms=linux,android "]].each_with_index do |(flags, platforms), i|
+      File.delete(log) if File.exist?(log)
+      output, status = cli("new", "shop#{i}", "--dir", @parent, *flags)
+
+      assert status.success?, output
+      assert_includes File.readlines(log).find { |line| line.start_with?("create ") }, platforms
+    end
+  end
+
   def test_rejects_an_unknown_database
     stub_tools
     output, status = cli("new", "shop", "--dir", @parent, "--database", "sqlite3")
