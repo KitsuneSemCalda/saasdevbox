@@ -10,7 +10,10 @@ SimpleCov.start "rails" do
   # 100 by default. MIN_COVERAGE=0 lets you run a single file without failing.
   minimum = Integer(ENV.fetch("MIN_COVERAGE", "100"))
   minimum_coverage line: minimum, branch: minimum
-  refuse_coverage_drop :line, :branch if ENV["CI"]
+  # In CI, a run may not cover less than the last one. A run that is allowed to cover
+  # less (MIN_COVERAGE=0: one file, or the specs that regenerate openapi/v1.yml) is not
+  # compared, or the second run of bin/checks would always "drop".
+  refuse_coverage_drop :line, :branch if ENV["CI"] && minimum.positive?
 end
 
 RSpec.configure do |config|
