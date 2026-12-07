@@ -4,6 +4,9 @@
 # in the step that is meant to catch it. Not part of test/pilot.sh: the app matrix
 # takes about 25 minutes.
 #   test/defects_test.sh api|app     (DATABASES=postgresql by default)
+# With OVERLAP=1 every tool runs on its own for every defect, instead of stopping at the
+# first failure, to show which tools catch which defect. ONLY=regex limits the defects.
+# Neither OVERLAP nor ONLY is passed into a container by default: set them inside it.
 set -u
 part=${1:?usage: defects_test.sh api|app}
 engine=${DATABASES:-postgresql}
@@ -33,7 +36,59 @@ run_checks() { # prints the failing step on the last line; returns the checks' s
   return "$status"
 }
 
-reset() { git checkout -q -- . && git clean -fdq; }
+# Ignored files stay after `git clean`; the ones a check writes must not reach the next defect.
+reset() { git checkout -q -- . && git clean -fdq && rm -rf app/build/doc app/coverage api/coverage api/tmp; }
+
+# One command per tool, as bin/checks and tool/checks run them (the ones that need the
+# network are left out). Each runs in the api/ or app/ directory.
+api_tools() {
+  cat <<'LIST'
+frozen-bundle|BUNDLE_FROZEN=true bundle check
+exceptions|bin/check-exceptions
+specs|FB_TRACE=trace_only FB_TRACE_FILE=tmp/factory_trace.json bundle exec rspec
+rubocop|bin/rubocop
+brakeman|bin/brakeman --no-pager -q
+reek|bundle exec reek app lib
+flog|bundle exec flog -m app lib | awk '/^ *[0-9]+\.[0-9]+: [A-Z][A-Za-z0-9_:]*[#.]/ { if ($1 + 0 > 20) bad = 1 } END { exit bad }'
+flay|bundle exec flay app lib | grep -q '= 0$'
+rubycritic|bundle exec rubycritic --minimum-score 95 --format console --no-browser app lib
+debride|r=$(bundle exec debride --whitelist .debride_whitelist app lib 2>&1) && [ -n "$r" ] && [ "$(grep -v '^NOTE:' <<<"$r" | grep -c '^  ')" = 0 ]
+rails-best-practices|bundle exec rails_best_practices .
+traceroute|FAIL_ON_ERROR=1 bundle exec rake traceroute
+active-record-doctor|RAILS_ENV=test bundle exec rake active_record_doctor
+database-consistency|RAILS_ENV=test bundle exec database_consistency
+yard|bundle exec yard stats --list-undoc | grep -q '100.00% documented'
+openapi-current|cp openapi/v1.yml tmp/v1.yml && MIN_COVERAGE=0 bin/rake rswag:specs:swaggerize >/dev/null && cmp -s openapi/v1.yml tmp/v1.yml
+LIST
+}
+app_tools() {
+  cat <<'LIST'
+lockfile|flutter pub get --enforce-lockfile
+format|dart format --output=none --set-exit-if-changed .
+analyze|flutter analyze
+dependency-validator|dart run dependency_validator
+metrics|dart run dart_code_linter:metrics analyze lib --set-exit-on-violation-level=warning
+unused-files|dart run dart_code_linter:metrics check-unused-files lib
+unused-code|dart run dart_code_linter:metrics check-unused-code lib
+tests|rm -rf coverage && flutter test --coverage
+coverage|[ -f coverage/lcov.info ] && awk -F: '/^LF:/ { found += $2 } /^LH:/ { hit += $2 } END { exit (found == 0 || hit < found) }' coverage/lcov.info
+dart-doc|docs=$(dart doc --output build/doc --validate-links 2>&1) || { echo "$docs"; exit 1; }; grep -q 'Found 0 warnings and 0 errors' <<<"$docs" || { echo "$docs"; exit 1; }
+LIST
+}
+
+# Runs every tool on its own and prints the ones that fail (OVERLAP=1).
+run_each() { # run_each LABEL
+  local caught=() name command
+  while IFS='|' read -r name command; do
+    [ -n "$name" ] || continue
+    (cd "$part" && mkdir -p tmp && bash -c "$command") >"$work/tool-$name.log" 2>&1 || {
+      caught+=("$name")
+      [ -z "${OVERLAP_LOGS:-}" ] || { echo "     --- $name:"; tail -8 "$work/tool-$name.log" | sed 's/^/     | /'; }
+    }
+  done < <("${part}_tools")
+  echo "     $1: ${caught[*]:-nothing}"
+  rows+=("$1 | ${caught[*]:-nothing}")
+}
 
 # defect LABEL STEP-PATTERN FUNCTION [raw]: (pattern NONE: the checks are expected to pass, a documented gap)
 # FUNCTION applies the defect inside the project.
@@ -45,6 +100,7 @@ defect() {
   "$apply" >"$work/apply.log" 2>&1 || { echo "FAIL $label: could not apply the defect"; cat "$work/apply.log"; fail=1; reset; return; }
   [ "$part" = app ] && [ "${4:-}" != raw ] && (cd app && dart format . >/dev/null 2>&1)
   if [ -z "$(git status --porcelain)" ]; then echo "FAIL $label: the defect changed nothing"; fail=1; return; fi
+  if [ -n "${OVERLAP:-}" ]; then run_each "$label"; reset; return; fi
   step=$(run_checks); status=$?
   if [ "$status" = 0 ] && [ "$expected" = NONE ]; then
     echo "ok   $label: not caught, as documented (a known gap)"; rows+=("$label | passed (known gap) | -")
@@ -61,6 +117,7 @@ defect() {
 baseline=$(run_checks); status=$?
 if [ "$status" != 0 ]; then echo "FAIL baseline: the generated $part checks fail"; tail -30 "$work/last.log"; exit 1; fi
 echo "ok   baseline: the generated $part checks pass"
+[ -z "${OVERLAP:-}" ] || run_each "baseline (every tool must pass on the clean project)"
 
 # A spec for the code a defect adds, so that the specs themselves still pass.
 spec() { # spec NAME RUBY-BODY
@@ -175,6 +232,10 @@ if [ "$part" = app ]; then
 fi
 
 echo
+if [ -n "${OVERLAP:-}" ]; then
+  printf '%s\n' "defect | tools that fail on it" "${rows[@]}"
+  exit 0
+fi
 printf '%s\n' "defect | result | step" "${rows[@]}"
 [ "$fail" = 0 ] && echo "all $part defects were caught"
 exit "$fail"
