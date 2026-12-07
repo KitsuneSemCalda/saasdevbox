@@ -30,10 +30,11 @@ Every check below blocks on any finding. A check that was skipped, could not sta
 | Format | `dart format --set-exit-if-changed` | Any file that is not formatted | |
 | Dart analyzer | `flutter analyze` | Any finding, infos included (very_good_analysis), and any import that crosses a boundary in `import_rules` | |
 | Dart dependencies | `dart run dependency_validator` | A package that is missing, unused or in the wrong section | |
+| Dart licenses | `very_good packages check licenses` (very_good_cli 1.7.0) `--dependency-type=direct-main,transitive --allowed=MIT,BSD-2-Clause,BSD-3-Clause,Apache-2.0` | A package whose license is not on that list, including one whose license text it cannot identify (`unknown`); a missing `pubspec.lock`; a tool that cannot be installed or run | Development-only packages (`direct-dev`), which are not shipped; a package's license is read from the files in the pub cache, so it is only as accurate as those files |
 | Complexity | `dart_code_linter` | Cyclomatic complexity over 10, nesting over 4, more than 4 parameters, 50 lines per function, 15 methods per class; unused files and unused code | `test/` and `integration_test/` |
 | Flutter tests | `flutter test --coverage` | Failures; a leaked object; an accessibility guideline; a golden image that changed; a fake API answer that `api/openapi/v1.yml` does not allow | Anything untested |
 | App coverage | in `tool/checks` | Line coverage under 100% (`MIN_COVERAGE`). `main()` is excluded because only `script/e2e` runs it | Branch coverage: Dart's `lcov` has none |
-| App documentation | `dart doc --validate-links` | A broken link in a doc comment. A missing doc comment is the analyzer's finding | |
+| App documentation | `dart doc --validate-links` | A broken link in a doc comment. A missing doc comment is the analyzer's finding | Runs only with `tool/checks --docs` (about a minute, more than half of the app checks); CI uses it |
 | Mutation tests | `dart run mutation_test mutation-test.xml` | Under 80% of mutations caught (pull requests in CI only) | Files the XML does not list |
 | Dart advisories | `osv-scanner scan source --lockfile app/pubspec.lock` | A known advisory, or a scanner that could not run (CI only) | Licenses: OSV reports `UNKNOWN` for Pub packages |
 | API contract | `oasdiff breaking BASE NEW --fail-on ERR` | A change to `api/openapi/v1.yml` that breaks existing clients (pull requests in CI only) | |
@@ -50,6 +51,7 @@ Only for a confirmed false positive or a finding that cannot be fixed yet. Each 
 | Brakeman | `config/brakeman.ignore`, with a `note` |
 | bundler-audit | `ignore:` in `api/config/bundler-audit.yml`, with the reason, the reviewer and `review-by: DATE`; `bin/checks` fails after that date. One is there already: see `docs/tools.md`, "Known exceptions" |
 | Dart analyzer, dart_code_linter | `// ignore: rule_name` on the line; for dart_code_linter, the rule's own `exclude` in `analysis_options.yaml` |
+| Dart licenses | Add the license to `--allowed` in `app/tool/checks` and to the list in the row above, after reading the package's license and its terms; record the package, the reviewer and the date in `docs/decisions/`. The tool has no per-package exception |
 | OSV-Scanner | An `[[IgnoredVulns]]` entry in `osv-scanner.toml` with `id`, `reason` and `ignoreUntil` (the date is enforced) |
 | gitleaks | The finding's fingerprint in `.gitleaksignore`. If a real secret was committed, revoke it; ignoring or deleting it is not enough |
 

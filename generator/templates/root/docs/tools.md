@@ -63,6 +63,7 @@ The app's Dart packages are added by `saasdevbox new` from `generator/templates/
 | import_rules | Import boundaries, in `analysis_options.yaml`: the API client may not import Flutter or the screens. It is an analyzer plugin, so it is **not** in `pubspec.lock` and its own dependencies are not hash-checked |
 | dart_code_linter | Cyclomatic complexity, nesting, size, unused files and unused code. A maintained, free stand-in for DCM |
 | dependency_validator | Dependencies that are missing, unused or in the wrong section |
+| very_good_cli | `very_good packages check licenses`: the licenses of the packages that ship must be on an allowlist (MIT, BSD-2-Clause, BSD-3-Clause, Apache-2.0). `tool/checks` installs version 1.7.0 with `dart pub global activate`; its own dependencies are resolved at that moment and are **not** locked or hash-checked, unlike the app's packages. Offline it works from the pub cache |
 | mocktail | Mocks of the API client in widget tests |
 | kiri_check | Property-based tests: any title reaches the API unchanged |
 | api_validator | The fake API of the tests is checked against `api/openapi/v1.yml`, so mocks cannot drift from the real contract |
@@ -71,7 +72,7 @@ The app's Dart packages are added by `saasdevbox new` from `generator/templates/
 | flutter_test | Widget tests and the accessibility guidelines (tap target size, labels, contrast) |
 | integration_test | The client-to-live-API test that `script/e2e` runs |
 | mutation_test | Changes the code one line at a time and checks that a test fails. It takes minutes, so CI runs it on pull requests only: `dart run mutation_test mutation-test.xml`. The file lists the files to mutate; add new ones |
-| dart doc | Generates the documentation and fails on a broken link |
+| dart doc | Generates the documentation and fails on a broken link. Only with `tool/checks --docs`: it is more than half of the run time (CI uses it) |
 | OSV-Scanner | Known advisories in `pubspec.lock` (CI) |
 | Syft | A CycloneDX SBOM of the whole project, Ruby and Dart (CI) |
 | oasdiff | Fails a pull request that breaks `api/openapi/v1.yml` for existing clients (CI) |
@@ -93,7 +94,7 @@ Useful by hand: `flutter pub outdated`, `flutter pub deps`, `flutter build linux
 | architecture_lints, clean_arch_lint, import_lint | Same job as import_rules; one is enough |
 | test, mockito, http_mock_adapter, fake_async, clock | `flutter_test` bundles `test`; mocktail replaces mockito; the app uses no Dio, no timers to fake and no clock |
 | glados | Does not support Dart 3 (SDK `<3.0.0`); kiri_check replaces it |
-| dart_license_checker | Does not support Dart 3 (SDK `<3.0.0`). **Dart licenses are not checked**: OSV-Scanner reports `UNKNOWN` for every Pub package |
+| dart_license_checker | Does not support Dart 3 (SDK `<3.0.0`). very_good_cli checks the licenses; OSV-Scanner reports `UNKNOWN` for every Pub package |
 | pubguardian | Repeats OSV-Scanner's advisory scan and fails on packages with no recent release, including ones the SDK pins |
 | dart_pre_commit | Discontinued. CI runs every check |
 | flutter_sast, fluttr_scope, flutter_health_check | Experimental, 0.x, unknown maintainers, and they would run as code in your development environment |

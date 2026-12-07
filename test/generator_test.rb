@@ -317,6 +317,79 @@ class GeneratorTest < Minitest::Test
     end
   end
 
+  TOOL_CHECKS = File.expand_path("../generator/templates/app/tool/checks", __dir__)
+  TEMPLATE_ROOT = File.expand_path("../generator/templates/root", __dir__)
+
+  # The license step installs a pinned tool and must fail when that cannot be done,
+  # when the tool cannot run, and when a package has a license that is not allowed.
+  def test_license_step_fails_closed
+    step = File.read(TOOL_CHECKS)[/^step "Licenses.*?(?=^step "Complexity)/m]
+    refute_nil step
+    assert_includes step, "--allowed=MIT,BSD-2-Clause,BSD-3-Clause,Apache-2.0"
+    assert_includes step, "--dependency-type=direct-main,transitive"
+    log = File.join(@root, "dart.log")
+    cases = [
+      { listed: "very_good_cli 1.7.0", run: 0, passes: true, installs: false },
+      { listed: "", run: 0, passes: true, installs: true },
+      { listed: "very_good_cli 1.6.0", run: 0, passes: true, installs: true }, # another version is not the pinned one
+      { listed: "", run: 0, activate: 1, passes: false, installs: true },
+      { listed: "very_good_cli 1.7.0", run: 78, passes: false, installs: false }, # a license that is not allowed
+      { listed: "very_good_cli 1.7.0", run: 66, passes: false, installs: false }, # no pubspec.lock
+      { listed: "very_good_cli 1.7.0", run: 127, passes: false, installs: false } # the tool cannot start
+    ]
+    cases.each do |c|
+      File.delete(log) if File.exist?(log)
+      script = <<~SH
+        set -euo pipefail
+        step(){ :; }; fail(){ echo "checks: $*" >&2; exit 1; }
+        dart() {
+          echo "dart $*" >> #{log}
+          case "$*" in
+            "pub global list") echo "#{c[:listed]}" ;;
+            "pub global activate"*) return #{c.fetch(:activate, 0)} ;;
+            "pub global run"*) return #{c[:run]} ;;
+          esac
+        }
+        #{step}
+      SH
+      ok = system("bash", "-c", script, out: File::NULL, err: File::NULL)
+      assert_equal c[:passes], ok, c.inspect
+      calls = File.exist?(log) ? File.read(log) : ""
+      assert_equal c[:installs], calls.include?("pub global activate very_good_cli 1.7.0"), c.inspect
+    end
+  end
+
+  # `dart doc` takes about a minute, more than half of the app's checks, so it runs
+  # only with --docs (CI does); an unknown argument must not silently skip anything.
+  def test_dart_doc_runs_only_when_asked
+    checks = File.read(TOOL_CHECKS)
+    step = checks[/^if \[ "\$docs" = 1 \]; then.*?^fi$/m]
+    refute_nil step
+    assert_match(/dart doc/, step)
+    [["0", false], ["1", true]].each do |docs, runs|
+      script = "set -euo pipefail\nstep(){ :; }; fail(){ exit 1; }; docs=#{docs}\n" \
+               "dart(){ echo \"$*\"; [ \"$1\" != doc ] || echo 'Found 0 warnings and 0 errors'; }\n#{step}"
+      out, status = Open3.capture2e("bash", "-c", script)
+      assert status.success?, out
+      assert_equal runs, out.include?("doc --output"), "docs=#{docs}: #{out}"
+      assert_includes out, "Skipped" unless runs
+    end
+    _out, status = Open3.capture2e(TOOL_CHECKS, "--no-such-option")
+    assert_equal 2, status.exitstatus
+    ci = File.read(File.join(TEMPLATE_ROOT, ".github/workflows/ci.yml"))
+    assert_match(%r{run: tool/checks --docs}, ci)
+  end
+
+  # The documentation names the Dart license check and the allowed licenses.
+  def test_dart_license_check_is_documented
+    tools = File.read(File.join(TEMPLATE_ROOT, "docs/tools.md"))
+    checks = File.read(File.join(TEMPLATE_ROOT, "docs/checks.md"))
+    assert_includes tools, "very_good_cli"
+    assert_includes checks, "very_good_cli"
+    refute_match(/Dart licenses are not checked/, tools)
+    %w[MIT BSD-2-Clause BSD-3-Clause Apache-2.0].each { |license| assert_includes checks, license }
+  end
+
   # Missing, malformed and expired review dates must fail; a current one must pass.
   def test_advisory_exceptions_need_a_valid_review_date
     script = File.expand_path("../generator/templates/api/bin/check-exceptions", __dir__)

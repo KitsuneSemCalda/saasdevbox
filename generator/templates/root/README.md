@@ -54,7 +54,7 @@ It is built against the box's Arch Linux libraries, so expect it to **fail on di
 
 ```sh
 (cd api && bin/checks)           # every API check, in order
-(cd app && tool/checks && flutter build linux)   # every app check, then the build
+(cd app && tool/checks && flutter build linux)   # every app check (add --docs for dart doc), then the build
 script/e2e                       # client to live API; needs a display
 ```
 
