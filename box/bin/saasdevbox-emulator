@@ -8,7 +8,9 @@ sdk=${ANDROID_HOME:-$HOME/Android/Sdk}
 image=${ANDROID_SYSTEM_IMAGE:-system-images/android-35/google_apis/x86_64}
 image=${image//;//}   # accept the old ";" form too
 avd=${SAASDEVBOX_AVD:-saasdevbox}
-gpu=${SAASDEVBOX_EMULATOR_GPU:-auto}
+# Software rendering by default: with `auto` the emulator crashed or closed itself on
+# the one machine it was tried on (see Docs/todo.md, Android pilot).
+gpu=${SAASDEVBOX_EMULATOR_GPU:-swiftshader_indirect}
 log=${TMPDIR:-/tmp}/saasdevbox-emulator.log
 boot_timeout=${SAASDEVBOX_EMULATOR_TIMEOUT:-300}
 adb_bin=$sdk/platform-tools/adb
@@ -30,8 +32,8 @@ Usage: saasdevbox-emulator start [--headless] | stop | status
   status  list running devices
 
 Setup first, once: saasdevbox-android-setup --emulator
-If the window stays black or the emulator crashes, retry with
-SAASDEVBOX_EMULATOR_GPU=swiftshader_indirect saasdevbox-emulator start
+The GPU is emulated in software (swiftshader_indirect). To try the host's GPU:
+SAASDEVBOX_EMULATOR_GPU=auto saasdevbox-emulator start
 TEXT
 }
 
@@ -84,7 +86,7 @@ case "${1:-}" in
     for _ in $(seq "$boot_timeout"); do
       if ! kill -0 "$pid" 2>/dev/null; then
         tail -n 15 "$log" >&2
-        die "the emulator exited. See the log above; try SAASDEVBOX_EMULATOR_GPU=swiftshader_indirect."
+        die "the emulator exited. See the log above."
       fi
       if booted; then
         echo "Ready. Run an app on it with: flutter run -d $serial"

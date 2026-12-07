@@ -44,7 +44,7 @@ Only if the project was generated with `--android`. Set up the SDK once with `sa
 cd app && flutter run -d emulator-5554 --dart-define=API_URL=http://10.0.2.2:3000
 ```
 
-`10.0.2.2` is how the emulator reaches the machine's `127.0.0.1`. If the emulator crashes or closes by itself, set `SAASDEVBOX_EMULATOR_GPU=swiftshader_indirect`. `script/dev` and `script/e2e` run the Linux app only.
+`10.0.2.2` is how the emulator reaches the machine's `127.0.0.1`. The emulator draws in software by default; `SAASDEVBOX_EMULATOR_GPU=auto` uses the machine's GPU, which crashed on the one machine tried. `script/dev` and `script/e2e` run the Linux app only.
 
 ## Package as an AppImage
 
