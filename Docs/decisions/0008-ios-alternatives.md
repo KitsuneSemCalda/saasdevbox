@@ -1,6 +1,6 @@
 # iOS alternatives for a Linux developer
 
-Date: 2026-12-07. Status: **research only. No tool was installed or run, no Mac or iPhone was available, and nothing is adopted.** Tool facts are the projects' own claims, read at the versions named. Prices come from web search results, mostly third-party pages, and must be rechecked before spending.
+Date: 2026-12-07. Status: **research and one container trial of isim. No Mac or iPhone was available, and nothing is adopted.** Tool facts are the projects' own claims, read at the versions named. Prices come from web search results, mostly third-party pages, and must be rechecked before spending.
 
 ## Apple's own flow (the baseline)
 
@@ -23,6 +23,15 @@ Xcode's current macOS requirement was not looked up, and no generated app was bu
 - Neither the README lines read here nor its feature list mention Flutter. A launched simulator would not validate a Flutter app: the Flutter engine would have to run against these reimplemented frameworks, which was not investigated.
 - Installer (read, not run): `curl … main/install.sh | bash` takes the script from `main` and the latest release; it checks a `.sha256` published beside the archive, continues with a warning if none exists, needs no `sudo`, writes to `~/.local` and adds a desktop launcher. A trial should download `v0.36.0` by hand, check it and unpack it in a disposable container.
 - Needs Linux x86_64, glibc 2.35+, `python3`, `curl`, fontconfig; Swift 6.2.4 for Swift apps.
+
+### Trial (2026-12-07, authorized by the maintainer)
+
+The `v0.36.0` archive matched its published `.sha256`; the release has no GitHub build attestation (`gh attestation verify`: 404), so only the download was checked, not its origin. It was unpacked (567 MB) in a throwaway container of the test image with no network, no host home and a non-root user.
+
+- `isim version` ran; the bundled `HelloCounter` (Objective-C), `HelloCounterSwift` and `HelloSwiftUI` apps ran headless, exited 0 and wrote 786×1704 screenshots; the SwiftUI one was looked at and showed its form. Nothing was tapped or typed, and no app was built from source.
+- **Flutter engine, static check only:** the simulator engine of the box's Flutter (revision `243fd89`, from Google's `flutter_infra_release`) targets `iossimulator`, SDK 26.2, and links 20 system frameworks. isim's SDK has no `IOKit`, `IOSurface` or `CoreServices` framework, and provides SwiftUI as `libswiftSwiftUI.dylib` rather than at the framework path the engine names; its coverage index lists `IOKit` as impossible off Apple hardware. Whether its loader would resolve these anyway, and which symbols are missing, was not tested: no Flutter app was built or launched, so the notes flow was not tried.
+
+So the simulator itself works for its own examples, and there is no evidence it can run a Flutter app.
 
 ## xcross 2.2.2 (Flutter to a physical iPhone)
 
