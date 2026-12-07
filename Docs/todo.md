@@ -57,7 +57,7 @@ See [0003](decisions/0003-api-quality-gems.md) and [0004](decisions/0004-flutter
 - [x] Rerun `test/pilot.sh` for PostgreSQL and MariaDB with the new checks.
   - Done 2026-12-06: exit 0 for both in the test image with the current `generator/` and helper mounted (API and app checks, `script/e2e`, AppImage, `script/dev` ownership, concurrent generation). Neither was timed or measured for disk; the image was not rebuilt, so the image's own copy of the generator was not exercised.
 - [ ] Find or write a maintained Dart license check; Dart licenses are not checked today.
-  - Researched 2026-12-06 (no tool installed or run): [decision 0006](decisions/0006-dart-license-check.md) compares five candidates from pub.dev metadata and recommends trying `very_good_cli`'s `check licenses` with an allowlist. Behavior is unverified, and a trial in a container was declined by the permission check, so the item stays open for the trial and the maintainer's decision.
+  - Researched 2026-12-06 and tried 2026-12-06 (maintainer authorized a trial in a disposable container): [decision 0006](decisions/0006-dart-license-check.md) compares five candidates and records the run of `very_good packages check licenses` 1.7.0 on a generated app: 85 packages checked offline, an allowlist of MIT, BSD-3-Clause, BSD-2-Clause and Apache-2.0 passes, a license outside it or an unrecognized one exits 78, a missing lockfile exits 66. Not adopted or wired into `tool/checks`; that waits for the maintainer's decision, a test for a tool that cannot start, and the open point about dev dependencies. `legal` was not run.
 - [x] Review the rubyzip exception (see the High item above). Decided 2026-12-06: keep it (decision 0003).
 
 ## 1. Define the pilot
