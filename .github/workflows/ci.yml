@@ -50,6 +50,8 @@ jobs:
 
       - name: Host script
         run: test/host_test.sh
+      - name: Image scan policy
+        run: test/image_scan_test.sh
       - name: Android setup script
         run: test/android_test.sh
       - name: script/dev database lifecycle
@@ -99,6 +101,11 @@ jobs:
         run: |
           docker build -t localhost/saasdevbox:latest -f box/Containerfile .
           docker build -t saasdevbox-test - < test/Containerfile
+
+      # Once, on the first leg: the image is the same for both databases.
+      - name: Scan the image (Grype)
+        if: matrix.database == 'postgresql'
+        run: test/image_scan.sh
 
       - name: Generate a project and run its checks
         run: |
