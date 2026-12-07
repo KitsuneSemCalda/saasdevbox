@@ -1,0 +1,3 @@
+# Exceptions to the box image scan (test/image_scan_check.rb), one per line:
+#   ID  reason  YYYY-MM-DD
+# The date is the last word and is when the exception stops applying. None yet.
