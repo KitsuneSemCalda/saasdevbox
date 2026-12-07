@@ -168,6 +168,9 @@ launch WAYLAND_DISPLAY=wayland-1 bash "$emu" start
 expect "emulator: with Wayland it starts with a window" bash -c "[ -s '$EMU_ARGS' ] && ! grep -q -- -no-window '$EMU_ARGS'"
 launch bash "$emu" start --headless
 expect "emulator: headless needs no display" grep -q -- "-no-window" "$EMU_ARGS"
+expect "emulator: the GPU is software by default" grep -q -- "-gpu swiftshader_indirect" "$EMU_ARGS"
+launch SAASDEVBOX_EMULATOR_GPU=auto bash "$emu" start --headless
+expect "emulator: the GPU can be chosen" grep -q -- "-gpu auto" "$EMU_ARGS"
 
 # The two libraries QEMU needs and does not bundle must stay in the image.
 containerfile=$(dirname "$script")/../Containerfile
