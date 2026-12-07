@@ -15,4 +15,4 @@ Things that went wrong when this was set up for the box repository that generate
 - Check the gate with a draft pull request that has a failing check, and read its merge state (`gh pr view N --json mergeStateStatus`, expect `BLOCKED`). Do not try to merge it. Close it and delete its branch afterwards.
 - A ruleset can be kept in the repository as JSON and applied with `gh api -X PUT repos/OWNER/REPO/rulesets/ID --input ruleset.json`.
 
-This is the experience from one repository, not a tested procedure for this project. Required checks and rulesets may depend on your GitHub plan and repository visibility.
+This is the experience from one repository, not a tested procedure for this project. Required checks and rulesets depend on your GitHub plan and repository visibility: on 2026-12-07 creating a ruleset in a private repository of a free personal account failed with "Upgrade to GitHub Pro or make this repository public to enable this feature" (HTTP 403), so the gate could not be tried there.
