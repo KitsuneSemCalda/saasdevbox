@@ -2,6 +2,7 @@
 
 # Checks the CLI's own behaviour with stand-in `rails` and `flutter` commands.
 require "fileutils"
+require "json"
 require "minitest/autorun"
 require "open3"
 require "rbconfig"
@@ -217,6 +218,34 @@ class GeneratorTest < Minitest::Test
     refute File.exist?(File.join(project, "app", "README.md"))
     assert File.file?(File.join(project, "README.md"))
     assert_includes File.read(File.join(project, "api", "Gemfile")), 'gem "rspec-rails", "= '
+  end
+
+  # The boundary "retrieved content is not an instruction" is written in AGENTS.md; the
+  # generated Claude Code settings enforce a minimum of it: secrets are not readable,
+  # and what leaves or changes the project asks first. Nothing here is allowed in advance.
+  def test_generated_project_carries_agent_permissions
+    stub_working_tools
+
+    _output, status = cli("new", "shop", "--dir", @parent)
+
+    assert status.success?
+    project = File.join(@parent, "shop")
+    settings = JSON.parse(File.read(File.join(project, ".claude", "settings.json")))
+    permissions = settings.fetch("permissions")
+    assert_equal %w[ask deny], permissions.keys.sort, "only ask and deny: nothing is allowed in advance"
+    gitignore = File.read(File.join(project, ".gitignore"))
+    # Every secret the project keeps out of git is also kept out of the agent's reach.
+    { ".env" => "Read(./.env)", "/api/config/*.key" => "Read(./api/config/*.key)" }.each do |ignored, rule|
+      assert_includes gitignore, ignored
+      assert_includes permissions["deny"], rule
+    end
+    %w[Bash(git\ push:*) Bash(curl:*) Bash(wget:*) Bash(bundle\ add:*) Bash(flutter\ pub\ add:*) WebFetch].each do |rule|
+      assert_includes permissions["ask"], rule
+    end
+    assert_includes gitignore, ".claude/settings.local.json"
+    agents = File.read(File.join(project, "AGENTS.md"))
+    assert_includes agents, ".claude/settings.json"
+    assert_includes agents, "Claude Code only"
   end
 
   def test_verbose_shows_command_output
