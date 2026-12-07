@@ -146,6 +146,29 @@ expect "emulator: stop kills only our serial" grep -qx -e "-s emulator-5554 emu 
 : >"$tmp_adb"; emu_cmd SAASDEVBOX_EMULATOR_PORT=5556 ADB_PORT=5556 bash "$emu" start
 expect "emulator: the port is configurable" grep -q "already running as emulator-5556" "$tmp/out"
 
+# Desktop mode is the default: a window needs a display, and without one the start
+# says so and offers --headless. Headless needs none and passes -no-window.
+printf '#!/bin/sh\necho "$*" >"$EMU_ARGS"\nsleep 1\n' >"$sdk/emulator/emulator"
+mkdir -p "$sdk/cmdline-tools/latest/bin"
+printf '#!/bin/sh\necho saasdevbox\n' >"$sdk/cmdline-tools/latest/bin/avdmanager"
+chmod +x "$sdk/cmdline-tools/latest/bin/avdmanager"
+export EMU_ARGS=$tmp/emuargs
+launch() { # [env...] -- args
+  : >"$EMU_ARGS"
+  env -u DISPLAY -u WAYLAND_DISPLAY ANDROID_HOME="$sdk" SAASDEVBOX_KVM="$tmp/kvm" ADB_AVD=none \
+    SAASDEVBOX_EMULATOR_TIMEOUT=3 PATH=$bin:$PATH "$@" >"$tmp/out" 2>&1; echo $? >"$tmp/status"
+}
+launch bash "$emu" start
+expect "emulator: a window without a display is refused" grep -q "needs a display" "$tmp/out"
+expect "emulator: ... pointing at --headless" grep -q -- "--headless" "$tmp/out"
+expect "emulator: ... without starting it" test ! -s "$EMU_ARGS"
+launch DISPLAY=:0 bash "$emu" start
+expect "emulator: with X11 it starts with a window" bash -c "[ -s '$EMU_ARGS' ] && ! grep -q -- -no-window '$EMU_ARGS'"
+launch WAYLAND_DISPLAY=wayland-1 bash "$emu" start
+expect "emulator: with Wayland it starts with a window" bash -c "[ -s '$EMU_ARGS' ] && ! grep -q -- -no-window '$EMU_ARGS'"
+launch bash "$emu" start --headless
+expect "emulator: headless needs no display" grep -q -- "-no-window" "$EMU_ARGS"
+
 # The two libraries QEMU needs and does not bundle must stay in the image.
 containerfile=$(dirname "$script")/../Containerfile
 expect "Containerfile installs libxkbfile and libbsd for the emulator" \

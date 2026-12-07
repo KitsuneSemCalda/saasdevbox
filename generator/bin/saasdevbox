@@ -209,7 +209,7 @@ def generate(report, name, project, database)
   report.run api, "bin/rails", "db:prepare"
 
   report.step "Creating the Flutter app (downloads packages)"
-  report.run project, "flutter", "create", "--platforms=linux", "--project-name=#{name}", "app"
+  report.run project, "flutter", "create", "--platforms=linux", "--android-language=kotlin", "--ios-language=swift", "--project-name=#{name}", "app"
   report.run app, "flutter", "pub", "add", "dev:integration_test:{\"sdk\":\"flutter\"}"
   # flutter_lints is replaced by very_good_analysis, and the app uses no Cupertino icons.
   report.run app, "flutter", "pub", "remove", "flutter_lints", "cupertino_icons"
