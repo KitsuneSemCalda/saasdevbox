@@ -38,8 +38,10 @@ jobs:
 
       - name: The commit is on master
         run: |
-          git fetch --no-tags origin master
-          git merge-base --is-ancestor "$SHA" FETCH_HEAD || { echo "$SHA is not on master" >&2; exit 1; }
+          # The checkout above fetched every branch (fetch-depth: 0) and kept no credentials,
+          # so a fetch here would fail in a private repository; use what is already there.
+          git rev-parse --verify -q refs/remotes/origin/master >/dev/null || { echo "origin/master was not fetched" >&2; exit 1; }
+          git merge-base --is-ancestor "$SHA" refs/remotes/origin/master || { echo "$SHA is not on master" >&2; exit 1; }
 
       - name: The ci check passed on this exact commit
         run: |
