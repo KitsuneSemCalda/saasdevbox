@@ -275,6 +275,7 @@ class GeneratorTest < Minitest::Test
     agents = File.read(File.join(project, "AGENTS.md"))
     assert_includes agents, ".claude/settings.json"
     assert_includes agents, "Claude Code only"
+    assert_includes agents, "a program that opens the file", "the real way around the deny rules"
   end
 
   def test_generated_project_tells_agents_how_to_work
