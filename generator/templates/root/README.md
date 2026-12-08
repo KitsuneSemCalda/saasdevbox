@@ -11,7 +11,7 @@ script/dev                  # database server, API and app
 API_PORT=3001 script/dev    # when port 3000 is taken
 ```
 
-Close the app, or press `q` or Ctrl+C, to stop. The API is stopped; the database server is stopped by the last `script/dev` to leave, and only if a `script/dev` started it. A server that was already running is left running. If you run another project by hand against a server that `script/dev` started, that project loses it when `script/dev` exits.
+Close the app, or press `q` or Ctrl+C, to stop. The API is stopped; the database server is stopped by the last `script/dev` to leave, and only if a `script/dev` started it. A server that was already running, or one started again after a `script/dev` was killed, is left running. If you run another project by hand against a server that `script/dev` started, that project loses it when `script/dev` exits.
 
 The project directory is a new git repository with nothing committed.
 
