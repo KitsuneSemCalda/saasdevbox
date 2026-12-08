@@ -474,6 +474,18 @@ class GeneratorTest < Minitest::Test
     assert_match(%r{run: tool/checks --docs}, ci)
   end
 
+  # `db:test:prepare` only loads schema.rb, so the workflow also runs every migration on
+  # an empty database; the README says what the workflow leaves out.
+  def test_ci_runs_the_migrations_and_says_what_it_does_not_run
+    ci = File.read(File.join(TEMPLATE_ROOT, ".github/workflows/ci.yml"))
+    assert_match(/SCHEMA="\$RUNNER_TEMP\/schema\.rb" bin\/rails db:drop db:create db:migrate$/, ci)
+    readme = File.read(File.join(TEMPLATE_ROOT, "README.md"))
+    left_out = readme[/^CI does not run.*$/]
+    refute_nil left_out
+    ["script/dev", "script/appimage", "Android", "virtual display"].each { |name| assert_includes left_out, name }
+    refute_includes readme, "no equivalent advisory gate"
+  end
+
   # The documentation names the Dart license check and the allowed licenses.
   def test_dart_license_check_is_documented
     tools = File.read(File.join(TEMPLATE_ROOT, "docs/tools.md"))

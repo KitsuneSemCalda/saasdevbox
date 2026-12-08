@@ -70,7 +70,9 @@ script/e2e                       # client to live API; needs a display
 
 CI runs the same checks and a secret scan (`.github/workflows/ci.yml`); to make it block merges, see `docs/branch-rules.md`. What blocks, and how to record an exception, is in `docs/checks.md`.
 
-The secret scan matches known patterns only, and `bundler-audit` covers Ruby gems only: Dart packages have no equivalent advisory gate here. The API's gems, the app's packages and the ones left out are listed in `docs/tools.md`. Toolchain versions are recorded in `mise.toml` (checksums in `mise.lock`), `api/.ruby-version`, `api/Gemfile.lock`, `app/pubspec.lock` and the workflow.
+CI does not run `script/dev`, `script/appimage`, any Android build or emulator, or the app on a real desktop (`script/e2e` runs there under a virtual display).
+
+The secret scan matches known patterns only. `bundler-audit` covers Ruby gems; Dart advisories are checked by OSV-Scanner, in CI only. The API's gems, the app's packages and the ones left out are listed in `docs/tools.md`. Toolchain versions are recorded in `mise.toml` (checksums in `mise.lock`), `api/.ruby-version`, `api/Gemfile.lock`, `app/pubspec.lock` and the workflow.
 
 ## Updating
 
