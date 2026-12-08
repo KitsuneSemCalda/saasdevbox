@@ -41,6 +41,8 @@ license_file() { echo "$HOME/.pub-cache/hosted/pub.dev/$(ls "$HOME/.pub-cache/ho
 reset() {
   [ ! -f "$work/license.bak" ] || { cp "$work/license.bak" "$(license_file)"; rm -f "$work/license.bak"; }
   git checkout -q -- . && git clean -fdq && rm -rf app/build/doc app/coverage api/coverage api/tmp
+  # A defect that migrates leaves its columns behind: reload both databases from the schema.
+  [ "$part" != api ] || (cd api && bin/rails db:schema:load) >"$work/reset.log" 2>&1 || { echo "FAIL reset: could not reload the schema"; cat "$work/reset.log"; exit 1; }
 }
 
 # One command per tool, as bin/checks and tool/checks run them (the ones that need the
@@ -56,7 +58,7 @@ reek|bundle exec reek app lib
 flog|bundle exec flog -m app lib | awk '/^ *[0-9]+\.[0-9]+: [A-Z][A-Za-z0-9_:]*[#.]/ { if ($1 + 0 > 20) bad = 1 } END { exit bad }'
 flay|bundle exec flay app lib | grep -q '= 0$'
 rubycritic|bundle exec rubycritic --minimum-score 95 --format console --no-browser app lib
-debride|r=$(bundle exec debride --whitelist .debride_whitelist app lib 2>&1) && [ -n "$r" ] && [ "$(grep -v '^NOTE:' <<<"$r" | grep -c '^  ')" = 0 ]
+debride|r=$(bundle exec debride --rails --whitelist .debride_whitelist app lib 2>&1) && [ -n "$r" ] && [ "$(grep -v '^NOTE:' <<<"$r" | grep -c '^  ')" = 0 ]
 rails-best-practices|bundle exec rails_best_practices .
 traceroute|FAIL_ON_ERROR=1 bundle exec rake traceroute
 active-record-doctor|RAILS_ENV=test bundle exec rake active_record_doctor
@@ -188,6 +190,56 @@ api_dead() { add_to_class api/app/models/note.rb '
   spec unused '  it "runs" do
     expect(described_class.new.unused_helper).to eq(1)
   end'; }
+# A gem with a published advisory (kramdown 2.2.1, CVE-2021-28834).
+api_vulnerable() { (cd api && echo 'gem "kramdown", "2.2.1"' >>Gemfile && bundle install --quiet); }
+# A local gem under a license that is not allowed; no download needed.
+api_refused_license() {
+  mkdir -p api/vendor/refused/lib && : >api/vendor/refused/lib/refused.rb
+  printf 'Gem::Specification.new do |s|\n  s.name = "refused"\n  s.version = "1.0.0"\n  s.summary = "x"\n  s.authors = ["x"]\n  s.files = ["lib/refused.rb"]\n  s.license = "GPL-3.0"\nend\n' >api/vendor/refused/refused.gemspec
+  (cd api && echo 'gem "refused", path: "vendor/refused"' >>Gemfile && bundle install --quiet)
+}
+# A reference column with neither index nor foreign key.
+api_reference() {
+  printf 'class AddOwnerToNotes < ActiveRecord::Migration[8.1]\n  def change\n    add_column :notes, :note_id, :bigint\n  end\nend\n' >"api/db/migrate/$(date -u +%Y%m%d%H%M%S)_add_owner_to_notes.rb"
+  (cd api && bin/rails db:migrate && RAILS_ENV=test bin/rails db:schema:load)
+}
+# A uniqueness validation that no unique index backs.
+api_uniqueness() { sed -i 's/validates :title, presence: true, length: { maximum: 200 }/validates :title, presence: true, length: { maximum: 200 }, uniqueness: true/' api/app/models/note.rb; }
+api_nplusone() { spec queries '  it "reads one at a time" do
+    ids = Array.new(3) { create(:note).id }
+    expect(ids.map { |id| described_class.find_by(id: id).id }).to eq(ids)
+  end'; }
+api_sbom() { printf '\n!/vendor/sbom-defect\n' >>api/.gitignore; sed -i 's|-o tmp/sbom.xml|-o /proc/sbom.xml|' api/bin/checks; }
+api_unsafe_migration() {
+  printf 'class DropTitle < ActiveRecord::Migration[8.1]\n  def change\n    remove_column :notes, :title, :string\n  end\nend\n' >"api/db/migrate/$(date -u +%Y%m%d%H%M%S)_drop_title.rb"
+}
+api_smelly() { for n in 1 2 3 4 5 6; do printf 'class Smelly%s\n  def a(x, y, z, w, v)\n    if x then if y then if z then if w then v.a.b.c.d else v.e.f.g end else x.h.i end else y.j.k end else z.l.m end\n    if x then if y then if z then if w then v.a.b.c.d else v.e.f.g end else x.h.i end else y.j.k end else z.l.m end\n  end\nend\n' "$n" >"api/app/models/smelly$n.rb"; done; }
+
+# alone LABEL COMMAND FUNCTION MESSAGE: a tool that another step of bin/checks would hide, or
+# that is not a step of it. The command must pass before the defect and fail after,
+# with MESSAGE in its output, so that a defect that merely breaks the command does not count.
+alone() {
+  local label=$1 command=$2 apply=$3 message=$4
+  [ -z "${ONLY:-}" ] || [[ $label =~ $ONLY ]] || return 0
+  if ! (cd "$part" && mkdir -p tmp && bash -c "$command") >"$work/alone.log" 2>&1; then
+    echo "FAIL $label: fails before the defect"; tail -8 "$work/alone.log"; fail=1; reset; return
+  fi
+  "$apply" >"$work/apply.log" 2>&1 || { echo "FAIL $label: could not apply the defect"; cat "$work/apply.log"; fail=1; reset; return; }
+  if (cd "$part" && mkdir -p tmp && bash -c "$command") >"$work/alone.log" 2>&1; then
+    echo "FAIL $label: PASSED with the defect"; fail=1; rows+=("$label | passed | alone")
+  elif ! grep -qE "$message" "$work/alone.log"; then
+    echo "FAIL $label: failed without /$message/"; tail -12 "$work/alone.log"; fail=1; rows+=("$label | failed elsewhere | alone")
+  else
+    echo "ok   $label: fails on its own"; rows+=("$label | failed | alone: $command")
+  fi
+  unset GIT_ALLOW_PROTOCOL
+  reset
+}
+outage() { export GIT_ALLOW_PROTOCOL=none; }
+
+# A factory trait that no example uses.
+api_factory() { sed -i 's/^\( *\)factory :note.*do$/&\n\1  trait(:unused) { title { "x" } }/' api/spec/factories/notes.rb; }
+
 api_duplicate() { add_to_class api/app/models/note.rb '
   # Trims a title.
   def self.trimmed(text)
@@ -202,7 +254,20 @@ api_duplicate() { add_to_class api/app/models/note.rb '
     expect(described_class.trimmed(" A_b ")).to eq(described_class.cleaned(" A_b "))
   end'; }
 
+app_leak() {
+  printf "import 'package:flutter_test/flutter_test.dart';\nimport 'package:material_ui/material_ui.dart';\n\nvoid main() {\n  testWidgets('leaks a controller', (tester) async {\n    expect(TextEditingController().text, isEmpty);\n  });\n}\n" >app/test/leak_defect_test.dart
+}
+# The contract no longer has the field the client's fake answers with.
+app_contract() { sed -i '0,/created_at:/s/created_at:/made_at:/' api/openapi/v1.yml; sed -i 's/- created_at$/- made_at/' api/openapi/v1.yml; }
+app_property() { sed -i "s/payload: {'title': title}/payload: {'title': title.trim()}/" app/lib/notes_api.dart; }
 app_lock() { sed -i 's/^dependencies:/dependencies:\n  confetti: any/' app/pubspec.yaml; }
+# `characters` is already locked as a transitive package; only its kind changes.
+app_promoted() { sed -i 's/^dependencies:/dependencies:\n  characters: any/' app/pubspec.yaml; }
+# Every test but one that asserts nothing about the app is gone: all mutations survive.
+app_weak_tests() {
+  rm app/test/*_test.dart
+  printf "import 'package:flutter_test/flutter_test.dart';\n\nvoid main() => test('nothing', () => expect(1, 1));\n" >app/test/nothing_test.dart
+}
 app_format() { printf 'void   main( ){}\n' >app/lib/messy.dart; }
 app_analyze() { printf '\n/// Unused.\nvoid unusedLocal() {\n  final x = 1;\n}\n' >>app/lib/notes_api.dart; }
 app_import() { sed -i "1i import 'package:flutter/foundation.dart';" app/lib/notes_api.dart; }
@@ -234,10 +299,26 @@ if [ "$part" = api ]; then
   defect "an action without a route" "Debride|Rails Best Practices|traceroute" api_unreachable
   defect "an undocumented constant" "YARD|Documentation" api_undoc
   defect "dead code" "Debride" api_dead
+  defect "a gem with a known advisory" "Ruby advisories" api_vulnerable
+  defect "a dependency with a refused license" "Licenses" api_refused_license
+  defect "a reference without index or foreign key" "Rails Best Practices|Schema consistency" api_reference
+  defect "uniqueness without a unique index" "Schema consistency" api_uniqueness
+  defect "an N+1 query" "Specs" api_nplusone
+  defect "an SBOM that cannot be written" "SBOM" api_sbom
+  alone "a factory trait no example uses (factory_trace)" "FB_TRACE=trace_only FB_TRACE_FILE=tmp/f.json bundle exec rspec >/dev/null && bundle exec factory_trace tmp/f.json" api_factory "unused"
+  alone "a changed line without coverage (undercover)" "MIN_COVERAGE=0 bundle exec rspec >/dev/null && bundle exec undercover --git-dir ../.git --no-hint --compare HEAD" api_uncovered "shout"
+  alone "a reference without a foreign key (active_record_doctor)" "RAILS_ENV=test bundle exec rake active_record_doctor" api_reference "note_id"
+  alone "an unsafe migration (strong_migrations)" "RAILS_ENV=test bin/rails db:schema:load >/dev/null && RAILS_ENV=test bin/rails db:migrate" api_unsafe_migration "Dangerous operation detected"
+  alone "a method above flog's limit" "bundle exec flog -m app lib >tmp/flog.txt && awk '/^ *[0-9]+\\.[0-9]+: [A-Z][A-Za-z0-9_:]*[#.]/ { if (\$1 + 0 > 20) { print; bad = 1 } } END { exit bad }' tmp/flog.txt" api_smelly "Smelly"
+  alone "a low quality score (rubycritic)" "bundle exec rubycritic --minimum-score 95 --format console --no-browser app lib" api_smelly "below the minimum"
+  alone "an action without a route (traceroute)" "FAIL_ON_ERROR=1 bundle exec rake traceroute" api_unreachable "ping"
+  # An outage: the advisory database cannot be updated, which must not pass.
+  alone "advisories that cannot be updated" 'GIT_ALLOW_PROTOCOL=${GIT_ALLOW_PROTOCOL-https} bin/bundler-audit check --update' outage "failed to update"
 fi
 
 if [ "$part" = app ]; then
   defect "pubspec changed without the lockfile" "Dependencies match pubspec.lock" app_lock raw
+  defect "a transitive package declared without updating the lock" "Dependencies match pubspec.lock" app_promoted raw
   defect "unformatted code" "Format" app_format raw
   defect "an analyzer finding" "Analyze" app_analyze
   defect "an import rule broken" "Analyze" app_import
@@ -252,6 +333,10 @@ if [ "$part" = app ]; then
   defect "a branch no test runs (one line)" "NONE" app_branch_inline
   defect "a package with an unrecognized license" "Licenses" app_license
   defect "a broken documentation link" "Documentation|Analyze" app_doclink
+  defect "a controller that is never disposed (leak tracking)" "Tests" app_leak
+  defect "a contract the client's tests no longer match" "Tests" app_contract
+  defect "titles changed before sending (property)" "Tests" app_property
+  alone "tests too weak for the mutation score" "dart run mutation_test mutation-test.xml" app_weak_tests "FAILED"
 fi
 
 echo
