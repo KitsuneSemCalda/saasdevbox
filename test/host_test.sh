@@ -11,10 +11,12 @@ fakehome="$tmp/home"; mkdir -p "$fakehome/.config/saasdevbox"
 conf="$fakehome/.config/saasdevbox"
 fail=0
 
-for tool in bash env tr sort tail seq uname dirname readlink awk cat mktemp rm mkdir id grep head cp sleep; do ln -s "$(command -v "$tool")" "$bin/$tool"; done
+for tool in bash env tr sort tail seq uname dirname readlink awk cat mktemp rm mkdir id grep head cp sleep find sha256sum cut xargs; do ln -s "$(command -v "$tool")" "$bin/$tool"; done
 stub() { printf '#!/bin/bash\n%s\n' "$2" >"$bin/$1"; chmod +x "$bin/$1"; }
 stub df 'printf "Filesystem 1K-blocks Used Available Use%% Mounted\nx 1 1 ${FREE_KB:-99999999} 1%% /\n"'
-stub podman 'echo "podman $*" >>"$CALLS"; [ "$1 $2" != "container exists" ] || [ -n "${BOX_EXISTS:-}" ]'
+stub podman 'echo "podman $*" >>"$CALLS"
+[ "$1 $2" != "container inspect" ] || echo "${BOX_SOURCE:-<no value>}"
+[ "$1 $2" != "container exists" ] || [ -n "${BOX_EXISTS:-}" ]'
 # Keeps a copy of the manifest, which the script deletes after the call.
 # WARM_FAILS=N makes the first N `enter` calls fail, like a first start whose pacman sync times out.
 stub distrobox 'echo "distrobox $*" >>"$CALLS"
@@ -96,7 +98,7 @@ rm "$conf/extra.Containerfile"
 check "doctor reports podman and disk" "*" "ok    podman" bash "$script" doctor
 check "doctor fails on low disk" 1 "FAIL  disk" env FREE_KB=1000 bash "$script" doctor
 check "doctor warns about a missing box" "*" "warn  box" bash "$script" doctor
-check "doctor sees an existing box" "*" "ok    box" env BOX_EXISTS=1 bash "$script" doctor
+check "doctor sees an existing box" "*" "box .*'saasdevbox' was built from other files" env BOX_EXISTS=1 bash "$script" doctor
 emu=$(dirname "$script")/bin/saasdevbox-emulator
 check "emulator script: no command" 2 "Usage:" bash "$emu"
 check "emulator script: bad flag" 2 "Usage:" bash "$emu" start --nope
@@ -118,6 +120,29 @@ check "the refusal names the recovery and keeps the home" 1 "remove' (it keeps $
 not_called "assemble rm"
 not_called "podman build"
 check "update warms the box up" 0 "distrobox enter saasdevbox -- true" env BOX_EXISTS=1 WARM_FAILS=1 bash "$script" update
+
+# An old box: the image records which files it was built from.
+check "the build records its sources" 0 "label saasdevbox.source=[0-9a-f]\{16\}" bash "$script" setup
+source_id=$(grep -o "saasdevbox.source=[0-9a-f]*" "$log" | head -1 | cut -d= -f2)
+quiet() { # description, command... : succeeds without the warning
+  local desc=$1 out; shift
+  if out=$(CALLS=$log PATH=$bin HOME=$fakehome XDG_CONFIG_HOME= "$@" 2>&1) && ! grep -q "saasdevbox-host update" <<<"$out"; then echo "ok   $desc"
+  else echo "FAIL $desc"; echo "$out"; fail=1; fi
+}
+for command in enter "run -- true" "new shop" android "emulator status"; do
+  # shellcheck disable=SC2086
+  check "$command warns about a box built from other files" 0 "warning: .*saasdevbox-host update" env BOX_EXISTS=1 BOX_SOURCE=0000000000000000 bash "$script" $command
+  # shellcheck disable=SC2086
+  quiet "$command is quiet for a current box" env BOX_EXISTS=1 BOX_SOURCE="$source_id" bash "$script" $command
+done
+check "a box built before this was recorded is warned about" 0 "warning: .*saasdevbox-host update" env BOX_EXISTS=1 bash "$script" enter
+check "doctor reports an old box" "*" "warn  box .*saasdevbox-host update" env BOX_EXISTS=1 bash "$script" doctor
+check "doctor accepts a current box" "*" "ok    box " env BOX_EXISTS=1 BOX_SOURCE="$source_id" bash "$script" doctor
+
+# A change in anything the image copies changes the id.
+copy=$tmp/copy; mkdir -p "$copy"; cp -r "$(dirname "$script")" "$copy/box"; cp -r "$(dirname "$script")/../generator" "$copy/generator"
+echo "# changed" >>"$copy/generator/bin/saasdevbox"
+check "a changed generator makes the box old" 0 "warning: " env BOX_EXISTS=1 BOX_SOURCE="$source_id" bash "$copy/box/saasdevbox-host" enter
 
 rm "$bin/podman"
 check "missing podman" 1 "podman is missing" bash "$script" setup

@@ -87,9 +87,31 @@ check_disk() {
 
 box_exists() { podman container exists "$name"; }
 
+# Identifies the files the image is built from, so an old box can be told apart.
+source_id() {
+  (cd "$root" && find box/Containerfile box/profile.sh box/bin generator -type f -print0 |
+    LC_ALL=C sort -z | xargs -0 sha256sum) | sha256sum | cut -c1-16
+}
+
+# True if the box records the same sources as this checkout. A box built before
+# they were recorded has no value and counts as old.
+box_current() {
+  [ "$(podman container inspect --format '{{index .Config.Labels "saasdevbox.source"}}' "$name" 2>/dev/null)" = "$(source_id)" ]
+}
+
+old_box="was built from other files than these; run 'saasdevbox-host update' (it keeps the box home)"
+
+# A warning only: an old box still works for most things.
+warn_if_old() { box_current || echo "saasdevbox-host: warning: the box $old_box." >&2; }
+
+require_box() {
+  box_exists || die "no box yet. Run 'saasdevbox-host setup' first."
+  warn_if_old
+}
+
 # The base image is always built; an extra Containerfile adds a layer on top.
 build() {
-  podman build -t "localhost/$name-base:latest" -f "$root/box/Containerfile" "$root"
+  podman build -t "localhost/$name-base:latest" --label "saasdevbox.source=$(source_id)" -f "$root/box/Containerfile" "$root"
   if [ -f "$extra" ]; then
     podman build -t "localhost/$name:latest" --build-arg "BASE=localhost/$name-base:latest" \
       -f "$extra" "$config_dir"
@@ -147,7 +169,8 @@ doctor() {
   warn network "not checked: setup and project generation download packages."
   if [ -f "$config" ]; then ok config "$config"; else ok config "none; defaults are used"; fi
   if [ -f "$extra" ]; then ok extra "$extra will be built on top of the base image"; fi
-  if ! in_container && command -v podman >/dev/null && box_exists 2>/dev/null; then ok box "'$name' exists"
+  if ! in_container && command -v podman >/dev/null && box_exists 2>/dev/null; then
+    if box_current; then ok box "'$name' exists and matches these files"; else warn box "'$name' $old_box."; fi
   else warn box "'$name' does not exist yet; run: saasdevbox-host setup"; fi
   return $failed
 }
@@ -194,18 +217,18 @@ case "${1:-}" in
     ;;
   android)
     require_host
-    box_exists || die "no box yet. Run 'saasdevbox-host setup' first."
+    require_box
     in_box saasdevbox-android-setup --emulator
     ;;
   emulator)
     shift
     require_host
-    box_exists || die "no box yet. Run 'saasdevbox-host setup' first."
+    require_box
     in_box saasdevbox-emulator "${@:-start}"
     ;;
   enter)
     require_host
-    box_exists || die "no box yet. Run 'saasdevbox-host setup' first."
+    require_box
     exec distrobox enter "$name"
     ;;
   run)
@@ -213,14 +236,14 @@ case "${1:-}" in
     [ "${1:-}" != -- ] || shift
     [ $# -gt 0 ] || die "usage: saasdevbox-host run -- COMMAND [ARGS]"
     require_host
-    box_exists || die "no box yet. Run 'saasdevbox-host setup' first."
+    require_box
     in_box "$@"
     ;;
   new)
     shift
     [ $# -gt 0 ] || die "usage: saasdevbox-host new NAME [options]"
     require_host
-    box_exists || die "no box yet. Run 'saasdevbox-host setup' first."
+    require_box
     args=("$@")
     has_dir=false; has_db=false
     for a in "$@"; do
