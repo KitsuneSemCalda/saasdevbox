@@ -277,6 +277,21 @@ class GeneratorTest < Minitest::Test
     assert_includes agents, "Claude Code only"
   end
 
+  def test_generated_project_tells_agents_how_to_work
+    stub_working_tools
+
+    _output, status = cli("new", "shop", "--dir", @parent)
+
+    assert status.success?
+    project = File.join(@parent, "shop")
+    assert_equal "@AGENTS.md\n", File.read(File.join(project, "CLAUDE.md"))
+    work = File.read(File.join(project, "AGENTS.md"))[/^## How to work\n.*?(?=^## )/m]
+    refute_nil work, "AGENTS.md has no 'How to work' section"
+    ["failing test", "simplest", "ask it as a question", "Conventional Commits", "only when asked"].each do |rule|
+      assert_includes work, rule
+    end
+  end
+
   def test_verbose_shows_command_output
     stub_working_tools
 
