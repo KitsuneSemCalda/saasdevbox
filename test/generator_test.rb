@@ -358,6 +358,15 @@ class GeneratorTest < Minitest::Test
   end
 
   # The Debride step must not treat a tool that failed, or printed nothing, as clean.
+  # Found by the team tasks pilot: an app with a before_action or an update action
+  # failed the dead code step.
+  def test_debride_knows_rails_callbacks_and_every_rest_action
+    templates = File.expand_path("../generator/templates/api", __dir__)
+    assert_includes File.read(File.join(templates, "bin/checks")), "debride --rails --whitelist .debride_whitelist"
+    assert_equal %w[index show create update destroy].sort,
+                 File.readlines(File.join(templates, ".debride_whitelist"), chomp: true).sort
+  end
+
   def test_debride_step_fails_closed
     checks = File.read(File.expand_path("../generator/templates/api/bin/checks", __dir__))
     step = checks[/^step "Debride.*?(?=^step "Rails Best)/m]

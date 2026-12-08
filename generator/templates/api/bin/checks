@@ -57,7 +57,7 @@ bundle exec rubycritic --minimum-score 95 --format console --no-browser app lib
 
 step "Debride (dead code; REST actions are checked by traceroute)"
 # The tool's own status is checked first: a tool that cannot run is not a clean result.
-report=$(bundle exec debride --whitelist .debride_whitelist app lib 2>&1) || { printf '%s\n' "$report"; fail "debride did not run"; }
+report=$(bundle exec debride --rails --whitelist .debride_whitelist app lib 2>&1) || { printf '%s\n' "$report"; fail "debride did not run"; }
 [ -n "$report" ] || fail "debride printed nothing, so it cannot be trusted"
 dead=$(grep -v '^NOTE:' <<<"$report" || true) # grep exits 1 when nothing is left
 printf '%s\n' "$dead"
