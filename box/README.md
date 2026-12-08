@@ -104,7 +104,7 @@ saasdevbox new blog --dir ~/Projects --database mysql   # MariaDB
 
 The generator runs `rails new` and `flutter create`, which need network access, adds the example and runs `git init` without committing. It prints one line per step and keeps the full command output in a log under the temporary directory, whose path it prints; `--verbose` shows the output as it happens, and `saasdevbox --help` lists the naming rules.
 
-It refuses a destination or a database name that already exists. It claims a project's three databases by creating them, so two concurrent runs cannot share one. If a step fails or you interrupt it, it prints the log and removes the directory and the databases it created, and nothing else; fix the cause and run it again. If it is killed outright, delete the incomplete directory and databases yourself. Gems already downloaded stay in your `GEM_HOME`.
+It refuses a destination or a database name that already exists. It claims a project's two databases (`_development` and `_test`) by creating them, so two concurrent runs cannot share one. If a step fails or you interrupt it, it prints the log and removes the directory and the databases it created, and nothing else; fix the cause and run it again. If it is killed outright, or a database was created but the result never reached the generator, delete the incomplete directory and databases yourself (`saasdevbox-db drop postgresql NAME_development`, and `_test`). Gems already downloaded stay in your `GEM_HOME`.
 
 Then start the project:
 
