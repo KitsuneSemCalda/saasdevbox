@@ -4,7 +4,7 @@
 set -euo pipefail
 
 usage() {
-  echo "Usage: saasdevbox-db start|stop|status postgresql|mysql" >&2
+  echo "Usage: saasdevbox-db start|stop|status|instance postgresql|mysql" >&2
   echo "       saasdevbox-db exists postgresql|mysql DATABASE" >&2
   echo "       saasdevbox-db create|drop postgresql|mysql DATABASE [TOKEN]" >&2
   echo "  With a TOKEN, create records it in the database and drop removes only a database that carries it" >&2
@@ -34,6 +34,7 @@ case $engine in
       pg_ctl -D "$data" -l "$state/postgresql.log" -w -o "-k '$run' -c listen_addresses=''" start >/dev/null 9>&-
     }
     stop() { pg_ctl -D "$data" -m fast -w stop >/dev/null; }
+    instance() { sed -n '1p;3p' "$data/postmaster.pid" | paste -sd:; } # pid and start time
     query() { psql -h "$run" -d postgres -v ON_ERROR_STOP=1 -tAc "$1"; }
     find_sql="select datname from pg_database where datname = '$database'"
     create() {
@@ -60,6 +61,11 @@ case $engine in
       return 1
     }
     stop() { mariadb-admin --no-defaults --socket="$socket" -u root shutdown; }
+    instance() { # pid and the kernel's start time of that process
+      local pid
+      pid=$(cat "$run/mysql.pid")
+      echo "$pid:$(awk '{print $22}' "/proc/$pid/stat")"
+    }
     query() { mariadb --no-defaults --socket="$socket" -u root -N -e "$1"; }
     find_sql="select schema_name from information_schema.schemata where schema_name = '$database'"
     create() { query "create database \`$database\`${token:+ comment 'saasdevbox:$token'}"; }
@@ -76,6 +82,9 @@ case $action in
     # Says which happened, so a caller can tell whether it started the server.
     if running; then echo "$engine is already running"; else start; echo "$engine started"; fi ;;
   stop) if running; then stop; fi; echo "$engine is stopped" ;;
+  instance) # Identifies the running server: it changes when the server is restarted.
+    running || exit 3
+    instance ;;
   status) if running; then echo "$engine is running"; else echo "$engine is stopped"; exit 3; fi ;;
   exists) # 0: it exists; 1: it does not; 2: could not tell.
     found=$(query "$find_sql") || exit 2

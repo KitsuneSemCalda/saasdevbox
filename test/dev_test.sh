@@ -30,8 +30,9 @@ cat >"$bin/saasdevbox-db" <<'STUB'
 echo "$*" >>"$DB/calls"
 case $1 in
   start) [ -z "${START_FAILS:-}" ] || exit 1
-         if mkdir "$DB/server" 2>/dev/null; then echo "postgresql started"; else echo "postgresql is already running"; fi ;;
-  stop) rmdir "$DB/server" 2>/dev/null; echo "postgresql is stopped" ;;
+         if mkdir "$DB/server" 2>/dev/null; then echo "$RANDOM:$RANDOM" >"$DB/server/id"; echo "postgresql started"; else echo "postgresql is already running"; fi ;;
+  stop) rm -rf "$DB/server"; echo "postgresql is stopped" ;;
+  instance) cat "$DB/server/id" 2>/dev/null || exit 3 ;;
   status) [ -d "$DB/server" ] ;;
 esac
 STUB
@@ -57,7 +58,7 @@ cat >"$bin/flutter" <<'STUB'
 : >"$DB/app.$API_PORT"; while [ ! -e "$DB/release.$API_PORT" ]; do sleep 0.1; done
 STUB
 chmod +x "$bin"/* "$project/api/bin/rails"
-for tool in bash env sleep seq mkdir rmdir rm cat dirname flock grep head; do ln -sf "$(command -v "$tool")" "$bin/$tool"; done
+for tool in bash env sleep seq mkdir rmdir rm cat dirname flock grep head cp sed awk; do ln -sf "$(command -v "$tool")" "$bin/$tool"; done
 path=$bin
 [ -z "${DEV_REAL:-}" ] || path=$bin:/usr/bin:/usr/local/bin # the stubs stay first
 
@@ -79,7 +80,7 @@ if [ -n "${DEV_REAL:-}" ]; then
   shut_down() { helper stop "$engine" >/dev/null 2>&1 || true; }
 else
   running() { [ -d "$db/server" ]; }
-  already_running() { mkdir "$db/server"; }
+  already_running() { mkdir "$db/server" && echo "$RANDOM:$RANDOM" >"$db/server/id"; }
   shut_down() { :; }
 fi
 stopped() { ! running; }
@@ -99,14 +100,36 @@ expect "a later instance leaving first keeps the server" running
 release 4001
 expect "the starter leaving last stops it" stopped
 
+# Ctrl+C signals the whole process group of a terminal. The server the first
+# script/dev started must not be in it, or the second one loses its database.
+reset; set -m; dev 4001; set +m; dev 4002
+kill -INT -- "-${pids[4001]}"; wait "${pids[4001]}" 2>/dev/null; sleep 2
+expect "Ctrl+C in the starter keeps the server for the other" running
+release 4002
+expect "... and the last one out stops it" stopped
+
 reset; already_running; dev 4001; dev 4002; release 4001; release 4002
 expect "a server that was already running stays running" running
 
 reset; dev 4001; release 4001; dev 4001; release 4001
 expect "a second run after a full stop works and stops again" stopped
 
+# A killed script/dev leaves its marker. It names the server that run started: if
+# someone else has started another one since, that one is theirs and stays.
+reset; dev 4001; cp "$home/.saasdevbox/dev-$engine.owner" "$tmp/stale"; release 4001
+already_running; cp "$tmp/stale" "$home/.saasdevbox/dev-$engine.owner"; dev 4001; release 4001
+expect "a marker of an earlier server does not stop a later one" running
+expect "... and is removed" test ! -e "$home/.saasdevbox/dev-$engine.owner"
+
+# Its own process group, so that everything it started can be killed at once. The
+# database server is not in it: the real one is a daemon of its own session.
+reset; set -m; dev 4001; set +m
+kill -9 -- "-${pids[4001]}"; wait "${pids[4001]}" 2>/dev/null; rm -f "$db"/up.4001 "$db"/app.4001
+dev 4002; release 4002
+expect "after a killed run, the server it started is still stopped by the last one out" stopped
+
 reset; already_running; dev 4001; : >"$home/.saasdevbox/dev-$engine.owner"; release 4001
-expect "a marker left by a crashed run makes the next last-out stop the server" stopped
+expect "an empty marker, from an older script/dev, stops nothing" running
 
 reset; START_FAILS=1 dev 4003 2>/dev/null; wait "${pids[4003]}" 2>/dev/null
 expect "a failed start leaves no marker" test ! -e "$home/.saasdevbox/dev-$engine.owner"
