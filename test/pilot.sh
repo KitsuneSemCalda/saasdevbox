@@ -61,6 +61,7 @@ for database in ${DATABASES:-postgresql mysql}; do
   (cd app && CI=true tool/checks && flutter build linux --analyze-size)
   /src/test/e2e_sentinel_test.sh "$PWD" "$database" # a pre-existing database is refused and kept
   /src/test/e2e_concurrent_test.sh "$PWD" "$database" # two copies run script/e2e at once
+  /src/test/e2e_interrupt_test.sh "$PWD" "$database" # INT and TERM drop only what the run created
   xvfb-run -a script/e2e
   script/appimage
   # The app must still be running when the timeout ends it (status 124).
