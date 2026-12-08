@@ -441,6 +441,18 @@ class GeneratorTest < Minitest::Test
     end
   end
 
+  # `--enforce-lockfile` exits 0 when only the kind of a dependency changed (a transitive
+  # package declared in pubspec.yaml); it says "Would change", which must fail too.
+  def test_lockfile_step_fails_closed
+    step = File.read(TOOL_CHECKS)[/^step "Dependencies match.*?(?=^step "Format)/m]
+    refute_nil step
+    [["Got dependencies!", 0, true], ["Would change 1 dependency.", 0, false], ["", 65, false]].each do |said, code, passes|
+      script = "set -euo pipefail\nstep(){ :; }; fail(){ exit 1; }\nflutter(){ echo '#{said}'; return #{code}; }\n#{step}"
+      out, status = Open3.capture2e("bash", "-c", script)
+      assert_equal passes, status.success?, "#{said.inspect} #{code}: #{out}"
+    end
+  end
+
   # `dart doc` takes about a minute, more than half of the app's checks, so it runs
   # only with --docs (CI does); an unknown argument must not silently skip anything.
   def test_dart_doc_runs_only_when_asked

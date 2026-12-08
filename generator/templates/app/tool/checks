@@ -18,7 +18,10 @@ step() { printf '\n==> %s\n' "$*"; }
 fail() { echo "checks: $*" >&2; exit 1; }
 
 step "Dependencies match pubspec.lock, hashes included"
-flutter pub get --enforce-lockfile
+# It exits 0 when a transitive package became a direct dependency, but says so.
+output=$(flutter pub get --enforce-lockfile 2>&1) || { echo "$output"; fail "pubspec.lock does not match"; }
+echo "$output"
+! grep -q "^Would change" <<<"$output" || fail "pubspec.lock does not match: run flutter pub get and commit it"
 
 step "Format (dart format)"
 dart format --output=none --set-exit-if-changed .
