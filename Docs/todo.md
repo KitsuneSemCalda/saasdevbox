@@ -207,10 +207,15 @@ Open questions from the [plan](implementation-plan.md); do them only when the tr
 
 ## 5. Pilot and iteration
 
-- [ ] Use the tool on a small SaaS or representative project with bounded real requirements and synthetic development data.
+- [x] Use the tool on a small SaaS or representative project with bounded real requirements and synthetic development data.
+  - Done 2026-12-07: a team task tracker with sign-in, chosen by the maintainer; see the [pilot report](pilot-teamtasks.md).
 - [ ] Record setup, development and review time, failures, maintenance burden, dependency changes, and model usage when available; do not claim productivity gains without a comparable baseline.
+  - Partial 2026-12-07: setup, failures, dependency changes and sizes recorded in the [pilot report](pilot-teamtasks.md). Development time was not isolated, review time is zero so far and model usage was not available; maintenance burden needs more than one session.
 - [ ] Compare the experience with the documented native or dev-container baseline where feasible, using the same task and acceptance criteria.
+  - Not done: no baseline run of the same task.
 - [ ] Review instructions, skills, dependencies, and checks for usefulness and maintenance cost; simplify or remove pieces when evidence supports it.
-- [ ] Produce a short report of reproducible results, unresolved failures, untested targets, and next priorities. Revisit the box, database, or generator architecture if the pilot fails its criteria.
+  - Partial 2026-12-07: the [pilot report](pilot-teamtasks.md) lists what each check caught. One template defect (Debride) was fixed in the generator with `test/generator_test.rb` (28 runs, 474 assertions) and a run on a generated project. No check was removed: one pilot is not enough evidence.
+- [x] Produce a short report of reproducible results, unresolved failures, untested targets, and next priorities. Revisit the box, database, or generator architecture if the pilot fails its criteria.
+  - Done 2026-12-07: [pilot report](pilot-teamtasks.md).
 
 **Done when:** a second project and a recreated box work as documented, and the pilot report states what is and is not validated.
