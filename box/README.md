@@ -144,6 +144,8 @@ Your gems go to `$HOME/.gems/ruby-4.0`, which persists with the box's home. The 
 
 ## Update or recreate
 
+The image records a hash of the files it is built from (`box/Containerfile`, `box/bin`, `box/profile.sh` and `generator/`). `enter`, `run`, `new`, `android`, `emulator` and `doctor` warn when the box does not match your checkout, including a box built before this was recorded; run `update` then. It is a warning, not a block, and it says nothing about newer commits you have not pulled or about packages changed by hand inside the box.
+
 The box is Arch Linux, with packages taken from one dated Arch Linux Archive snapshot. To update system packages, change `ARCH_SNAPSHOT` and the base image digest together; to update a tool, change its version and checksum; generator changes only need a rebuild. Running `pacman -Syu` inside the box has no effect beyond the snapshot. Then:
 
 ```sh
