@@ -65,6 +65,8 @@ case ${objective%%$'\n'*} in
   echo) printf '%s' "$objective" >objective.txt; printf '%s\n' "$@" >args.txt; say completed ;;
   fail-then-fix)
     case $prompt in *"checks failed"*) rm -f broken; echo fixed >fixed.txt; say completed ;; *) touch broken; say completed ;; esac ;;
+  renew) echo '{"token":"renewed"}' >"$CLAUDE_CONFIG_DIR/.credentials.json"; echo r >>renew.txt; say completed ;;
+  pause) touch started; while [ ! -e go ]; do sleep 0.2; done; rm go started; echo p >>pause.txt; say completed ;;
   stall) say continue ;;
   grind) echo more >>grind.txt; say continue ;;
   authorize) say needs_authorization ;;
@@ -233,6 +235,24 @@ expect "no agent left after the interrupt" bash -c '! pgrep -fx "sleep 613"'
 expect "no memory server left" bash -c "! pgrep -f 'ai-memory serv[e]'"
 run 0 "unfinished work is resumed" --agent claude write
 expect "said so" grep -q 'Continuing with the unfinished changes' "$out"
+
+echo "--- locks and the shared login"
+run 0 "a renewed credential" --agent claude --fresh renew
+expect "goes back to the login" grep -q renewed "$state/login/claude/.credentials.json"
+(cd "$shop/api" && exec "$loop" --agent claude --fresh pause) >"$work/first" 2>&1 &
+pid=$!
+for _ in $(seq 300); do
+  [ -e "$state/work/$key/api/api/started" ] && break
+  sleep 0.2
+done
+run 7 "a second loop on the same project is refused" --agent codex write
+expect "and says why" grep -q 'another loop is running' "$out"
+echo '{"token":"from another project"}' >"$state/login/claude/.credentials.json"
+touch "$state/work/$key/api/api/go"
+wait $pid
+expect "the first loop finishes" test $? = 0
+expect "it did not put the old credential back" grep -q 'another project' "$state/login/claude/.credentials.json"
+run 0 "the lock is released afterwards" --agent claude --fresh write
 
 echo "--- fail closed"
 mkdir -p "$work/nojail"

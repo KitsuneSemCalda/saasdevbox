@@ -20,6 +20,8 @@ A script of our own downloading each release against a checksum kept here. It wa
 
 - Checksum and provenance verification is whatever mise does for each backend; the repository holds no checksum for these four.
 - The agents are on `PATH` in Fish, so they can also be started outside the jail, with their own permission prompts.
+- One loop per project at a time (`flock`). Different projects can run together and share one login: a run writes the credential back only when the agent renewed it. Two runs renewing at once still race, and the last one wins.
+- A loop killed with `SIGKILL` releases its lock, but its memory server can survive and hold the port; the next run then says the port is taken.
 - Claude Code is proprietary and both agents need the user's own account; installing is accepting those terms.
 
 ## Verification
