@@ -76,3 +76,10 @@ If tried: pin a release and verify its attestation, use an API key or a throwawa
 - Apple's license terms for using the SDK outside macOS were not reviewed.
 
 So xtool is not a way to build or run the generated Flutter app today. Revisit if issue 28 is resolved or a Swift-only client is wanted.
+
+### Optional in the box: xcross (2026-12-09, maintainer request)
+
+`saasdevbox-xcross-setup` (`saasdevbox-host xcross`) unpacks the pinned `v2.2.2` Linux x86_64 archive into the box home on request. It is not in the image and it is not xcross's own installer, which takes the latest release from `main`. The archive's sha256 (`69633e5d...`) matched the project's published `.sha256` and `SHA256SUMS.txt`; it holds `bin/xcross`, `bin/xcrun`, two shared libraries and third-party license texts. `gh attestation verify` returned no result, so only the download was checked, not its origin. The script runs nothing from the archive and does not run `xcross setup`, install Swift 6.4, or touch an Xcode SDK or Apple credentials; the AGPL-3.0, the anisette default and Apple's terms are printed before the download.
+
+`test/xcross_test.sh` covers the script with local archives (wrong checksum, no `bin/xcross`, a second run, a failed download); it never runs the real xcross. Not done: running xcross at all, SDK terms review, Flutter 3.50.2 compatibility, a physical iPhone. Nothing here shows it works.
+

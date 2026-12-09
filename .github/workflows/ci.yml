@@ -56,6 +56,8 @@ jobs:
         run: test/android_test.sh
       - name: iOS simulator scripts
         run: test/ios_test.sh
+      - name: xcross setup script
+        run: test/xcross_test.sh
       - name: script/dev database lifecycle
         run: test/dev_test.sh
       - name: script/e2e database ownership
