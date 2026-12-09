@@ -13,4 +13,6 @@ Thumbs.db
 # Local agent configuration and workspace metadata
 .claude/settings.local.json
 .codex/
+!generator/templates/root/.codex/
 .agents/
+!generator/templates/root/.agents/

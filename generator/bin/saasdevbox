@@ -233,6 +233,17 @@ def add_dart_packages(report, app)
   report.run app, "flutter", "pub", "get", "--enforce-lockfile"
 end
 
+# Claude Code looks for skills in .claude/skills, Codex in .agents/skills. One
+# copy of each, linked.
+def link_skills(project)
+  links = File.join(project, ".claude", "skills")
+  FileUtils.mkdir_p(links)
+  Dir.glob("*/", base: File.join(project, ".agents", "skills")).each do |skill|
+    name = skill.delete_suffix("/")
+    File.symlink(File.join("..", "..", ".agents", "skills", name), File.join(links, name))
+  end
+end
+
 def generate(report, name, project, database, android:)
   substitutions = {
     "__NAME__" => name,
@@ -275,6 +286,7 @@ def generate(report, name, project, database, android:)
   # The framework READMEs are placeholders; the project's README is at the root.
   FileUtils.rm_f([File.join(api, "README.md"), File.join(app, "README.md")])
   overlay "root", project, substitutions
+  link_skills(project)
   report.run project, "git", "init"
 end
 
