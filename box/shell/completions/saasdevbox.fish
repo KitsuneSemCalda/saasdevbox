@@ -1,0 +1,7 @@
+complete -c saasdevbox -f
+complete -c saasdevbox -n __fish_use_subcommand -a new -d 'create a project'
+complete -c saasdevbox -l help
+complete -c saasdevbox -l version
+complete -c saasdevbox -n '__fish_seen_subcommand_from new' -l dir -r -a '(__fish_complete_directories)'
+complete -c saasdevbox -n '__fish_seen_subcommand_from new' -l database -x -a 'postgresql mysql'
+complete -c saasdevbox -n '__fish_seen_subcommand_from new' -l verbose

@@ -1,0 +1,50 @@
+# The box's default prompt, used when you have no starship.toml of your own.
+add_newline = true
+format = """
+${custom.header}\
+${custom.stack}\
+${custom.services}\
+(│  Git: $git_branch$git_state$git_status$line_break)\
+╰─ $character"""
+
+[custom.header]
+command = "saasdevbox-prompt header"
+when = true
+shell = ["bash", "--noprofile", "--norc"]
+format = "(╭─ [$output]($style)\n)"
+style = "bold cyan"
+
+[custom.stack]
+command = "saasdevbox-prompt stack"
+when = true
+shell = ["bash", "--noprofile", "--norc"]
+format = "(│  $output\n)"
+
+[custom.services]
+command = "saasdevbox-prompt services"
+when = true
+shell = ["bash", "--noprofile", "--norc"]
+format = "(│  $output\n)"
+
+[git_branch]
+format = "[$branch]($style)"
+
+[git_state]
+format = " [$state( $progress_current/$progress_total)]($style)"
+
+[git_status]
+format = '( \[ $all_status$ahead_behind\])'
+conflicted = "!${count} "
+staged = "+${count} "
+modified = "~${count} "
+deleted = "-${count} "
+renamed = "»${count} "
+untracked = "?${count} "
+stashed = ""
+ahead = "⇡${count}"
+behind = "⇣${count}"
+diverged = "⇡${ahead_count}⇣${behind_count}"
+
+[character]
+success_symbol = "[❯](bold green)"
+error_symbol = "[❯](bold red)"

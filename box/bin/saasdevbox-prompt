@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# One line of the box prompt: header, stack or services. Starship runs it on every
+# prompt, so it only reads files and asks the local database server.
+# "API" means a server that wrote a pid file in this project (script/dev or
+# `bin/rails server`), not just anything listening on the port.
+set -euo pipefail
+
+root=$PWD
+while [ -n "$root" ] && ! { [ -f "$root/script/dev" ] && [ -d "$root/api" ] && [ -d "$root/app" ]; }; do
+  root=${root%/*}
+done
+
+case ${1:-} in
+  header) name=${root:-$PWD}; [ "$name" != "$HOME" ] || name='~'; echo "SaaSDevBox · ${name##*/}" ;;
+  stack)
+    [ -n "$root" ] || exit 0
+    rails=$(sed -n 's/^    rails (\([0-9]*\.[0-9]*\).*/\1/p' "$root/api/Gemfile.lock" 2>/dev/null) || true
+    flutter=$(sed -n 's/.*"frameworkVersion": *"\([0-9]*\.[0-9]*\).*/\1/p' \
+      "${FLUTTER_ROOT:-/opt/flutter}/bin/cache/flutter.version.json" 2>/dev/null) || true
+    out=${rails:+Rails $rails}
+    [ -z "$flutter" ] || out="${out:+$out · }Flutter $flutter"
+    echo "$out" ;;
+  services)
+    [ -n "$root" ] || exit 0
+    case $(sed -n 's/^ *adapter: *\([a-z0-9]*\).*/\1/p' "$root/api/config/database.yml" 2>/dev/null) in
+      postgresql*) engine=postgresql label=PostgreSQL ;;
+      mysql*|trilogy*) engine=mysql label=MariaDB ;;
+      *) engine= ;;
+    esac
+    out=
+    if [ -n "$engine" ]; then
+      if saasdevbox-db status "$engine" >/dev/null 2>&1; then out="$label ● · "; else out="$label ○ · "; fi
+    fi
+    api=○
+    for file in "$root"/api/tmp/pids/{dev,server}.pid; do
+      pid=
+      [ ! -f "$file" ] || read -r pid <"$file" || true
+      if [[ $pid =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null; then api=●; fi
+    done
+    echo "${out}API $api" ;;
+  *) echo "Usage: saasdevbox-prompt header|stack|services" >&2; exit 64 ;;
+esac

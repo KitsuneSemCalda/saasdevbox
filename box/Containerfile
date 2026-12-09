@@ -85,6 +85,20 @@ RUN pacman -S --noconfirm --needed chromium && pacman -Scc --noconfirm
 # The Android emulator's QEMU needs these two and does not bundle them.
 RUN pacman -S --noconfirm --needed libxkbfile libbsd && pacman -Scc --noconfirm
 
+# The interactive shell and its tools, from the same snapshot. go-yq is the `yq`
+# of mikefarah. Scripts and CI do not depend on any of this.
+RUN pacman -S --noconfirm --needed \
+      fish starship zoxide fzf ripgrep fd bat eza jq go-yq git-delta lazygit tmux mise \
+    && pacman -Scc --noconfirm \
+    && git config --system core.pager delta \
+    && git config --system interactive.diffFilter 'delta --color-only'
+# mise is installed but not activated: the box's pinned Ruby and Flutter stay in front of what a
+# project's mise.toml asks CI to install.
+COPY box/shell/saasdevbox.fish /etc/fish/conf.d/saasdevbox.fish
+COPY box/shell/completions/ /usr/share/fish/vendor_completions.d/
+COPY box/shell/starship.toml /etc/saasdevbox/starship.toml
+COPY box/shell/tmux.conf /etc/tmux.conf
+
 COPY box/bin/ /usr/local/bin/
 COPY box/profile.sh /etc/profile.d/saasdevbox.sh
 ENV PATH=/opt/flutter/bin:$PATH

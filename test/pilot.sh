@@ -4,6 +4,7 @@
 set -euo pipefail
 
 ruby /src/test/generator_test.rb
+/src/test/shell_test.sh # needs the box's fish, starship and tmux
 /src/test/db_test.sh # needs the real servers: database ownership tokens
 /src/test/server_env_test.sh # needs the real servers: generation ignores settings that point at another server
 for database in ${DATABASES:-postgresql mysql}; do
