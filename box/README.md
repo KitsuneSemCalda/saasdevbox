@@ -43,6 +43,7 @@ Without the package, run the same script from a clone: `box/saasdevbox-host setu
 | `new NAME [options]` | Creates a project from the host; same options as `saasdevbox new` |
 | `android` | Installs the Android SDK, emulator and system image in the box; asks you to accept Google's terms first |
 | `ios` | Installs [isim](#ios-simulator-isim), a third-party iOS simulator |
+| `xcross` | Unpacks [xcross](#xcross-physical-iphone), a third-party tool for a physical iPhone |
 | `emulator [start\|stop\|status] [--ios] [--headless]` | Starts, stops or checks the Android emulator, or isim with `--ios`, only when you ask. Inside the box the same thing is `saasdevbox-emulator start` |
 | `update` | Rebuilds and recreates the box, keeping the previous image as `saasdevbox:previous` |
 | `remove` | Deletes the box and its images, including `saasdevbox:previous`, keeping the box home and its databases |
@@ -213,3 +214,13 @@ distrobox rm saasdevbox
 podman rmi saasdevbox
 rm -r ~/.local/share/saasdevbox/home   # caches, configuration AND ALL DATABASES
 ```
+
+## xcross (physical iPhone)
+
+```sh
+saasdevbox-host xcross                 # once: unpacks xcross 2.2.2 into the box home
+```
+
+[xcross](https://github.com/arxdeus/xcross) says it builds a Flutter app, signs it and installs it on an iPhone with iOS 17 or later from Linux. **It has not been run in this box**: no app was built with it and no iPhone was tried. The setup script only checks the pinned release against the checksum kept in `saasdevbox-xcross-setup` and unpacks it to `~/.local/lib/saasdevbox/xcross`; the project publishes no build attestation. It does not run `xcross setup` and does not install Swift 6.4, an Xcode SDK or any credentials. Those are yours, under Apple's terms.
+
+xcross is under the AGPL-3.0. By default it signs in to Apple through a third-party anisette server that sees the login traffic; its documentation says an App Store Connect API key avoids that. See [decision 0008](../Docs/decisions/0008-ios-alternatives.md).

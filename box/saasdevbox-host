@@ -49,6 +49,7 @@ Usage: saasdevbox-host COMMAND
   new NAME [opts]   create a project from the host (same options as `saasdevbox new`)
   android           install the Android SDK, emulator and system image in the box (asks first)
   ios               install isim, a third-party iOS simulator (not shown to run Flutter apps)
+  xcross            unpack xcross, a third-party tool for a physical iPhone (never run here; AGPL-3.0)
   emulator [ARGS]   start, stop or check a device: start|stop|status [--ios] [--headless]; Android unless --ios
   update            rebuild the image and recreate the box; the box home is kept
   remove            delete the box and its image; the box home and databases are kept
@@ -227,6 +228,11 @@ case "${1:-}" in
     require_host
     require_box
     in_box saasdevbox-ios-setup
+    ;;
+  xcross)
+    require_host
+    require_box
+    in_box saasdevbox-xcross-setup
     ;;
   emulator)
     shift

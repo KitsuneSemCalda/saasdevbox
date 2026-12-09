@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Installs xcross, a third-party tool that builds a Flutter app for a physical
+# iPhone from Linux, into your home: one pinned release, checked against a
+# checksum kept here. Its own installer takes the newest release from its main
+# branch and is not used. This only unpacks the archive: `xcross setup`, the Swift
+# toolchain, the Xcode SDK and any Apple sign-in are yours to run.
+# See Docs/decisions/0008-ios-alternatives.md.
+set -euo pipefail
+
+version=2.2.2
+sha256=69633e5d7ff2c14b19fff94c642f12c634f966ed1059f1f3d5ed05586caeb9b2
+url=${SAASDEVBOX_XCROSS_URL:-https://github.com/arxdeus/xcross/releases/download/v$version/xcross-linux-x64.tar.gz}
+root=$HOME/.local/lib/saasdevbox
+
+[ $# = 0 ] || { echo "usage: saasdevbox-xcross-setup" >&2; exit 2; }
+cat <<'TEXT'
+xcross is a third-party tool under the AGPL-3.0. It has NOT been run in this box and
+no generated app has been built with it. It needs a physical iPhone with iOS 17 or
+later, Swift 6.4 or later, and a complete Xcode.xip that you download from Apple
+under Apple's terms. By default it signs in to Apple through a third-party anisette
+server that sees the login traffic; an App Store Connect API key avoids that.
+TEXT
+if [ ! -x "$root/xcross-$version/bin/xcross" ]; then
+  mkdir -p "$root"
+  tmp=$(mktemp -d "$root/.xcross.XXXXXX")
+  trap 'rm -rf "$tmp"' EXIT
+  echo "Downloading xcross $version (about 30 MB)..."
+  curl -fsSL -o "$tmp/xcross.tar.gz" "$url"
+  echo "$sha256  $tmp/xcross.tar.gz" | sha256sum -c - >/dev/null 2>&1 ||
+    { echo "saasdevbox-xcross-setup: the download does not match the pinned checksum; nothing was installed." >&2; exit 1; }
+  mkdir "$tmp/unpacked"
+  tar -xzf "$tmp/xcross.tar.gz" -C "$tmp/unpacked" --no-same-owner
+  [ -x "$tmp/unpacked/bin/xcross" ] || { echo "saasdevbox-xcross-setup: the archive has no bin/xcross; nothing was installed." >&2; exit 1; }
+  mv "$tmp/unpacked" "$root/xcross-$version"
+fi
+ln -sfn "xcross-$version" "$root/xcross"
+echo "xcross $version is unpacked in $root/xcross. Run $root/xcross/bin/xcross --help; nothing else was set up."

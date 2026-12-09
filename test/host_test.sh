@@ -110,6 +110,7 @@ for c in "run -- true" "new shop" "android" "emulator"; do
 done
 check "setup gives the box user fish" 0 "Done" bash "$script" setup
 grep -qx 'additional_flags="--env SHELL=fish"' "$log.manifest" || { echo "FAIL the manifest does not set the box shell"; fail=1; }
+check "xcross is unpacked in the box" 0 "distrobox enter saasdevbox -- bash -lc .* saasdevbox-xcross-setup" env BOX_EXISTS=1 bash "$script" xcross
 check "ios installs isim in the box" 0 "distrobox enter saasdevbox -- bash -lc .* saasdevbox-ios-setup" env BOX_EXISTS=1 bash "$script" ios
 check "emulator passes --ios on" 0 "saasdevbox-emulator start --ios" env BOX_EXISTS=1 bash "$script" emulator start --ios
 # Regression: the first start of a new box failed once on a pacman timeout.
