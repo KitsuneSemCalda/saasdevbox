@@ -1,0 +1,277 @@
+# Diagrams
+
+How SaaSDevBox fits together, how a generated project's agents decide what to do, and what CI runs. The diagrams use [Mermaid](https://mermaid.js.org), which GitHub renders in Markdown. Each one was drawn from the code named under it. When the code changes, check the diagram again. Dashed lines mark planned parts that do not exist yet.
+
+1. [The big picture](#1-the-big-picture)
+2. [Box lifecycle](#2-box-lifecycle)
+3. [Generating a project](#3-generating-a-project)
+4. [A generated project at run time](#4-a-generated-project-at-run-time)
+5. [How an agent thinks](#5-how-an-agent-thinks)
+6. [Paranoid routing](#6-paranoid-routing)
+7. [The autonomous loop](#7-the-autonomous-loop)
+8. [Repository CI and release](#8-repository-ci-and-release)
+9. [A generated project's CI](#9-a-generated-projects-ci)
+
+## 1. The big picture
+
+```mermaid
+flowchart LR
+    subgraph Host["Host: x86_64 Linux"]
+        H["saasdevbox-host<br/>doctor · setup · update · new · run"]
+        P["Rootless Podman<br/>+ Distrobox"]
+        HOME[("Your home<br/>shared with the box")]
+    end
+
+    subgraph Box["The box: Arch Linux, dated snapshot"]
+        TOOLS["Ruby · Rails · Flutter<br/>PostgreSQL · MariaDB<br/>JDK · Android SDK (optional)"]
+        GEN["saasdevbox new"]
+        DB[("saasdevbox-db<br/>Unix sockets, ~/.saasdevbox")]
+        AG["Claude Code · Codex<br/>ai-jail · ai-memory"]
+        LOOP["saasdevbox loop"]
+    end
+
+    subgraph Project["Generated project"]
+        API["api/ Rails"]
+        APP["app/ Flutter"]
+        WEB["web/ Go + Templ"]
+        RULES["AGENTS.md · .constitution/<br/>.agents/skills/ · subagents"]
+        CI["CI workflow"]
+    end
+
+    H --> P --> Box
+    GEN --> Project
+    Project -. lives in .-> HOME
+    DB --- API
+    AG -- reads --> RULES
+    LOOP -- jailed clone of api/ or app/ --> AG
+    WEB -.planned.-> API
+```
+
+The box is built on your machine from `box/Containerfile`; no image is published. It shares your home, display and network, so it is **not** a security boundary.
+
+Source: `box/saasdevbox-host`, `box/Containerfile`, `generator/bin/saasdevbox`.
+
+## 2. Box lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Checked: doctor
+    Checked --> Built: setup (podman build + distrobox create)
+    Built --> InUse: enter / run / new
+    InUse --> Built: exit
+    InUse --> Stale: checkout changed (hash of box/ and generator/)
+    Stale --> Built: update (keeps saasdevbox:previous)
+    Built --> Removed: remove (keeps box home and databases)
+    Removed --> Built: setup
+    Built --> Android: android (you accept Google's terms)
+    Android --> Built
+```
+
+`up` runs `doctor`, `setup` and `android` in a row. A stale box only causes a warning. Nothing blocks you from using it.
+
+Source: `box/saasdevbox-host`.
+
+## 3. Generating a project
+
+```mermaid
+flowchart TD
+    A["saasdevbox new NAME --database ..."] --> B{"Name valid?<br/>a-z 0-9 _, ≤50, not reserved"}
+    B -- no --> X1["Refuse"]
+    B -- yes --> C{"Tools present?<br/>rails flutter dart git saasdevbox-db"}
+    C -- no --> X2["Refuse: run inside the box"]
+    C -- yes --> D{"Destination exists?"}
+    D -- yes --> X3["Refuse"]
+    D -- no --> E["Start the database server<br/>claim NAME_development and NAME_test<br/>by creating them, with a run token"]
+    E --> F["rails new api --api<br/>(mailer, jobs, storage, cable... skipped)"]
+    F --> G["bundle add the pinned quality,<br/>security and test gems<br/>(7-day release cooldown)"]
+    G --> H["rails generate model Note<br/>+ notes example, specs, OpenAPI"]
+    H --> I["flutter create app<br/>(linux, +android, +windows)"]
+    I --> J["flutter pub add the Dart packages"]
+    J --> K["dart fix, format,<br/>record golden images"]
+    K --> L["Copy templates: AGENTS.md, .constitution/,<br/>skills, subagents, docs/, script/, CI"]
+    L --> M["git init, no commit"]
+    M --> N["Print the next steps"]
+
+    E & F & G & H & I & J & K & L -. "failure or Ctrl+C" .-> Z["Print the log<br/>remove only the directory and<br/>databases this run created"]
+```
+
+Libraries are added with each ecosystem's own CLI, never by editing `Gemfile` or `pubspec.yaml` by hand ([decision 0010](../decisions/0010-dependencies-by-official-cli.md)).
+
+Source: `generator/bin/saasdevbox` (`create`, `generate`, `claim_databases`).
+
+## 4. A generated project at run time
+
+```mermaid
+flowchart LR
+    subgraph Clients
+        APP["app/ Flutter<br/>Linux · Android · Windows"]
+        BR["Browser"]
+    end
+    WEB["web/ Go + Templ<br/>BFF: HTML fragments for HTMX"]
+    API["api/ Rails API<br/>127.0.0.1:3000"]
+    DB[("PostgreSQL or MariaDB<br/>Unix socket")]
+    OAS[["api/openapi/v1.yml<br/>the contract"]]
+
+    APP -- "HTTP JSON" --> API
+    BR -.-> WEB
+    WEB -. "HTTP JSON" .-> API
+    API --> DB
+    API -. "generated from request specs" .-> OAS
+    APP -. "fake API checked against" .-> OAS
+```
+
+`script/dev` starts the database server and the API and then opens the app. On exit it stops only what it started. `script/e2e` runs the client against the live API. The web client is planned ([stack.md](stack.md#web-go-templ-htmx-alpine-tailwind-planned)).
+
+Source: `generator/templates/root/script/dev`, `generator/templates/root/.constitution/ARCHITECTURE.md`.
+
+## 5. How an agent thinks
+
+This is the path the constitution lays out for every task in a generated project. The agent reads a file only when the task needs it.
+
+```mermaid
+flowchart TD
+    T(["Task from the user<br/>or the loop's objective"]) --> A["AGENTS.md<br/>+ PRINCIPLES.md (always)"]
+    A --> R["Read only the code, tests<br/>and docs the task touches"]
+    R --> S{"SKILL_ROUTING.md<br/>Which method?"}
+
+    S --> REQ["Required for any code change:<br/>ponytail · clitacks · stack skill<br/>(rails-api / flutter-app / go-web / phoenix)"]
+    S --> DEP{"Adding or choosing a dependency,<br/>tool, API or pattern?"}
+    DEP -- yes --> SR["skeptical-research:<br/>installed version, current docs"]
+    S --> CONS["Smallest set the consequences call for:<br/>security · personal-data · api-design ·<br/>data-migrations · ui-design · debugging ..."]
+
+    REQ & SR & CONS --> PR{"PARANOID_ROUTING.md<br/>How hard to doubt?"}
+    PR --> AUTH{"Auth, billing, personal data,<br/>dependencies, deleting data,<br/>publishing, deploying?"}
+    AUTH -- yes --> ASK["Ask the person first"]
+    ASK --> IMPL
+    AUTH -- no --> IMPL["IMPLEMENTATION.md<br/>failing test first → make it pass<br/>use the project's own commands"]
+
+    IMPL --> VER["VERIFICATION.md<br/>api: bin/checks · app: tool/checks · script/e2e"]
+    VER -- fails --> DBG["debugging skill,<br/>route skills again"] --> IMPL
+    VER -- passes --> UI{"Interface changed?"}
+    UI -- yes --> VS["verifier subagent<br/>(or visual-verification)"]
+    UI -- no --> DONE
+    VS --> DONE{"COMPLETION.md<br/>behavior · error tests ·<br/>checks pass · docs match?"}
+    DONE -- no --> IMPL
+    DONE -- yes --> OUT(["Answer + 'Skills: name (why), ...'<br/>+ what was not tested"])
+```
+
+Two layers do the deciding. **Skill routing** picks the method, and **paranoid routing** sets how much proof the work needs ([constitution.md](constitution.md)). Whether models actually follow this has been tried only in a small trial ([evidence](../evidence/2026-12-09-skill-routing-trial.md)).
+
+## 6. Paranoid routing
+
+```mermaid
+flowchart TD
+    C["A change, decision or assumption"] --> W{"If it is wrong: money, security,<br/>privacy, data loss, architecture?<br/>Reversible? Evidence so far?"}
+    W -- "reversible, understood,<br/>covered by tests" --> L1["Level 1: Checks<br/>run the tests of the changed behavior"]
+    W -- "new logic, a boundary,<br/>an unverified assumption" --> L2["Level 2: Doubt<br/>name the assumption, try to disprove it<br/>with a test, the code or the docs"]
+    W -- "serious or irreversible<br/>and real uncertainty" --> L3["Level 3: Independent review<br/>ask the reviewer subagent once"]
+    L3 --> F{"Each finding true<br/>against the code?"}
+    F -- "material change made" --> L3b["At most one more round<br/>no reviewer of the reviewer"]
+    F -- done --> STOP
+    L1 & L2 & L3b --> STOP(["Stop when the evidence supports<br/>the decision within the stated scope"])
+```
+
+| Touches | Extra check |
+| --- | --- |
+| Accounts, authorization | Enforce on the server; test cross-account access |
+| Billing | Failed communication, repeated events, idempotency |
+| Personal data | Access and retention requirements; human review |
+| Dependencies | Need, lockfiles, transitive tree, advisories |
+| Migrations, deletion | What is lost and how to go back |
+
+Source: `generator/templates/root/.constitution/PARANOID_ROUTING.md`.
+
+## 7. The autonomous loop
+
+`saasdevbox loop --agent claude|codex "objective"`, run from a generated project.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as You
+    participant L as saasdevbox loop<br/>(outside the jails)
+    participant C as Clone of api/ or app/<br/>(committed state only)
+    participant J1 as Jail 1: agent<br/>(ai-jail, API hosts only)
+    participant J2 as Jail 2: checks<br/>(ai-jail, no agent state)
+
+    U->>L: objective
+    L->>L: logged in? project committed?
+    L->>C: clone, or reuse the previous clone
+    loop up to 5 iterations, 60 minutes
+        L->>J1: prompt (+ end of the last failure)
+        J1->>C: investigate, edit, no commits
+        J1-->>L: status: completed | continue | needs_authorization | blocked
+        L->>L: changed a protected file?<br/>(checks, Gemfile, lockfiles, lint config)
+        alt protected file touched
+            L-->>U: stop: needs your authorization
+        end
+        L->>J2: bin/checks or tool/checks
+        J2-->>L: passed / failed
+        opt passed
+            L->>C: commit chore(scope): summary
+        end
+        alt completed and passed
+            L-->>U: done, exit 0
+        else needs_authorization / blocked
+            L-->>U: stop, exit 3 / 4
+        else nothing changed twice in a row
+            L-->>U: no progress, exit 5
+        end
+    end
+    L-->>U: limit reached, exit 6
+    Note over L,C: Nothing is pushed or merged.<br/>ai-jail guards against mistakes, not hostile code.
+```
+
+Source: `box/bin/saasdevbox-loop` (`iterate`, `stage`, `commit`, `PROTECTED`), [decision 0011](../decisions/0011-agent-environment.md).
+
+## 8. Repository CI and release
+
+CI of this repository (`.github/workflows/ci.yml`), on pull requests and pushes to `master`:
+
+```mermaid
+flowchart LR
+    E(["push to master /<br/>pull request"]) --> S["secret scan<br/>gitleaks"]
+    E --> SH["shell script tests<br/>host, image scan policy, Android,<br/>iOS, xcross, script/dev, script/e2e"]
+    E --> CC["conventional commits<br/>(pull requests only)"]
+    E --> PP["pilot (postgresql)<br/>build box · Grype image scan ·<br/>generate project · run its checks"]
+    E --> PM["pilot (mysql)<br/>build box · generate project ·<br/>run its checks"]
+    S & SH & CC & PP & PM --> G{"ci<br/>every job passed<br/>or was skipped?"}
+    G -- yes --> OK(["required check green"])
+    G -- no --> NO(["merge blocked"])
+```
+
+Release (`.github/workflows/release.yml`), started only when a person pushes a `vX.Y.Z` tag:
+
+```mermaid
+flowchart LR
+    T(["push tag vX.Y.Z"]) --> GA["gate<br/>tag is annotated ·<br/>commit is on master ·<br/>ci passed on this exact commit"]
+    GA --> PK["package<br/>git archive of box/, generator/<br/>and top-level files + checksum"]
+    PK --> PB["publish<br/>verify checksum ·<br/>create GitHub Release"]
+```
+
+No image is built or published. The workflows have **not run on GitHub yet**, so runner limits and the branch gate are unmeasured ([decision 0005](../decisions/0005-ci-graph.md)).
+
+## 9. A generated project's CI
+
+A single job, `ci`, in the generated `.github/workflows/ci.yml`, on GitHub's `ubuntu-24.04` with a PostgreSQL or MariaDB service:
+
+```mermaid
+flowchart TD
+    E(["push / pull request"]) --> A["Secret scan<br/>gitleaks"]
+    A --> B["API checks<br/>bin/checks: lockfile · RSpec 100% ·<br/>N+1 · OpenAPI · RuboCop · Brakeman ·<br/>Reek · Flog/Flay · RubyCritic ·<br/>bundler-audit · licenses · SBOM ..."]
+    B --> C["Client checks<br/>tool/checks --docs: format · analyzer ·<br/>lints · licenses · tests 100% ·<br/>goldens · leaks · a11y"]
+    C --> D["Client build<br/>flutter build linux --analyze-size"]
+    D --> F["Dart advisories<br/>OSV-Scanner"]
+    F --> PR{"pull request?"}
+    PR -- yes --> G["API contract changes<br/>oasdiff breaking"]
+    G --> H["Mutation tests ≥ 80%"]
+    H --> I
+    PR -- no --> I["SBOM<br/>syft → sbom.cdx.json"]
+    I --> J["Client to live API<br/>xvfb-run script/e2e"]
+    J --> OK(["ci green"])
+    W(["--windows"]) -.-> WJ["windows build job<br/>windows-2025 runner"]
+```
+
+Every step blocks on any finding. A step that was skipped or could not start has not passed ([`docs/checks.md`](constitution.md#documentsmd) in the generated project). This workflow has not been verified on GitHub either.
+
+Source: `generator/templates/root/.github/workflows/ci.yml`, `generator/bin/saasdevbox` (`CI_DATABASES`, `CI_WINDOWS`).
