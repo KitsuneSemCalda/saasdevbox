@@ -165,6 +165,8 @@ saasdevbox loop --agent claude "Add pagination to the notes index"
 
 `claude` and `codex` are then on `PATH` in Fish for ordinary sessions. `saasdevbox loop` (abbreviations `clprompt` and `coprompt`) is the unattended mode: no permission prompts, inside ai-jail, on a clone of `api/` or `app/`, with commits only after the checks pass and nothing pushed. **ai-jail protects against an agent's mistakes, not against hostile code** ([decision 0011](../Docs/decisions/0011-agent-environment.md)). No authenticated run has been tried yet.
 
+A generated project carries its own skills in `.agents/skills/` (Claude Code sees the same files through `.claude/skills/`) and two subagents, `reviewer` and `researcher`. The agents choose skills themselves; which ones they pick has not been measured yet ([decision 0012](../Docs/decisions/0012-skill-library.md)).
+
 ## iOS simulator (isim)
 
 ```sh

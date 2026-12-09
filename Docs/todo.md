@@ -253,3 +253,5 @@ Codex, Claude Code, ai-memory and ai-jail in the box, with autonomous execution 
   - Design constraint: the checks execute code the agent wrote, so they must run inside a jail; only `git commit` runs outside, without executing any file the agent can write (hooks included).
 - The task text received ends in section 8; the maintainer will supply the rest.
 - [x] Install the agents with mise and run them unattended with `saasdevbox loop` ([decision 0011](decisions/0011-agent-environment.md)). Open: an authenticated run.
+- [x] Skill library, routing rules and native subagent configuration in generated projects ([decision 0012](decisions/0012-skill-library.md), [upstream research](research/2026-12-08-skill-upstreams.md)).
+- [ ] Controlled experiments with real models (routing choices, subagent models, context across agents, token use). Needs accounts and the maintainer's authorization.
