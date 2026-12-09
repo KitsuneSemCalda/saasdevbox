@@ -36,6 +36,10 @@ To use another address, for example when a second project holds port 3000, start
 
 Try it: add a note, stop the API, press Reload (an error appears), start the API again and press Reload (the note is back).
 
+## Windows
+
+Only if the project was generated with `--windows`. The box cannot build for Windows, so the `windows` job in `.github/workflows/ci.yml` runs `flutter build windows` on a GitHub Windows runner. It builds and nothing more: no tests, no run of the app, no installer. Nothing here has been run on Windows.
+
 ## Android
 
 Only if the project was generated with `--android`. Set up the SDK once with `saasdevbox-android-setup --emulator`, start the emulator with `saasdevbox-emulator start` (a desktop window; `--headless` without a display), start the API, then:
@@ -70,7 +74,7 @@ script/e2e                       # client to live API; needs a display
 
 CI runs the same checks and a secret scan (`.github/workflows/ci.yml`); to make it block merges, see `docs/branch-rules.md`. What blocks, and how to record an exception, is in `docs/checks.md`.
 
-CI does not run `script/dev`, `script/appimage`, any Android build or emulator, or the app on a real desktop (`script/e2e` runs there under a virtual display).
+CI does not run `script/dev`, `script/appimage`, any Android build or emulator, the Windows app (it only builds it), or the app on a real desktop (`script/e2e` runs there under a virtual display).
 
 The secret scan matches known patterns only. `bundler-audit` covers Ruby gems; Dart advisories are checked by OSV-Scanner, in CI only. The API's gems, the app's packages and the ones left out are listed in `docs/tools.md`. Toolchain versions are recorded in `mise.toml` (checksums in `mise.lock`), `api/.ruby-version`, `api/Gemfile.lock`, `app/pubspec.lock` and the workflow.
 

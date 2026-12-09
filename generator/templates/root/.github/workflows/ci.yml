@@ -97,3 +97,5 @@ jobs:
 
       - name: Client to live API
         run: xvfb-run -a script/e2e
+
+__CI_WINDOWS__

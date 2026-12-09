@@ -85,6 +85,31 @@ CI_DATABASES = {
   YAML
 }.freeze
 
+# Job added to the generated workflow by --windows. Nothing in the box can build for
+# Windows, so GitHub's Windows runner does. The Flutter version follows mise.toml.
+CI_WINDOWS = <<~YAML.gsub(/^(?=.)/, "  ").prepend("\n").freeze
+  windows:
+    name: windows build
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: 3.50.2
+          cache: true
+
+      - name: Windows build
+        working-directory: app
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter build windows
+YAML
+
 # Settings that would point Rails or the database tools at another server or
 # database. Every command runs without them, so the databases the helper claims
 # in the box are the ones `db:prepare` fills.
@@ -244,12 +269,13 @@ def link_skills(project)
   end
 end
 
-def generate(report, name, project, database, android:)
+def generate(report, name, project, database, android:, windows:)
   substitutions = {
     "__NAME__" => name,
     "__DATABASE__" => database,
     "__REVIEW_DATE__" => (Date.today + 90).iso8601, # exceptions are reviewed within 90 days
-    "    __CI_DATABASE__\n" => CI_DATABASES.fetch(database).gsub(/^/, "    ")
+    "    __CI_DATABASE__\n" => CI_DATABASES.fetch(database).gsub(/^/, "    "),
+    "\n__CI_WINDOWS__\n" => windows ? CI_WINDOWS : ""
   }
   api = File.join(project, "api")
   app = File.join(project, "app")
@@ -269,7 +295,7 @@ def generate(report, name, project, database, android:)
   report.run api, "bin/rails", "db:prepare"
 
   report.step "Creating the Flutter app (downloads packages)"
-  report.run project, "flutter", "create", "--platforms=linux#{',android' if android}", "--android-language=kotlin", "--ios-language=swift", "--project-name=#{name}", "app"
+  report.run project, "flutter", "create", "--platforms=linux#{',android' if android}#{',windows' if windows}", "--android-language=kotlin", "--ios-language=swift", "--project-name=#{name}", "app"
   report.run app, "flutter", "pub", "add", "dev:integration_test:{\"sdk\":\"flutter\"}"
   # flutter_lints is replaced by very_good_analysis, and the app uses no Cupertino icons.
   report.run app, "flutter", "pub", "remove", "flutter_lints", "cupertino_icons"
@@ -301,7 +327,7 @@ def next_steps(project)
   TEXT
 end
 
-def create(name, parent, database, android:, verbose:)
+def create(name, parent, database, android:, windows:, verbose:)
   check_name(name)
   raise Failure, "unknown database #{database.inspect}: use #{DATABASES.keys.join(' or ')}" unless DATABASES.key?(database)
 
@@ -324,7 +350,7 @@ def create(name, parent, database, android:, verbose:)
       raise Failure, "destination already exists: #{project}"
     end
     made = true
-    generate(report, name, project, database, android: android)
+    generate(report, name, project, database, android: android, windows: windows)
     done = true
   ensure
     # Only removes what this run created: its databases and its directory.
@@ -362,11 +388,13 @@ parent = Dir.pwd
 database = "postgresql"
 verbose = false
 android = false
+windows = false
 parser = OptionParser.new("#{USAGE}\n\n#{DESCRIPTION}\nOptions:") do |options|
   options.version = VERSION
   options.on("--dir PARENT", "Directory that will contain the project (default: current)") { |v| parent = v }
   options.on("--database NAME", "postgresql (default) or mysql (MariaDB)") { |v| database = v }
   options.on("--android", "Also create the Android app (building it needs saasdevbox-android-setup)") { android = true }
+  options.on("--windows", "Also create the Windows app; CI builds it (it is not built or run in the box)") { windows = true }
   options.on("--verbose", "Show the output of every command") { verbose = true }
 end
 begin
@@ -377,7 +405,7 @@ begin
   arguments = parser.parse(ARGV)
   raise Failure, "#{USAGE} (see saasdevbox --help)" unless arguments.length == 2 && arguments.first == "new"
 
-  create(arguments.last, parent, database, android: android, verbose: verbose)
+  create(arguments.last, parent, database, android: android, windows: windows, verbose: verbose)
 rescue Failure, OptionParser::ParseError, SystemCallError => e
   warn "saasdevbox: #{e.message}"
   exit 1

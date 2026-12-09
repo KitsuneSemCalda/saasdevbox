@@ -176,6 +176,31 @@ class GeneratorTest < Minitest::Test
     end
   end
 
+  # Nothing in the box can build for Windows: the flag adds the platform and a CI job that does.
+  def test_windows_is_added_only_when_asked
+    stub_working_tools
+    log = File.join(@root, "flutter.log")
+    stub_flutter(log: log)
+
+    [[[], "--platforms=linux ", false], [["--windows"], "--platforms=linux,windows ", true],
+     [["--android", "--windows"], "--platforms=linux,android,windows ", true]].each_with_index do |(flags, platforms, job), i|
+      File.delete(log) if File.exist?(log)
+      output, status = cli("new", "shop#{i}", "--dir", @parent, *flags)
+
+      assert status.success?, output
+      assert_includes File.readlines(log).find { |line| line.start_with?("create ") }, platforms
+      ci = File.read(File.join(@parent, "shop#{i}", ".github", "workflows", "ci.yml"))
+      refute_includes ci, "__CI_WINDOWS__"
+      workflow = YAML.safe_load(ci)
+      assert_equal job, workflow["jobs"].key?("windows"), ci
+      next unless job
+
+      steps = workflow.dig("jobs", "windows", "steps").map { |step| step["run"] || step["uses"] }.join("\n")
+      assert_includes steps, "flutter build windows"
+      assert_match(/^subosito\/flutter-action@\h{40}$/, steps)
+    end
+  end
+
   def test_rejects_an_unknown_database
     stub_tools
     output, status = cli("new", "shop", "--dir", @parent, "--database", "sqlite3")
@@ -636,7 +661,7 @@ class GeneratorTest < Minitest::Test
     readme = File.read(File.join(TEMPLATE_ROOT, "README.md"))
     left_out = readme[/^CI does not run.*$/]
     refute_nil left_out
-    ["script/dev", "script/appimage", "Android", "virtual display"].each { |name| assert_includes left_out, name }
+    ["script/dev", "script/appimage", "Android", "Windows", "virtual display"].each { |name| assert_includes left_out, name }
     refute_includes readme, "no equivalent advisory gate"
   end
 
