@@ -423,6 +423,22 @@ class GeneratorTest < Minitest::Test
     assert_includes routing, "defect"
   end
 
+  # Every skill the routing table names exists, so the table cannot drift from the library.
+  def test_skill_routing_table_names_only_skills_and_subagents_that_exist
+    routing = File.read(File.join(TEMPLATE_ROOT, ".constitution/SKILL_ROUTING.md"))
+    rows = routing.lines.grep(/^\| .+ \| .+ \| .*\|$/).reject { |line| line.include?("---") || line.start_with?("| The work") }
+    assert_operator rows.size, :>=, 15
+    rows.each do |row|
+      cells = row.split("|").map(&:strip)
+      cells[2].scan(/`([a-z-]+)`/).flatten.each do |skill|
+        assert File.file?(File.join(TEMPLATE_ROOT, ".agents/skills/#{skill}/SKILL.md")), "#{skill} is not a skill"
+      end
+      cells[3].scan(/`([a-z-]+)`/).flatten.each do |agent|
+        assert File.file?(File.join(TEMPLATE_ROOT, ".claude/agents/#{agent}.md")), "#{agent} is not a subagent"
+      end
+    end
+  end
+
   def test_loop_is_handed_to_the_box_with_the_objective_unchanged
     seen = File.join(@root, "seen")
     stub_tool("saasdevbox-loop", "printf '%s\\0' \"$@\" > '#{seen}'")
