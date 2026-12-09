@@ -29,21 +29,17 @@ Run what your change affects and report what failed or could not run. `docs/chec
 - `.claude/settings.json` enforces a minimum of this for Claude Code only: it denies reading `.env` files and the Rails keys, and asks before `git push`, `curl`, `wget`, `WebFetch` and adding a dependency. Claude Code 2.1.337 also refused `cat`, `grep` and `head` on those files, but not a program that opens the file itself (`python3`, `ruby`, a script of the project). It does nothing for other agents; keep secrets out of the working tree.
 - For significant decisions, compare an alternative and record context, choice and revisit conditions in `docs/decisions/`; keep measurements and test results with them.
 
-## Skills
+## Constitution
 
-None are bundled here and none are guaranteed to exist. Pick the smallest set from your own installation whose description matches the task, and say so when a useful one is missing.
+Read a file in `.constitution/` when the task calls for it, not all of them every time.
 
-| Task | Look for a skill about |
+| When | Read |
 | --- | --- |
-| Reported bug | debugging or issue triage |
-| Change ready for review | code review |
-| Test gaps | testing strategy |
-| Significant technical decision | research or architecture decisions |
-| Accounts, billing or personal data | security or compliance review |
-
-## Risk routes
-
-- Accounts or authorization: enforce on the server and test cross-account access.
-- Billing: test failed communication, repeated events and idempotency.
-- Personal data: identify access and retention requirements and get human review.
-- Dependencies: check need, lockfiles, transitive dependencies and advisories.
+| Always | `.constitution/PRINCIPLES.md` |
+| Choosing a method or a skill | `.constitution/SKILL_ROUTING.md` |
+| Deciding how much to doubt and verify | `.constitution/PARANOID_ROUTING.md` |
+| Crossing `api/` and `app/`, or a design decision | `.constitution/ARCHITECTURE.md` |
+| Writing code | `.constitution/IMPLEMENTATION.md` |
+| Running checks | `.constitution/VERIFICATION.md` |
+| Before saying it is done | `.constitution/COMPLETION.md` |
+| Started by `saasdevbox loop` | `.constitution/LOOP.md` |

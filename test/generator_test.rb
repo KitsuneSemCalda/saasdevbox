@@ -322,6 +322,24 @@ class GeneratorTest < Minitest::Test
     end
   end
 
+  # AGENTS.md is the entry point; the constitution is read as a task needs it.
+  def test_generated_project_has_a_constitution_loaded_progressively
+    stub_working_tools
+
+    _output, status = cli("new", "shop", "--dir", @parent)
+
+    assert status.success?
+    constitution = File.join(@parent, "shop", ".constitution")
+    expected = %w[ARCHITECTURE COMPLETION IMPLEMENTATION LOOP PARANOID_ROUTING PRINCIPLES SKILL_ROUTING VERIFICATION]
+    assert_equal expected.map { |name| "#{name}.md" }, Dir.children(constitution).sort
+    agents = File.read(File.join(@parent, "shop", "AGENTS.md"))
+    expected.each do |name|
+      assert_includes agents, ".constitution/#{name}.md"
+      refute_includes File.read(File.join(constitution, "#{name}.md")), "__"
+    end
+    refute_includes agents, "@.constitution", "importing would load it all into every prompt"
+  end
+
   def test_verbose_shows_command_output
     stub_working_tools
 
