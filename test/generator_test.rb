@@ -340,6 +340,17 @@ class GeneratorTest < Minitest::Test
     refute_includes agents, "@.constitution", "importing would load it all into every prompt"
   end
 
+  def test_loop_is_handed_to_the_box_with_the_objective_unchanged
+    seen = File.join(@root, "seen")
+    stub_tool("saasdevbox-loop", "printf '%s\\0' \"$@\" > '#{seen}'")
+    objective = "line one\nline two $(id) `x` ; \"quoted\" --agent"
+
+    output, status = cli("loop", "--agent", "codex", objective)
+
+    assert status.success?, output
+    assert_equal ["--agent", "codex", objective], File.read(seen).split("\0")
+  end
+
   def test_verbose_shows_command_output
     stub_working_tools
 

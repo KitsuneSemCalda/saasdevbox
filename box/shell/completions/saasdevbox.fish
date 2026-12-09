@@ -5,3 +5,9 @@ complete -c saasdevbox -l version
 complete -c saasdevbox -n '__fish_seen_subcommand_from new' -l dir -r -a '(__fish_complete_directories)'
 complete -c saasdevbox -n '__fish_seen_subcommand_from new' -l database -x -a 'postgresql mysql'
 complete -c saasdevbox -n '__fish_seen_subcommand_from new' -l verbose
+complete -c saasdevbox -n __fish_use_subcommand -a loop -d 'run an agent in the sandbox'
+complete -c saasdevbox -n '__fish_seen_subcommand_from loop' -l agent -x -a 'claude codex'
+complete -c saasdevbox -n '__fish_seen_subcommand_from loop' -l scope -x -a 'api app'
+complete -c saasdevbox -n '__fish_seen_subcommand_from loop' -l max-iterations -x
+complete -c saasdevbox -n '__fish_seen_subcommand_from loop' -l max-minutes -x
+complete -c saasdevbox -n '__fish_seen_subcommand_from loop' -l fresh

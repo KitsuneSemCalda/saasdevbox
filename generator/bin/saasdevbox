@@ -37,6 +37,8 @@ DESCRIPTION = <<~TEXT
   NAME: a-z, 0-9 and _, starting with a letter, at most 50 characters. Names
   reserved by Dart, Ruby, Rails or the example are refused.
 
+  `saasdevbox loop --help` explains autonomous agent runs in a generated project.
+
   Examples:
     saasdevbox new shop --dir ~/Projects
     saasdevbox new blog --database mysql
@@ -200,8 +202,6 @@ def overlay(part, destination, substitutions)
   end
 end
 
-def generate(report, name, project, database, android:)
-  substitutions = {
 # `bundle add` records a loose constraint; pin the version it resolved. Its
 # `--strict` drops the patch number, which asks for an older release.
 def add_gems(report, api)
@@ -233,6 +233,8 @@ def add_dart_packages(report, app)
   report.run app, "flutter", "pub", "get", "--enforce-lockfile"
 end
 
+def generate(report, name, project, database, android:)
+  substitutions = {
     "__NAME__" => name,
     "__DATABASE__" => database,
     "__REVIEW_DATE__" => (Date.today + 90).iso8601, # exceptions are reviewed within 90 days
@@ -330,6 +332,18 @@ def create(name, parent, database, android:, verbose:)
   end
   puts next_steps(project)
   puts "\nFull log: #{report.path}"
+end
+
+# The loop belongs to the box, which has the sandbox it needs. `exec` takes the
+# arguments as they are, without a shell.
+if ARGV.first == "loop"
+  begin
+    arguments = ARGV.drop(1)
+    exec(["saasdevbox-loop", "saasdevbox-loop"], *(arguments.empty? ? ["--help"] : arguments))
+  rescue SystemCallError
+    warn "saasdevbox: saasdevbox-loop is not here. Run this inside the box."
+    exit 1
+  end
 end
 
 parent = Dir.pwd

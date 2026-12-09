@@ -33,4 +33,7 @@ if status is-interactive
     abbr -a dev script/dev
     abbr -a e2e script/e2e
     abbr -a db saasdevbox-db
+    # Autonomous agents, only through the sandboxed loop.
+    abbr -a coprompt 'saasdevbox loop --agent codex'
+    abbr -a clprompt 'saasdevbox loop --agent claude'
 end
