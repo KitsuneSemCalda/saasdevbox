@@ -83,3 +83,15 @@ So xtool is not a way to build or run the generated Flutter app today. Revisit i
 
 `test/xcross_test.sh` covers the script with local archives (wrong checksum, no `bin/xcross`, a second run, a failed download); it never runs the real xcross. Not done: running xcross at all, SDK terms review, Flutter 3.50.2 compatibility, a physical iPhone. Nothing here shows it works.
 
+### Smoke test in the real box (2026-12-09, maintainer request, no iPhone, no Xcode)
+
+One run on one host, in the existing box, which `saasdevbox-host doctor` reported as older than the checkout (so the generator used was the box's own, not this commit's). The repository's two setup scripts were run from the shared home; both finished. A project was generated (`saasdevbox new`, 1 min 28 s) and `flutter build linux` of its app took 42 s. Then:
+
+- **isim 0.36.0:** `saasdevbox-emulator start --ios --headless` reached "Ready", `status` saw it, `stop` stopped it. No app was installed on it and no Flutter app was tried. Nothing new about Flutter support.
+- **xcross 2.2.2:** it runs in the box (`--version`, `--help`). Its commands are `auth`, `flutter`, `setup`, `sdk` and others; the names I first guessed (`doctor`, `build`, `run`) are subcommands of `xcross flutter`. `xcross flutter doctor` in the generated app, with the iOS platform added by `flutter create --platforms=ios`, passed the project checks (Flutter SDK 3.50.2 at `/opt/flutter` found, packages resolved, release and profile AOT compilers published) and failed five iOS checks, all prerequisites: no `swift`, no Darwin SDK (needs `xcross sdk install Xcode.xip`, so the iOS clang and linker also fail) and no `pymobiledevice3`. It stopped there by design: no build, signing or device step was reached.
+- **`xcross setup`** was not run. Its help describes a cached remote setup script that it runs after confirmation (`--yes` skips the confirmation). That is a download-and-run step the pinned checksum does not cover; read the script before running it.
+- Plain `flutter build ios` does not exist on Linux (the subcommand is absent), as expected.
+- Side effect: my script ran `flutter precache --ios`, which added iOS engine artifacts to the box's Flutter SDK under `/opt/flutter`. The generated project's databases were dropped; the project directory stayed in a scratch folder.
+
+Still open: Swift 6.4, the Darwin SDK from an `Xcode.xip`, an iPhone, and anything past `xcross flutter doctor`; Flutter on isim.
+
