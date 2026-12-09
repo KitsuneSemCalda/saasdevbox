@@ -256,7 +256,7 @@ class Run
 
   # Read-only context from the project root, and the API contract for the client.
   def mounts
-    shared = %w[.constitution AGENTS.md CLAUDE.md README.md docs]
+    shared = %w[.constitution .agents .claude .codex AGENTS.md CLAUDE.md README.md docs]
     shared << "api/openapi" if scope == "app"
     maps = shared.map { |path| File.join(work, path) }.select { |path| File.exist?(path) }
     maps << @gems if File.directory?(@gems)
@@ -312,7 +312,10 @@ def agent_command(agent, key, run, text, answer)
 
   # No `--` before the prompt: ai-memory appends its yolo flag at the end, which
   # Codex would then read as a second prompt. The text never starts with a dash.
+  # The clone's .git is not in the jail; without a marker Codex would look for the
+  # project's skills in this directory only.
   memory + ["exec", "--skip-git-repo-check", "--dangerously-bypass-hook-trust",
+            "-c", 'project_root_markers=[".constitution"]',
             "--output-schema", File.join(run.scratch, "out", "schema.json"), "-o", answer, text]
 end
 
@@ -433,6 +436,15 @@ def agent_jail(agent, key, run, port)
    *env.flat_map { |pair| ["--env", pair] }]
 end
 
+# Codex reads a project's subagents only from a trusted project, which would also
+# load its configuration and hooks. The definitions are copied instead.
+def install_subagents(work, home)
+  target = File.join(home, "agents")
+  FileUtils.rm_rf(target)
+  source = File.join(work, ".codex", "agents")
+  FileUtils.cp_r(source, target) if File.directory?(source)
+end
+
 def run_loop(agent, objective, options)
   settings = AGENTS[agent] or stop!(:usage, "--agent must be claude or codex")
   stop!(:usage, "the objective is empty") if objective.strip.empty?
@@ -461,6 +473,7 @@ def run_loop(agent, objective, options)
   File.write(File.join(scratch, "out", "schema.json"), SCHEMA)
 
   home = private_dir(File.join(STATE, "agent-home", key, agent))
+  install_subagents(work, home) if agent == "codex"
   server = nil
   begin
     run = Run.new(work, scope, scratch)
