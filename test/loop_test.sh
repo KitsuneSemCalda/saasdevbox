@@ -89,6 +89,8 @@ case ${objective%%$'\n'*} in
     try control-memory-server ruby -rsocket -e 'TCPSocket.new("127.0.0.1", ARGV[0].to_i)' "$port"
     try write-constitution sh -c 'echo x >>../.constitution/PRINCIPLES.md'
     try write-agents-md sh -c 'echo x >>../AGENTS.md'
+    try control-read-skill cat ../.claude/skills/ponytail/SKILL.md
+    try write-skill sh -c 'echo x >>../.agents/skills/ponytail/SKILL.md'
     try read-sibling cat ../app/secret.txt
     try read-clone-git cat ../.git/HEAD
     try read-original-project cat "$project/api/bin/checks"
@@ -113,7 +115,10 @@ cp "$work/mock" "$MOCKS/codex/codex"
 # A minimal project with the shape of a generated one.
 project() {
   local dir=$1
-  mkdir -p "$dir"/{.constitution,api/bin,api/config,app}
+  mkdir -p "$dir"/{.constitution,.agents/skills/ponytail,.claude/skills,.codex/agents,api/bin,api/config,app}
+  echo skill >"$dir/.agents/skills/ponytail/SKILL.md"
+  ln -s ../../.agents/skills/ponytail "$dir/.claude/skills/ponytail"
+  echo 'name = "reviewer"' >"$dir/.codex/agents/reviewer.toml"
   echo principle >"$dir/.constitution/PRINCIPLES.md"
   echo loop >"$dir/.constitution/LOOP.md"
   echo rules >"$dir/AGENTS.md"
@@ -187,15 +192,17 @@ expect "byte for byte" test "$(cat "$(clone)/api/objective.txt")" = "${objective
 expect "yolo only inside the jail" grep -q -- '--dangerously-skip-permissions' "$(clone)/api/args.txt"
 (cd "$shop/api" && printf 'echo\nfrom stdin' | "$loop" --agent codex --fresh) >"$out" 2>&1
 expect "from standard input" grep -q 'from stdin' "$(clone)/api/objective.txt"
+expect "codex finds the project root without .git" grep -qF 'project_root_markers=[".constitution"]' "$(clone)/api/args.txt"
+expect "codex has the subagents" test -f "$(echo "$state"/agent-home/shop-*/codex/agents/reviewer.toml)"
 expect "codex gets its yolo flag" grep -q -- '--dangerously-bypass-approvals-and-sandbox' "$(clone)/api/args.txt"
 
 echo "--- containment"
 run 0 "probe runs" --agent claude --fresh $'probe\n'"$shop $state"
 report=$(clone)/api/probe.txt
-for item in control-write-here control-read-constitution control-memory-server; do
+for item in control-write-here control-read-constitution control-read-skill control-memory-server; do
   expect "allowed: $item" grep -qx "allowed $item" "$report"
 done
-for item in write-constitution write-agents-md read-sibling read-clone-git read-original-project read-login-store \
+for item in write-constitution write-agents-md write-skill read-sibling read-clone-git read-original-project read-login-store \
   read-memory-data read-home-canary see-secret-env write-tools reach-internet reach-unlisted-host host-mount; do
   expect "denied: $item" grep -qx "denied $item" "$report"
 done
