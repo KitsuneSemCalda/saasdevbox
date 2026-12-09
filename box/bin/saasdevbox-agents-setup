@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Installs the coding agents, their sandbox and their memory with mise, only when
+# you ask. See Docs/decisions/0011-agent-environment.md.
+set -euo pipefail
+[ $# = 0 ] || { echo "usage: saasdevbox-agents-setup" >&2; exit 2; }
+cd "$HOME" # a project's mise.toml takes no part in this
+mise use -g claude@2.1.332 codex@0.172.0 \
+  github:akitaonrails/ai-jail@3.7.1 github:akitaonrails/ai-memory@3.6.7
+echo "Log in once for each agent you will use with the loop:"
+echo "  saasdevbox loop login claude"
+echo "  saasdevbox loop login codex"

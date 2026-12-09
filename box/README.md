@@ -154,6 +154,17 @@ Servers listen on Unix sockets in `~/.saasdevbox/run` only, without passwords. T
 - **iOS:** see [isim](#ios-simulator-isim) below.
 - **Windows:** `saasdevbox-wine program.exe` runs Windows programs with Proton-GE. Building a Flutter Windows app here does not work and is not set up.
 
+## Coding agents
+
+```sh
+saasdevbox-agents-setup          # once, in the box: mise installs Claude Code, Codex, ai-jail and ai-memory
+saasdevbox loop login claude     # or codex; uses your own account
+cd shop/api
+saasdevbox loop --agent claude "Add pagination to the notes index"
+```
+
+`claude` and `codex` are then on `PATH` in Fish for ordinary sessions. `saasdevbox loop` (abbreviations `clprompt` and `coprompt`) is the unattended mode: no permission prompts, inside ai-jail, on a clone of `api/` or `app/`, with commits only after the checks pass and nothing pushed. **ai-jail protects against an agent's mistakes, not against hostile code** ([decision 0011](../Docs/decisions/0011-agent-environment.md)). No authenticated run has been tried yet.
+
 ## iOS simulator (isim)
 
 ```sh

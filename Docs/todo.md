@@ -239,3 +239,17 @@ Open questions from the [plan](implementation-plan.md); do them only when the tr
   - Done 2026-12-07: [pilot report](pilot-teamtasks.md).
 
 **Done when:** a second project and a recreated box work as documented, and the pilot report states what is and is not validated.
+
+## Agent environment (requested 2026-12-08)
+
+Codex, Claude Code, ai-memory and ai-jail in the box, with autonomous execution only inside the jail. Maintainer's answers on 2026-12-08:
+
+- [x] First, test whether ai-jail really isolates inside the box, in a disposable environment, and record the result. Nothing goes into the image before that.
+  - Done 2026-12-08 in a container like the box: it bounds accidents, not hostile code; committing from inside it is open. See [the evidence](evidence/2026-12-08-ai-jail.md).
+- `.constitution/` is generated dynamically from the generator's templates.
+- Subsystems are the generated `api/` and `app/`; no web frontend.
+- ai-jail is accepted as the boundary for autonomous runs, as protection against accidents only; the documentation and the loop help must say so.
+- Commits are made outside the jail: the agent edits files, and the loop runs the checks and commits afterwards.
+  - Design constraint: the checks execute code the agent wrote, so they must run inside a jail; only `git commit` runs outside, without executing any file the agent can write (hooks included).
+- The task text received ends in section 8; the maintainer will supply the rest.
+- [x] Install the agents with mise and run them unattended with `saasdevbox loop` ([decision 0011](decisions/0011-agent-environment.md)). Open: an authenticated run.
