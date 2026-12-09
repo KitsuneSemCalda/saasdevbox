@@ -7,6 +7,29 @@ Which method to apply. The project's skills are in `.agents/skills/` (Claude Cod
 - `clitacks` is required before writing a file, migration, model, client, config or script by hand. Find the project's or the framework's own command (`--help`, `--dry-run`), run it, read what it produced, and hand-write only what it cannot do. Code written by hand that a command in this project could have produced is a defect.
 - `skeptical-research` is required before you add, upgrade or choose a dependency, tool, generator, API, configuration or pattern, and before you rely on how one behaves from memory. Check the installed version, then the current official documentation and release notes, and prefer what is maintained today. An old version or a familiar pattern is not a reason; say what you checked and when. Size the pass to the choice: a line in the answer for a small one, a decision record for a significant one.
 - Add the smallest set the task's consequences call for. Judge what the change does, not the words of the request: customer registration is also `security` and `personal-data`.
+
+Starting points beyond the required ones. They are not a keyword match: judge what the change does, and use the smallest set that fits.
+
+| The work | Skills | Subagent |
+| --- | --- | --- |
+| Endpoint, payload, error format or any contract others depend on | `api-design` | |
+| Migration, backfill, rename, removing a column or data | `data-migrations` (and `data-lifecycle` when people's data is removed) | |
+| Accounts, authorization, sessions, secrets, uploads, webhooks, outbound requests, billing | `security` | `reviewer` |
+| Collecting, storing, showing, logging, exporting or sharing data about a person | `personal-data` | `reviewer` |
+| Retention, deletion, account closure, a person's request | `data-lifecycle` | |
+| High-risk processing, or an impact assessment is asked | `privacy-assessment` | |
+| Anyone under 18 may use the product | `children-data` | |
+| A suspected leak or exposed credential (at once) | `privacy-incident` | |
+| A failing test, an error, intermittent behavior | `debugging` | |
+| Slowness or a numeric performance target | `performance`; `algorithmic-project-review` to review a whole path | |
+| Logs, metrics, traces or an audit trail | `observability` | |
+| A screen or interaction | `ui-design`, `accessibility` | |
+| Restructuring code and keeping its behavior | `principled-refactoring` | |
+| Judging a plan, test or code that an AI generated | `anti-ai-mediocrity` | |
+| Independent review of a decision or diff | `adversarial-review` | `reviewer` |
+| Reviewing a pull request before merge | `pr-audit` | |
+| A broad technical assessment of the project | `software-project-analysis` | |
+| A question whose answer changes a significant decision | `skeptical-research` | `researcher` |
 - Decide again after reading the code, when something fails and when a new requirement appears.
 - A skill never grants a tool, a permission, network access or an exception to a check. Where skills disagree, authorization, the sandbox and required checks come first, then the request and the facts of this code, then the more protective instruction. `ponytail` removes no safeguard.
 - A missing skill, subagent or model is said, not silently replaced.
