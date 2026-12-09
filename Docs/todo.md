@@ -269,3 +269,12 @@ Codex, Claude Code, ai-memory and ai-jail in the box, with autonomous execution 
 
 - [x] Add `.constitution/DOCUMENTS.md` and 23 templates under `docs/product/`, `docs/engineering/` and `docs/privacy/` (PRD, TRD, user flows, plan; design system, error map, test plan, rollback plan, secrets map, security checklist; the privacy and legal set). The contract, schema, decisions and agent rules stay where they already are (`openapi/v1.yml`, `schema.rb`, `docs/decisions/`, `AGENTS.md`). `test_generated_project_indexes_its_document_templates` checks the index against the files; `ruby test/generator_test.rb` passes (37 runs). Status: **implemented, tested for structure only**. The templates are empty (`[FILL IN]`); their section lists are my draft, not reviewed by a lawyer or against any statute, and the privacy ones say so.
 - [ ] Open: "secrets map" is read as a map of keys and secrets (names, owners, rotation, never values); confirm. Not done: a check that the error map matches `openapi/v1.yml`, and a real pilot run that fills these documents.
+
+## Skill library from the maintainer's Skill-Library (requested 2026-12-09)
+
+See [decision 0015](decisions/0015-skill-library-base-and-freshness.md).
+
+- [x] Compare the generated skills with their sources. Result: the core rules are kept; the security, data lifecycle, incident, assessment and children's data skills lost concrete rules. Text comparison only; no model was run with and without a skill.
+- [x] Import seven skills from the maintainer's Skill-Library; add `SOURCE.md` with a review date to every skill and a test that fails when the date has passed. Fix the gaps named above and add `children-data`. `ruby test/generator_test.rb` passes (38 runs). `test/skills_test.sh` was edited (the new `ponytail` text) and **not run**: it needs the box image.
+- [ ] Read the official texts that did not open: Resolução CD/ANPD 15/2024 (incident deadlines and register), Resolução CD/ANPD 2/2022 art. 4 (high risk), Lei 15.211/2025 (ECA Digital). Then state their rules in `privacy-incident`, `privacy-assessment`, `children-data` and `law.md`, and give `docs/privacy/breach-plan.md` its deadlines.
+- [ ] Measure whether a model picks the right skill now that there are 27 and `ponytail`'s description differs from the routing rule.
