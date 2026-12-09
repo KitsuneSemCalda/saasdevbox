@@ -38,7 +38,7 @@ Without the package, run the same script from a clone: `box/saasdevbox-host setu
 | `doctor` | Checks the host against the requirements |
 | `up` | `doctor`, then `setup`, then `android`, in one go. It does not start the emulator |
 | `setup` | Builds the image and creates the box |
-| `enter` | Opens a shell in the box |
+| `enter` | Opens [Fish](#interactive-shell) in the box |
 | `run -- CMD...` | Runs a command in the box, in the current directory |
 | `new NAME [options]` | Creates a project from the host; same options as `saasdevbox new` |
 | `android` | Installs the Android SDK, emulator and system image in the box; asks you to accept Google's terms first |
@@ -94,6 +94,28 @@ command -v saasdevbox
 
 `flutter doctor` is expected to warn about Android until you run `saasdevbox-host android`. The box ships Chromium (`CHROME_EXECUTABLE=/usr/bin/chromium`) for Flutter web; this is untested on a real build, including whether Chromium's sandbox starts in the box. The host's Chrome is not used: `distrobox-host-exec` failed with exit 127 and no message when tried.
 
+## Interactive shell
+
+`saasdevbox-host enter` opens Fish. Your host shell is not changed, and the scripts, checks and CI stay in Bash. Plain `distrobox enter saasdevbox` still opens whatever shell your host uses.
+
+| Tool | Use |
+| --- | --- |
+| `starship` | Prompt |
+| `zoxide` (`z`), `fzf` (Ctrl+R, Ctrl+T, Alt+C) | Moving around and searching interactively |
+| `rg`, `fd`, `bat`, `eza` | Search contents, search files, view code, list files |
+| `jq`, `yq` | JSON and YAML |
+| `delta` | Diff pager for `git` in the box |
+| `lazygit`, `tmux` | Git interface and sessions |
+| `mise` | Installed, **not activated** |
+
+Abbreviations, for a generated project's root: `api-check`, `app-check`, `dev`, `e2e` and `db` (`saasdevbox-db`).
+
+In a generated project the prompt shows the Rails version in `api/Gemfile.lock`, the box's Flutter version, whether the database server is running and whether the API is. `API ●` means a server that wrote `api/tmp/pids/dev.pid` or `server.pid` is alive.
+
+- Your `~/.config/fish`, `~/.config/starship.toml` and `~/.tmux.conf` in the box home override the box defaults.
+- `tmux` in the box uses its own socket in `~/.saasdevbox/tmux`, so it does not join the host's server.
+- To use mise for a project, run `mise activate fish | source` yourself; its tools then come before the box's Ruby and Flutter.
+
 ## Create a project
 
 ```sh
@@ -144,7 +166,7 @@ Your gems go to `$HOME/.gems/ruby-4.0`, which persists with the box's home. The 
 
 ## Update or recreate
 
-The image records a hash of the files it is built from (`box/Containerfile`, `box/bin`, `box/profile.sh` and `generator/`). `enter`, `run`, `new`, `android`, `emulator` and `doctor` warn when the box does not match your checkout, including a box built before this was recorded; run `update` then. It is a warning, not a block, and it says nothing about newer commits you have not pulled or about packages changed by hand inside the box.
+The image records a hash of the files it is built from (`box/Containerfile`, `box/bin`, `box/shell`, `box/profile.sh` and `generator/`). `enter`, `run`, `new`, `android`, `emulator` and `doctor` warn when the box does not match your checkout, including a box built before this was recorded; run `update` then. It is a warning, not a block, and it says nothing about newer commits you have not pulled or about packages changed by hand inside the box.
 
 The box is Arch Linux, with packages taken from one dated Arch Linux Archive snapshot. To update system packages, change `ARCH_SNAPSHOT` and the base image digest together; to update a tool, change its version and checksum; generator changes only need a rebuild. Running `pacman -Syu` inside the box has no effect beyond the snapshot. Then:
 

@@ -108,6 +108,7 @@ check "emulator script: SDK missing" 1 "saasdevbox-android-setup --emulator" env
 for c in "run -- true" "new shop" "android" "emulator"; do
   check "login shell: $c" 0 "distrobox enter saasdevbox -- bash -lc" env BOX_EXISTS=1 bash "$script" $c
 done
+check "enter opens fish through a login bash, or bash on a box without it" 0 "distrobox enter saasdevbox -- bash -lc command -v fish >/dev/null && exec fish -l; exec bash -l" env BOX_EXISTS=1 bash "$script" enter
 # Regression: the first start of a new box failed once on a pacman timeout.
 check "setup warms the box up" 0 "distrobox enter saasdevbox -- true" bash "$script" setup
 check "warm-up retries a failed first start" 0 "attempt 2 of 3" env WARM_FAILS=2 bash "$script" setup

@@ -44,7 +44,7 @@ Usage: saasdevbox-host COMMAND
   doctor            check the host against the requirements and say how to fix each gap
   up                everything in one go: check, build the box, then Android (asks you to accept Google's terms); does not start the emulator
   setup             check the host, build the image (about 8.6 GB) and create the box
-  enter             open a shell in the box
+  enter             open Fish in the box
   run -- CMD...     run a command in the box, in the current directory
   new NAME [opts]   create a project from the host (same options as `saasdevbox new`)
   android           install the Android SDK, emulator and system image in the box (asks first)
@@ -89,7 +89,7 @@ box_exists() { podman container exists "$name"; }
 
 # Identifies the files the image is built from, so an old box can be told apart.
 source_id() {
-  (cd "$root" && find box/Containerfile box/profile.sh box/bin generator -type f -print0 |
+  (cd "$root" && find box/Containerfile box/profile.sh box/bin box/shell generator -type f -print0 |
     LC_ALL=C sort -z | xargs -0 sha256sum) | sha256sum | cut -c1-16
 }
 
@@ -229,7 +229,9 @@ case "${1:-}" in
   enter)
     require_host
     require_box
-    exec distrobox enter "$name"
+    # A login Bash first, for /etc/profile.d; Fish inherits it. A box built before
+    # Fish was added still opens, in Bash. Plain `distrobox enter` is unchanged.
+    exec distrobox enter "$name" -- bash -lc 'command -v fish >/dev/null && exec fish -l; exec bash -l'
     ;;
   run)
     shift

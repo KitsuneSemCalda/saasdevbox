@@ -22,7 +22,7 @@ package() {
   local dest="$pkgdir/usr/share/saasdevbox"
   install -d "$dest/box" "$dest/generator"
   install -m644 .containerignore "$dest/"
-  cp -a box/Containerfile box/distrobox.ini box/profile.sh box/bin box/saasdevbox-host "$dest/box/"
+  cp -a box/Containerfile box/distrobox.ini box/profile.sh box/bin box/shell box/saasdevbox-host "$dest/box/"
   cp -a generator/. "$dest/generator/"
   install -d "$pkgdir/usr/bin"
   ln -s /usr/share/saasdevbox/box/saasdevbox-host "$pkgdir/usr/bin/saasdevbox-host"
