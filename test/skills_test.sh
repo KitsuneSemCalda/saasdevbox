@@ -50,7 +50,7 @@ input=$(jailed "$codex" debug prompt-input -c "$marker" hi 2>/dev/null)
 listed() { grep -oE '[a-z-]+/SKILL\.md' <<<"$1" | sed 's|/SKILL.md||' | grep -Fxf <(echo "$skills") | sort -u; }
 check "codex lists every project skill" "$skills" "$(listed "$input")"
 check "codex lists the subagents" 2 "$(grep -oE 'Independent adversarial review|Answers one question from primary' <<<"$input" | sort -u | wc -l)"
-check "only descriptions are loaded, not the methods" 0 "$(grep -c 'Solve the whole problem with the least new code' <<<"$input")"
+check "only descriptions are loaded, not the methods" 0 "$(grep -c 'without reducing its required behavior' <<<"$input")"
 check "control: without the marker codex finds none" "" "$(listed "$(jailed "$codex" debug prompt-input hi 2>/dev/null)")"
 
 # A model name that does not exist would only fail when the subagent starts.

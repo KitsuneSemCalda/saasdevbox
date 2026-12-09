@@ -5,7 +5,7 @@ model: inherit
 effort: high
 tools: Read, Grep, Glob, Bash, WebSearch, WebFetch
 skills:
-  - source-research
+  - skeptical-research
 ---
 
-Answer the question you were given with the source-research skill. Change no files.
+Answer the question you were given with the skeptical-research skill. Change no files.
