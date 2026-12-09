@@ -48,7 +48,8 @@ Usage: saasdevbox-host COMMAND
   run -- CMD...     run a command in the box, in the current directory
   new NAME [opts]   create a project from the host (same options as `saasdevbox new`)
   android           install the Android SDK, emulator and system image in the box (asks first)
-  emulator [ARGS]   start, stop or check the Android emulator: start [--headless] | stop | status
+  ios               install isim, a third-party iOS simulator (not shown to run Flutter apps)
+  emulator [ARGS]   start, stop or check a device: start|stop|status [--ios] [--headless]; Android unless --ios
   update            rebuild the image and recreate the box; the box home is kept
   remove            delete the box and its image; the box home and databases are kept
 
@@ -125,9 +126,9 @@ manifest() {
   local file
   file=$(mktemp "${TMPDIR:-/tmp}/saasdevbox-XXXXXX.ini")
   printf '[%s]\nimage=localhost/%s:latest\npull=false\nhome=%s\n' "$name" "$name" "$home" >"$file"
-  echo "$file"
   # Distrobox gives the box user the host's shell; this later --env wins, inside the box only.
   printf 'additional_flags="--env SHELL=fish"\n' >>"$file"
+  echo "$file"
 }
 
 with_manifest() { # command... : appends --file MANIFEST and removes it afterwards
@@ -221,6 +222,11 @@ case "${1:-}" in
     require_host
     require_box
     in_box saasdevbox-android-setup --emulator
+    ;;
+  ios)
+    require_host
+    require_box
+    in_box saasdevbox-ios-setup
     ;;
   emulator)
     shift

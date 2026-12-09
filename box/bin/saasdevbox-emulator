@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Starts, stops and reports on the Android emulator. The SDK, emulator and
-# system image come from `saasdevbox-android-setup --emulator`.
+# Starts, stops and reports on the Android emulator or, with --ios, the isim
+# simulator. Android comes from `saasdevbox-android-setup --emulator`, isim from
+# `saasdevbox-ios-setup`.
 set -euo pipefail
 
 sdk=${ANDROID_HOME:-$HOME/Android/Sdk}
@@ -24,14 +25,16 @@ die() { echo "saasdevbox-emulator: $*" >&2; exit 1; }
 
 usage() {
   cat <<'TEXT'
-Usage: saasdevbox-emulator start [--headless] | stop | status
+Usage: saasdevbox-emulator start|stop|status [--ios] [--headless]
 
-  start   create the virtual device if needed, start the emulator in a desktop window and wait until Android has booted
-          --headless: no window and no audio, for a session without a display
-  stop    close the emulator
+  start   start the device in a desktop window and wait until it has booted
+          --headless: no window, for a session without a display
+  stop    close it
   status  list running devices
+  --ios   the isim simulator instead of Android. It is not Apple's simulator and
+          has not been shown to run a Flutter app.
 
-Setup first, once: saasdevbox-android-setup --emulator
+Setup first, once: saasdevbox-android-setup --emulator, or saasdevbox-ios-setup
 The GPU is emulated in software (swiftshader_indirect). To try the host's GPU:
 SAASDEVBOX_EMULATOR_GPU=auto saasdevbox-emulator start
 TEXT
@@ -65,10 +68,72 @@ preflight() {
   [ -z "$missing" ] || die "missing libraries in the box: $missing"
 }
 
-case "${1:-}" in
+# isim's own record of the running device: its pid, then its control pipe.
+ios_pid() {
+  local pid fifo
+  { read -r pid && read -r fifo; } 2>/dev/null <"${ISIM_DATA:-$HOME/.local/share/isim}/Library/isim/control" || return 1
+  [ "$(basename -- "$(readlink "/proc/$pid/exe" 2>/dev/null)")" = isim-runtime ] || return 1
+  echo "$pid"
+}
+
+ios_start() { # [--headless]
+  local isim=$HOME/.local/lib/saasdevbox/isim/bin/isim ioslog=${TMPDIR:-/tmp}/saasdevbox-isim.log pid shot
+  [ -x "$isim" ] || die "isim is not installed. Run: saasdevbox-ios-setup"
+  if pid=$(ios_pid); then echo "The iOS simulator is already running (pid $pid)."; return 0; fi
+  if [ $# = 0 ] && [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+    die "the simulator window needs a display (DISPLAY or WAYLAND_DISPLAY is not set). Run it from the desktop session, or use: saasdevbox-emulator start --ios --headless"
+  fi
+  echo "Starting isim (log: $ioslog). It is not Apple's simulator and has not run a Flutter app here."
+  nohup "$isim" boot "$@" >"$ioslog" 2>&1 &
+  pid=$!
+  # Booted means it can draw its screen: ask for a screenshot until one appears.
+  shot=$(mktemp -u "${TMPDIR:-/tmp}/saasdevbox-isim-XXXXXX.png")
+  for _ in $(seq "$boot_timeout"); do
+    if ! kill -0 "$pid" 2>/dev/null; then
+      tail -n 15 "$ioslog" >&2
+      die "isim exited. See the log above."
+    fi
+    if [ -s "$shot" ]; then
+      rm -f "$shot"
+      echo "Ready. Install an app built for isim with: isim install App.app"
+      return 0
+    fi
+    "$isim" send "shot $shot" >/dev/null 2>&1 || true
+    sleep 1
+  done
+  rm -f "$shot"
+  die "isim did not draw its screen in ${boot_timeout}s; it is still running (log: $ioslog)."
+}
+
+action=${1:-}
+case $action in start|stop|status) shift ;; -h|--help|help) usage; exit 0 ;; *) usage >&2; exit 2 ;; esac
+ios=false headless=false
+for flag in "$@"; do
+  case $flag in
+    --ios) ios=true ;;
+    --headless) [ "$action" = start ] || { usage >&2; exit 2; }; headless=true ;;
+    *) usage >&2; exit 2 ;;
+  esac
+done
+
+if $ios; then
+  case $action in
+    start) if $headless; then ios_start --headless; else ios_start; fi ;;
+    stop)
+      if pid=$(ios_pid); then
+        kill "$pid"
+        for _ in $(seq 50); do ios_pid >/dev/null || break; sleep 0.1; done
+        ! ios_pid >/dev/null || die "could not stop the iOS simulator (pid $pid)"
+        echo "Stopped the iOS simulator."
+      else echo "The iOS simulator is not running."; fi ;;
+    status) if pid=$(ios_pid); then echo "The iOS simulator is running (pid $pid)."; else echo "The iOS simulator is not running."; fi ;;
+  esac
+  exit 0
+fi
+
+case $action in
   start)
-    headless=()
-    case "${2:-}" in "") ;; --headless) headless=(-no-window -no-audio) ;; *) usage >&2; exit 2 ;; esac
+    if $headless; then headless=(-no-window -no-audio); else headless=(); fi
     preflight
     if ours && booted; then echo "The emulator is already running as $serial."; exit 0; fi
     if [ ${#headless[@]} -eq 0 ] && [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
@@ -99,6 +164,4 @@ case "${1:-}" in
   stop)
     if ours; then adb emu kill >/dev/null 2>&1 && echo "Stopped $serial." || die "could not stop $serial"; else echo "No emulator is running on $serial."; fi ;;
   status) "$adb_bin" devices; echo "saasdevbox emulator: $serial" ;;
-  -h|--help|help) usage ;;
-  *) usage >&2; exit 2 ;;
 esac
