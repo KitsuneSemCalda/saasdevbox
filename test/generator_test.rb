@@ -367,7 +367,7 @@ class GeneratorTest < Minitest::Test
 
     assert status.success?
     constitution = File.join(@parent, "shop", ".constitution")
-    expected = %w[ARCHITECTURE COMPLETION IMPLEMENTATION LOOP PARANOID_ROUTING PRINCIPLES SKILL_ROUTING VERIFICATION]
+    expected = %w[ARCHITECTURE COMPLETION DOCUMENTS IMPLEMENTATION LOOP PARANOID_ROUTING PRINCIPLES SKILL_ROUTING VERIFICATION]
     assert_equal expected.map { |name| "#{name}.md" }, Dir.children(constitution).sort
     agents = File.read(File.join(@parent, "shop", "AGENTS.md"))
     expected.each do |name|
@@ -375,6 +375,25 @@ class GeneratorTest < Minitest::Test
       refute_includes File.read(File.join(constitution, "#{name}.md")), "__"
     end
     refute_includes agents, "@.constitution", "importing would load it all into every prompt"
+  end
+
+  # Every document template is in the index and every file the index names exists.
+  def test_generated_project_indexes_its_document_templates
+    stub_working_tools
+
+    _output, status = cli("new", "shop", "--dir", @parent)
+
+    assert status.success?
+    project = File.join(@parent, "shop")
+    index = File.read(File.join(project, ".constitution", "DOCUMENTS.md"))
+    listed = index.scan(%r{`(docs/[a-z/-]+\.md)`}).flatten.uniq
+    present = Dir.glob("docs/{product,engineering,privacy}/*.md", base: project)
+    refute_empty present
+    assert_equal [], present - listed, "templates missing from DOCUMENTS.md"
+    listed.each { |path| assert File.file?(File.join(project, path)), "#{path} is listed but missing" }
+    present.select { |path| path.start_with?("docs/privacy/") }.each do |path|
+      assert_includes File.read(File.join(project, path)), "does not show compliance", "#{path} lacks the legal disclaimer"
+    end
   end
 
   def test_loop_is_handed_to_the_box_with_the_objective_unchanged
