@@ -411,6 +411,18 @@ class GeneratorTest < Minitest::Test
     refute File.exist?(File.join(library, "source-research"))
   end
 
+  # Both are required for every code change, and the skills they name exist.
+  def test_constitution_requires_clitacks_and_skeptical_research
+    routing = File.read(File.join(TEMPLATE_ROOT, ".constitution/SKILL_ROUTING.md"))
+    agents = File.read(File.join(TEMPLATE_ROOT, "AGENTS.md"))
+    %w[clitacks skeptical-research].each do |skill|
+      assert_match(/Required .*`#{skill}`|`#{skill}` is required/, routing, skill)
+      assert File.file?(File.join(TEMPLATE_ROOT, ".agents/skills/#{skill}/SKILL.md"))
+      assert_includes agents, skill
+    end
+    assert_includes routing, "defect"
+  end
+
   def test_loop_is_handed_to_the_box_with_the_objective_unchanged
     seen = File.join(@root, "seen")
     stub_tool("saasdevbox-loop", "printf '%s\\0' \"$@\" > '#{seen}'")
