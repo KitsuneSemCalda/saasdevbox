@@ -6,3 +6,8 @@ unset PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE DATABASE_URL DB_HOST DB_PASSWOR
 export GEM_HOME="$HOME/.gems/ruby-4.0"
 export PATH="$GEM_HOME/bin:/opt/flutter/bin:/usr/local/bin:$PATH"
 export CHROME_EXECUTABLE=/usr/bin/chromium
+# The box shares /tmp with the host: without its own socket directory, `tmux` here
+# would talk to the host's server and open panes outside the box.
+export TMUX_TMPDIR="$HOME/.saasdevbox/tmux"
+mkdir -p -m 700 "$TMUX_TMPDIR" 2>/dev/null
+case ${TMUX:-} in "$TMUX_TMPDIR"/*) ;; *) unset TMUX TMUX_PANE ;; esac
