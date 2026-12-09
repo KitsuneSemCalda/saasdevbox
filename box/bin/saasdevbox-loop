@@ -368,6 +368,10 @@ rescue JSON::ParserError
   warn "Ignored a credential file that is not valid JSON: #{from}"
 end
 
+# Every project shares one login. Only a credential the agent renewed goes back,
+# so that a run does not undo what another one renewed meanwhile.
+def renewed?(path, given) = File.file?(path) && !File.symlink?(path) && File.read(path) != given
+
 def login(agent)
   settings = AGENTS[agent] or stop!(:usage, "log in to claude or codex")
   home = private_dir(File.join(STATE, "login", agent))
@@ -465,11 +469,13 @@ def run_loop(agent, objective, options)
     system(*run.jail([], ["true"]), chdir: run.dir, out: [log, "a"], err: [log, "a"]) or
       stop!(:infrastructure, "ai-jail cannot start here, so the agent was not started; see #{log}")
     server, port, memory_env = start_memory(key)
-    sync_credential(credential, File.join(home, settings[:credential]))
+    mine = File.join(home, settings[:credential])
+    sync_credential(credential, mine)
+    given = File.read(mine)
     iterate(agent, key, run, objective, author, options, log, memory_env, port)
     puts "Completed."
   ensure
-    sync_credential(File.join(home, settings[:credential]), credential) if server
+    sync_credential(mine, credential) if given && renewed?(mine, given)
     stop_group(server) if server
     FileUtils.chmod_R("u+rwX", scratch, force: true)
     FileUtils.rm_rf(scratch)
