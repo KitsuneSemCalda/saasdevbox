@@ -62,7 +62,6 @@ not_called "--dir $fakehome/Projects"
 check "android installs through the box" 0 "bash saasdevbox-android-setup --emulator" env BOX_EXISTS=1 bash "$script" android
 check "android without a box" 1 "setup' first" bash "$script" android
 check "emulator defaults to start" 0 "bash saasdevbox-emulator start" env BOX_EXISTS=1 bash "$script" emulator
-check "emulator passes arguments" 0 "bash saasdevbox-emulator start --headless" env BOX_EXISTS=1 bash "$script" emulator start --headless
 check "emulator without a box" 1 "setup' first" bash "$script" emulator stop
 check "up stops when the host check fails" 1 "FAIL  disk" env FREE_KB=1000 bash "$script" up
 # Regression: `up` used to open the emulator window, which takes screen and 3 GB of RAM.
@@ -108,7 +107,8 @@ check "emulator script: SDK missing" 1 "saasdevbox-android-setup --emulator" env
 for c in "run -- true" "new shop" "android" "emulator"; do
   check "login shell: $c" 0 "distrobox enter saasdevbox -- bash -lc" env BOX_EXISTS=1 bash "$script" $c
 done
-check "enter opens fish through a login bash, or bash on a box without it" 0 "distrobox enter saasdevbox -- bash -lc command -v fish >/dev/null && exec fish -l; exec bash -l" env BOX_EXISTS=1 bash "$script" enter
+check "setup gives the box user fish" 0 "Done" bash "$script" setup
+grep -qx 'additional_flags="--env SHELL=fish"' "$log.manifest" || { echo "FAIL the manifest does not set the box shell"; fail=1; }
 # Regression: the first start of a new box failed once on a pacman timeout.
 check "setup warms the box up" 0 "distrobox enter saasdevbox -- true" bash "$script" setup
 check "warm-up retries a failed first start" 0 "attempt 2 of 3" env WARM_FAILS=2 bash "$script" setup

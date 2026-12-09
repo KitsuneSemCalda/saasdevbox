@@ -96,7 +96,7 @@ command -v saasdevbox
 
 ## Interactive shell
 
-`saasdevbox-host enter` opens Fish. Your host shell is not changed, and the scripts, checks and CI stay in Bash. Plain `distrobox enter saasdevbox` still opens whatever shell your host uses.
+Fish is the shell of your user inside the box, so `saasdevbox-host enter` and `distrobox enter saasdevbox` both open it. Your host shell is not changed, and the scripts, checks and CI stay in Bash. For a Bash session: `saasdevbox-host run -- bash -l`. A box created earlier needs `saasdevbox-host update`.
 
 | Tool | Use |
 | --- | --- |
@@ -104,7 +104,7 @@ command -v saasdevbox
 | `zoxide` (`z`), `fzf` (Ctrl+R, Ctrl+T, Alt+C) | Moving around and searching interactively |
 | `rg`, `fd`, `bat`, `eza` | Search contents, search files, view code, list files |
 | `jq`, `yq` | JSON and YAML |
-| `delta` | Diff pager for `git` in the box |
+| `delta` | Diff viewer: `git diff \| delta`. `git` is not configured to use it |
 | `lazygit`, `tmux` | Git interface and sessions |
 | `mise` | Installed, **not activated** |
 
@@ -114,7 +114,8 @@ In a generated project the prompt shows the Rails version in `api/Gemfile.lock`,
 
 - Your `~/.config/fish`, `~/.config/starship.toml` and `~/.tmux.conf` in the box home override the box defaults.
 - `tmux` in the box uses its own socket in `~/.saasdevbox/tmux`, so it does not join the host's server.
-- To use mise for a project, run `mise activate fish | source` yourself; its tools then come before the box's Ruby and Flutter.
+- Tools mise installs for a project come before the box's Ruby and Flutter; until you install one, the box's are used. A generated project has a `mise.toml` for CI, and mise warns about it until you run `mise trust` there.
+- To make `git` page through delta: `git config --global core.pager delta`.
 
 ## Create a project
 

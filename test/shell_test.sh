@@ -27,7 +27,11 @@ interactive() { fish -ic "$1" </dev/null 2>"$work/err" | tail -n 1; }
 check "abbreviations are defined" "5" "$(interactive 'count (abbr --list | string match -r "^(?:api-check|app-check|dev|e2e|db)\$")')"
 check "interactive start writes no error" "" "$(cat "$work/err")"
 check "the box prompt is the default" /etc/saasdevbox/starship.toml "$(interactive 'echo $STARSHIP_CONFIG')"
-check "mise is not activated" "" "$(interactive 'echo $__MISE_DIFF$MISE_SHELL')"
+check "mise is activated" fish "$(interactive 'echo $MISE_SHELL')"
+check "the box's Flutter is used while mise has installed nothing" /opt/flutter/bin/flutter "$(interactive 'command -v flutter')"
+check "git keeps its own pager" "" "$(git config --system core.pager || true)"
+# As after plain `distrobox enter`, where no Bash has run first.
+check "a login fish alone finds Java" yes "$(env PATH=/usr/bin:/bin "$(command -v fish)" -lc 'command -q java; and echo yes')"
 check "completions: database engines" "mysql postgresql" "$(fish -c 'complete -C "saasdevbox-db start "' | sort | paste -sd' ')"
 
 # The prompt, in a project made of just the files it reads.
