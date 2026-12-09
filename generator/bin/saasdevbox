@@ -9,8 +9,25 @@ require "shellwords"
 require "tempfile"
 
 TEMPLATES = File.expand_path("../templates", __dir__)
-GEMFILE_ADDITIONS = File.join(TEMPLATES, "gems", "Gemfile")
-DART_PACKAGES = File.join(TEMPLATES, "pubspec", "dev_dependencies")
+# Libraries the official tools add to a new project, which also pick the versions.
+# Templates only configure them; docs/tools.md explains each one.
+# Gems the application loads.
+LOADED_GEMS = %w[
+  active_record_doctor bullet factory_bot_rails prosopite rspec-rails rswag-specs strong_migrations traceroute
+].freeze
+# Command line tools and test helpers, added with `require: false`.
+TOOL_GEMS = %w[
+  benchmark-ips committee cyclonedx-ruby database_consistency debride derailed_benchmarks factory_trace flay flog
+  license_finder memory_profiler prop_check rails_best_practices reek rubocop-performance rubocop-rails
+  rubocop-rake rubocop-rspec rubocop-rspec_rails rubocop-thread_safety rubycritic shoulda-matchers simplecov
+  stackprof test-prof undercover vernier webmock yard
+].freeze
+DART_PACKAGES = %w[
+  alchemist api_validator dart_code_linter dependency_validator kiri_check leak_tracker_flutter_testing
+  mocktail mutation_test very_good_analysis
+].freeze
+# A gem release younger than this is not picked. `pub` has no such option.
+COOLDOWN_DAYS = 7
 VERSION = "0.1.0"
 USAGE = "Usage: saasdevbox new NAME [options]"
 DESCRIPTION = <<~TEXT
@@ -185,6 +202,37 @@ end
 
 def generate(report, name, project, database, android:)
   substitutions = {
+# `bundle add` records a loose constraint; pin the version it resolved. Its
+# `--strict` drops the patch number, which asks for an older release.
+def add_gems(report, api)
+  options = ["--group=development,test", "--cooldown=#{COOLDOWN_DAYS}"]
+  report.run api, "bundle", "add", *LOADED_GEMS, *options
+  report.run api, "bundle", "add", *TOOL_GEMS, *options, "--require=false"
+  path = File.join(api, "Gemfile")
+  gemfile = File.read(path)
+  lock = File.read("#{path}.lock")
+  (LOADED_GEMS + TOOL_GEMS).each do |gem|
+    version = lock[/^    #{gem} \(([^)-]+)/, 1]
+    version && gemfile.sub!(/^(gem "#{gem}", )"[^"]*"/) { "#{Regexp.last_match(1)}\"= #{version}\"" } or
+      raise Failure, "could not pin #{gem} in api/Gemfile"
+  end
+  # The generated RuboCop style wants these spaces, which `bundle add` omits.
+  File.write(path, gemfile.gsub("[:development, :test]", "[ :development, :test ]"))
+  report.run api, "bundle", "install"
+end
+
+# `pub add` records `^x.y.z` for the version it resolved; keep exactly that one.
+def add_dart_packages(report, app)
+  report.run app, "flutter", "pub", "add", *DART_PACKAGES.map { |package| "dev:#{package}" }
+  path = File.join(app, "pubspec.yaml")
+  pubspec = File.read(path)
+  DART_PACKAGES.each do |package|
+    pubspec.sub!(/^(  #{package}: )\^/, '\1') or raise Failure, "could not pin #{package} in app/pubspec.yaml"
+  end
+  File.write(path, pubspec)
+  report.run app, "flutter", "pub", "get", "--enforce-lockfile"
+end
+
     "__NAME__" => name,
     "__DATABASE__" => database,
     "__REVIEW_DATE__" => (Date.today + 90).iso8601, # exceptions are reviewed within 90 days
@@ -200,8 +248,7 @@ def generate(report, name, project, database, android:)
              "--skip-active-storage", "--skip-action-cable"
   report.run api, "bundle", "check" # `rails new` succeeds even when its bundle install fails.
   report.step "Installing the quality, security and test gems (downloads gems)"
-  File.open(File.join(api, "Gemfile"), "a") { |gemfile| gemfile.write(File.read(GEMFILE_ADDITIONS)) }
-  report.run api, "bundle", "install"
+  add_gems(report, api)
   report.step "Adding the notes example and preparing the database"
   report.run api, "bin/rails", "generate", "model", "Note", "title:string{200}!", "--no-fixture"
   overlay "api", api, substitutions
@@ -213,8 +260,7 @@ def generate(report, name, project, database, android:)
   report.run app, "flutter", "pub", "add", "dev:integration_test:{\"sdk\":\"flutter\"}"
   # flutter_lints is replaced by very_good_analysis, and the app uses no Cupertino icons.
   report.run app, "flutter", "pub", "remove", "flutter_lints", "cupertino_icons"
-  packages = File.readlines(DART_PACKAGES, chomp: true).reject { |line| line.empty? || line.start_with?("#") }
-  report.run app, "flutter", "pub", "add", *packages.map { |package| "dev:#{package}" }
+  add_dart_packages(report, app)
   FileUtils.rm_f(File.join(app, "test", "widget_test.dart"))
   overlay "app", app, substitutions
   report.step "Formatting the app and recording its golden images"

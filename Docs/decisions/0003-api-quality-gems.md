@@ -1,5 +1,7 @@
 # Quality, security and test gems in generated APIs
 
+> Since 2026-12-08 the versions are no longer pinned in templates; see [0010](0010-dependencies-by-official-cli.md).
+
 Date: 2026-12-06. Status: **implemented and tested in the box; not run on GitHub**.
 
 ## Context
