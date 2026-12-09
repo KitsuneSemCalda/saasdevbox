@@ -1,46 +1,53 @@
 # SaaSDevBox
 
-**A planned development environment and project generator for building SaaS applications with coding agents.**
+SaaSDevBox helps developers set up a reusable Linux development environment and start Rails and Flutter projects with coding agents. It builds a local development box and generates a project with a working notes example, tests, checks, and instructions for agents.
 
-SaaSDevBox is for developers who want a reusable workspace and a practical starting point for projects they can understand, test, and maintain. Inspired by [WebDevBox](https://github.com/akitaonrails/webdevbox), it combines a development box with a generator for new SaaS projects.
+**Early prototype:** the generated example uses fictitious data, has no authentication, and is not ready for production. The box and Linux desktop flow have been exercised on one x86_64 host; other environments may behave differently. See the [Distrobox pilot](Docs/evidence/2026-12-05-distrobox.md) and [task list](Docs/todo.md) for results and open work.
 
-> **Status: early prototype.** The box and generator have been run on one x86_64 host, with Podman and with Distrobox on a Wayland session. Other hosts and iOS and Windows builds are **not yet validated**; Android was tried with a debug build on one emulator. The CI workflows have run on GitHub, but CI does not run the Android emulator, a real desktop session or Distrobox, or the defect matrix (`test/defects_test.sh`). See the evidence for [Podman](Docs/evidence/2026-12-05-container-pilot.md) and [Distrobox](Docs/evidence/2026-12-05-distrobox.md).
+## Get started
 
-## The idea
+You need an **x86_64 Linux host**, rootless Podman with subordinate user and group IDs configured, Distrobox, at least 15 GB free in your home, and network access. Running the desktop app also needs a graphical session. The [box guide](box/README.md#requirements) has details and installation options.
 
-Set up the box once, then use it to start and work on multiple projects. Each generated project is intended to include an application skeleton, tests, and context that helps both people and agents navigate the code and verify their work.
+From a terminal on the host, clone the repository into your home, check the requirements, and build the box locally:
 
-The first stack being tried is:
+```sh
+cd "$HOME"
+git clone https://github.com/KitsuneSemCalda/saasdevbox.git
+cd saasdevbox
+box/saasdevbox-host doctor
+box/saasdevbox-host setup
+```
 
-- **Distrobox** with an **Arch Linux** image for the reusable development environment.
-- **Ruby on Rails** for the backend and API.
-- **Flutter** for desktop and mobile clients, with Linux desktop as the first target to validate.
-- **PostgreSQL** (default) or **MariaDB** for the database.
+Fix any failed checks before running `setup`. The build downloads its tools and packages; no prebuilt image is published. Then create a project and start its Linux app:
 
-The first pilot tests a small flow across a Flutter client, Rails API, and persistent database. Versions, database and generator interface are chosen for the experiment only. A generated project will be a starting point, not a finished production SaaS.
+```sh
+box/saasdevbox-host new shop --dir "$HOME" --database postgresql
+cd "$HOME/shop"
+"$HOME/saasdevbox/box/saasdevbox-host" run -- script/dev
+```
 
-## What exists today
+The generator creates `shop/` with a Rails API in `api/`, a Flutter client in `app/`, and an uncommitted Git repository. `script/dev` starts the database and API and opens the app. Add a note and reload the list to try the example. Close the app, press `q`, or use Ctrl+C to stop. The generated `README.md` explains how to run checks, manage the example data, and use the project.
 
-- A box description (Arch Linux, dated package snapshot) that you build locally; no image is published.
-- `saasdevbox new NAME [--database postgresql|mysql]`, which generates a Rails API and a Flutter Linux desktop client with a synthetic notes flow, tests, `script/dev`, `AGENTS.md` and CI files. It only creates initial projects; it cannot update existing ones.
-- Local checks for Ruby, Flutter and secrets. A Dart advisory gate was piloted but [not adopted](Docs/decisions/0002-dart-advisory-gate.md).
+Choose a new project name if the destination or its database names already exist. Use `--database mysql` for MariaDB, or `--android` to include an Android target. Android requires separate SDK setup and acceptance of Google's terms; its debug flow has been tried on one emulator, not a physical device or a release build. See the [Android pilot](Docs/todo.md#2-build-and-recreate-the-box) and the generated project's README.
 
-## How we intend to work
+The box shares your host home and display and runs with host networking and elevated container privileges. **It is not a security boundary** for untrusted code. See [files and persistence](box/README.md#files-and-persistence) before using it with agents or sensitive data.
 
-SaaSDevBox follows an approach the project calls **vibe engineering**: using coding agents to help investigate and build while keeping decisions, tests, and evidence available for human review.
+## What you get
 
-The intended workflow favors concise agent instructions, research proportional to the decision, deliberate dependency choices, and checks that exercise meaningful behavior. Generated documentation should point back to the code and tests; a successful build or a confident agent response alone does not establish that a feature works as intended.
+- A locally built Arch Linux development box, reusable across projects, with Ruby, Rails, Flutter, PostgreSQL, MariaDB, and command-line tools.
+- A generator for a Rails API and Flutter Linux desktop app, with an optional Android target. The notes example exercises the client, API, and database; it does not supply SaaS business features.
+- Project tests, local checks, a CI workflow, and an `AGENTS.md` that points coding agents to the project's context and verification commands. These help review work; they do not guarantee its correctness.
+- A starting point you own: the generator creates new projects only and cannot reapply updates to existing ones without manual work.
 
-## Follow the project
+SaaSDevBox is inspired by [WebDevBox](https://github.com/akitaonrails/webdevbox). Its approach to **vibe engineering** is to use agents alongside human review, explicit decisions, and checks backed by evidence.
 
-- [Implementation plan](Docs/implementation-plan.md) — scope, milestones, and open questions.
-- [Task list](Docs/todo.md) — progress and completion criteria.
-- [Development box](box/README.md) — setup and generator usage.
-- [Pilot definition](Docs/decisions/0001-pilot.md) — versions, decisions and revisit conditions.
-- [Dart advisory gate pilot](Docs/decisions/0002-dart-advisory-gate.md) — proposal and observations.
-- [Security and agent research](Docs/research/2026-12-05-security-agent-ecosystem.md) — candidates and limits; none approved.
-- [Project foundations](Docs/research/2026-12-05-project-foundations.md) — initial research, alternatives, and unvalidated hypotheses.
-- [Agent instructions](AGENTS.md) — guidance for working in this repository.
+## Learn more
+
+- [Development box](box/README.md) — configuration, databases, updates, platform tools, and troubleshooting.
+- [Implementation plan](Docs/implementation-plan.md) and [task list](Docs/todo.md) — scope, progress, evidence, and open decisions.
+- [Pilot definition](Docs/decisions/0001-pilot.md) and [container pilot](Docs/evidence/2026-12-05-container-pilot.md) — choices, observations, and limits.
+- [Project foundations](Docs/research/2026-12-05-project-foundations.md) and [security and agent research](Docs/research/2026-12-05-security-agent-ecosystem.md) — alternatives and unvalidated hypotheses.
+- [Agent instructions](AGENTS.md) — guidance for working on SaaSDevBox itself.
 
 ## License
 
