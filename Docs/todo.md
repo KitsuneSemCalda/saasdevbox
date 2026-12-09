@@ -125,7 +125,7 @@ Added on 2026-12-05 by the maintainer (Arch Linux base, PostgreSQL/MariaDB, more
 - [ ] Windows: a Flutter Windows desktop build is not achieved. Decide whether to use a Windows CI runner.
 
 - [x] Fish as the box's interactive shell, with a project prompt, abbreviations and tools (maintainer request 2026-12-08, [decision 0009](decisions/0009-box-shell.md)).
-  - 2026-12-08 on one host: `test/host_test.sh` and `test/shell_test.sh` (in the new image) pass; the shell test fails when mise is activated. The image scan reports 0 blocking findings, and `test/pilot.sh` passes for PostgreSQL and MariaDB in the new image. In a throwaway box, `saasdevbox-host enter` opened Fish and the prompt of a generated PostgreSQL project followed the database and API starting and stopping. Not tried: the MariaDB indicator, a host whose shell is Fish, `tmux` next to a running host server, the PKGBUILD, and `update` of the maintainer's own box.
+  - 2026-12-08 on one host: `test/host_test.sh` and `test/shell_test.sh` (in the new image) pass; the shell test fails when mise is activated. The image scan reports 0 blocking findings, and `test/pilot.sh` passes for PostgreSQL and MariaDB in the new image. In a throwaway box, `saasdevbox-host enter` opened Fish and the prompt of a generated PostgreSQL project followed the database and API starting and stopping. Not tried: the MariaDB indicator, a host whose shell is Fish, `tmux` next to a running host server, and the PKGBUILD. `update` of the maintainer's own box then succeeded: `doctor` reports it matches these files and a login Fish there finds Starship, Ruby and Flutter.
 
 ## 3. Implement the smallest complete generator
 
