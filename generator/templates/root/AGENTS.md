@@ -36,7 +36,7 @@ Read a file in `.constitution/` when the task calls for it, not all of them ever
 | When | Read |
 | --- | --- |
 | Always | `.constitution/PRINCIPLES.md` |
-| Choosing a method or a skill | `.constitution/SKILL_ROUTING.md` |
+| Before and while changing code (skills) | `.constitution/SKILL_ROUTING.md` |
 | Deciding how much to doubt and verify | `.constitution/PARANOID_ROUTING.md` |
 | Crossing `api/` and `app/`, or a design decision | `.constitution/ARCHITECTURE.md` |
 | Writing code | `.constitution/IMPLEMENTATION.md` |
