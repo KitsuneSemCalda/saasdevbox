@@ -313,6 +313,10 @@ class GeneratorTest < Minitest::Test
     ['".env"', '"api/config/*.key"', '"api/config/credentials/**"'].each do |path|
       assert_includes codex, "#{path} = \"none\""
     end
+    rules = File.read(File.join(project, ".codex", "rules", "default.rules"))
+    [%w[git push], %w[curl], %w[wget], %w[bundle add], %w[flutter pub add], %w[dart pub add]].each do |words|
+      assert_includes rules, "pattern = #{words.inspect}, decision = \"prompt\""
+    end
   end
 
   def test_generated_project_tells_agents_how_to_work

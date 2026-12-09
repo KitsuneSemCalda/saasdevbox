@@ -1,0 +1,8 @@
+# Codex asks before these commands, like the "ask" list in .claude/settings.json.
+# Like config.toml next to it, this applies only to a project Codex trusts.
+prefix_rule(pattern = ["git", "push"], decision = "prompt", justification = "Publishing needs the user's approval.")
+prefix_rule(pattern = ["curl"], decision = "prompt", justification = "Network access needs the user's approval.")
+prefix_rule(pattern = ["wget"], decision = "prompt", justification = "Network access needs the user's approval.")
+prefix_rule(pattern = ["bundle", "add"], decision = "prompt", justification = "Adding a dependency needs the user's approval.")
+prefix_rule(pattern = ["flutter", "pub", "add"], decision = "prompt", justification = "Adding a dependency needs the user's approval.")
+prefix_rule(pattern = ["dart", "pub", "add"], decision = "prompt", justification = "Adding a dependency needs the user's approval.")
