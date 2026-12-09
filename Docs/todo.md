@@ -254,4 +254,4 @@ Codex, Claude Code, ai-memory and ai-jail in the box, with autonomous execution 
 - The task text received ends in section 8; the maintainer will supply the rest.
 - [x] Install the agents with mise and run them unattended with `saasdevbox loop` ([decision 0011](decisions/0011-agent-environment.md)). Open: an authenticated run.
 - [x] Skill library, routing rules and native subagent configuration in generated projects ([decision 0012](decisions/0012-skill-library.md), [upstream research](research/2026-12-08-skill-upstreams.md)).
-- [ ] Controlled experiments with real models (routing choices, subagent models, context across agents, token use). Needs accounts and the maintainer's authorization.
+- [ ] Controlled experiments with real models. Done 2026-12-09: a small routing trial ([evidence](evidence/2026-12-09-skill-routing-trial.md)). Open: implementing tasks with generators, subagent model switching, escalation, context across agents, Phoenix and Go.

@@ -41,7 +41,8 @@ From the official documentation and the installed binaries (Claude Code 2.1.332,
 - Tested: `test/generator_test.rb` (35 runs) for the library, links, frontmatter, listing size, attribution and subagent references; `test/loop_test.sh` (mock agents) that skills are readable and not writable in the jail, and that Codex gets the root marker and subagent files.
 - Tested with the real binaries, `test/skills_test.sh`: from `api/` inside the jail, Claude Code and Codex list all 21 skills and both subagents; Codex loads descriptions and not the methods; without the root marker it finds none; the configured Codex model is in its catalog.
 - `test/pilot.sh` passed for PostgreSQL and MariaDB in an image built with the library. Not run on GitHub or in a real Distrobox box.
-- **Not done, because it needs real model calls and accounts:** which skills a model selects or wrongly skips, whether it prefers generators, how it applies the doubt levels, whether a subagent actually runs on the configured model, escalation, behavior with an unavailable model, context carried across agents, and token or context use. Routing is therefore implemented, not validated.
+- Real models, planning only, one run per cell ([evidence](../evidence/2026-12-09-skill-routing-trial.md)): both agents selected `security` and `personal-data` for a registration request that names neither, left them out of a schema change, and chose almost nothing for a README typo. They mostly chose from the descriptions without reading the methods.
+- **Not done:** whether a model wrongly skips a skill, whether the full method changes the output, whether it prefers generators, how it applies the doubt levels, whether a subagent actually runs on the configured model, escalation, behavior with an unavailable model, context carried across agents, and token or context use. Routing selection is tested on a small trial; applying the methods is not validated.
 
 ## Maintaining a skill
 
