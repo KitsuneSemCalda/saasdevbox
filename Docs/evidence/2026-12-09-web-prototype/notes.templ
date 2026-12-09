@@ -1,0 +1,36 @@
+package main
+
+import "strconv"
+
+templ Item(n Note) {
+	<li id={ "note-" + strconv.Itoa(n.ID) } class="rounded border p-2">{ n.Title }</li>
+}
+
+templ List(notes []Note) {
+	<ul id="notes" class="space-y-1">
+		for _, n := range notes {
+			@Item(n)
+		}
+	</ul>
+}
+
+templ Page(notes []Note) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Notes</title>
+			<script src="https://unpkg.com/htmx.org@2.0.4" defer></script>
+			<script src="https://unpkg.com/alpinejs@3.14.8" defer></script>
+			<script src="https://cdn.tailwindcss.com"></script>
+		</head>
+		<body class="mx-auto max-w-md p-4" x-data="{ title: '' }">
+			<h1 class="text-xl font-bold">Notes</h1>
+			<form hx-post="/notes" hx-target="#notes" hx-swap="beforeend" x-on:htmx:after-request="title = ''">
+				<input name="title" x-model="title" maxlength="200" required class="border p-1"/>
+				<button type="submit" x-bind:disabled="title.length === 0">Add</button>
+			</form>
+			@List(notes)
+		</body>
+	</html>
+}
