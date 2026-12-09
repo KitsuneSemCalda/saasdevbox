@@ -304,8 +304,15 @@ class GeneratorTest < Minitest::Test
     assert_includes gitignore, ".claude/settings.local.json"
     agents = File.read(File.join(project, "AGENTS.md"))
     assert_includes agents, ".claude/settings.json"
-    assert_includes agents, "Claude Code only"
+    assert_includes agents, "Other agents get nothing"
     assert_includes agents, "a program that opens the file", "the real way around the deny rules"
+    assert_includes agents, ".codex/config.toml"
+    codex = File.read(File.join(project, ".codex", "config.toml"))
+    assert_match(/^default_permissions = "project"$/, codex)
+    # Same secrets as the Claude Code deny rules: every ignored one is a "none" entry.
+    ['".env"', '"api/config/*.key"', '"api/config/credentials/**"'].each do |path|
+      assert_includes codex, "#{path} = \"none\""
+    end
   end
 
   def test_generated_project_tells_agents_how_to_work
