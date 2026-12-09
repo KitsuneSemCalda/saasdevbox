@@ -12,7 +12,22 @@ Source: https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm
 - Arts. 18-19: rights; confirmation or access immediately in simplified form, or a complete statement within 15 days.
 - Art. 33: international transfer only in listed cases. Art. 37: record of processing.
 - Art. 38: the authority may require an impact report.
+- Art. 14: children's and adolescents' data in their best interest. §1: processing a child's data needs specific, prominent consent from at least one parent or the legal guardian. §3: without it, only to contact the parents (once, not stored) or to protect the child, and never passed on. §4: no conditioning a child's use of a game or application on more data than strictly necessary. §5: reasonable efforts to check that the consent came from the guardian.
+- Art. 16: erase after processing ends, but keeping is allowed for a legal or regulatory duty, research (anonymized where possible), transfer to a third party that follows the law, or the controller's own use if anonymized.
+- Art. 18 §6: tell those you shared data with about correction, erasure, anonymization or blocking, so they repeat it, unless proven impossible or disproportionate.
 - Art. 46: security measures, from the design of the product. Art. 48: incident communication; the deadline is set by the ANPD (Resolução CD/ANPD 15/2024, whose text was not verified here).
+
+## Marco Civil da Internet (Lei 12.965/2014)
+
+Source: https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2014/lei/l12965.htm (read 2026-12-09; the page text was cut off after art. 15 §3 and its accents were damaged)
+
+- Art. 13: a connection provider keeps connection logs for 1 year, under secrecy; the duty cannot be passed to third parties. Art. 14: it may not keep application access logs.
+- Art. 15: a legal entity that provides an internet application, organized and professional, with economic ends, keeps application access logs for 6 months, under secrecy and in a secure environment. An authority may ask for longer preservation; handing the logs over needs a court order.
+- Art. 10: keeping and handing over logs must protect intimacy, private life, honor and image.
+
+## Not read
+
+Resolução CD/ANPD 15/2024 (incident communication), Resolução CD/ANPD 2/2022 art. 4 (high risk) and Lei 15.211/2025 (ECA Digital): their official pages did not open on 2026-12-09. Nothing here states what they say.
 
 ## GDPR (EU, Regulation 2016/679)
 
@@ -24,4 +39,4 @@ Source: https://eur-lex.europa.eu/eli/reg/2016/679/oj
 - Art. 33: notify the authority within 72 hours where feasible, unless a risk is unlikely.
 - Art. 35: impact assessment before likely high-risk processing.
 
-Other laws (US states, sector rules) are not covered; research them with `source-research`.
+Other laws (US states, sector rules) are not covered; research them with `skeptical-research`.
