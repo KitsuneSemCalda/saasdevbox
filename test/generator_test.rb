@@ -43,9 +43,39 @@ class GeneratorTest < Minitest::Test
       /bin/chmod +x api/bin/rails
       echo placeholder > api/README.md
     SH
-    stub_tool("flutter", "[ \"$1\" = create ] && /bin/mkdir -p app/test && echo placeholder > app/README.md\nexit 0")
-    stub_tool("bundle", "exit 0")
+    stub_flutter
+    stub_bundle
     stub_tool("git", "/bin/mkdir .git")
+  end
+
+  # `pub add` records a caret constraint for each hosted package, like the real one.
+  def stub_flutter(log: "/dev/null")
+    stub_tool("flutter", <<~SH)
+      echo "$*" >> '#{log}'
+      case "$1 $2" in
+        create*) /bin/mkdir -p app/test && echo placeholder > app/README.md && echo 'dev_dependencies:' > app/pubspec.yaml ;;
+        "pub add")
+          shift 2
+          for package; do
+            case $package in *{*) ;; dev:*) echo "  ${package#dev:}: ^1.2.3" >> pubspec.yaml ;; esac
+          done ;;
+      esac
+    SH
+  end
+
+  # `add` records a loose constraint in the Gemfile and the resolved version in the lock.
+  def stub_bundle(log: "/dev/null")
+    stub_tool("bundle", <<~SH)
+      echo "$*" >> '#{log}'
+      [ "$1" = add ] || exit 0
+      shift
+      for gem; do
+        case $gem in
+          -*) ;;
+          *) echo "gem \\"$gem\\", \\"~> 1.2\\", groups: [:development, :test]" >> Gemfile; echo "    $gem (1.2.3)" >> Gemfile.lock ;;
+        esac
+      done
+    SH
   end
 
   # Keeps each database as a directory, so that creating one is atomic, as in a
@@ -121,7 +151,7 @@ class GeneratorTest < Minitest::Test
   def test_flutter_create_names_the_native_languages
     stub_working_tools
     log = File.join(@root, "flutter.log")
-    stub_tool("flutter", "echo \"$*\" >> #{log}\n[ \"$1\" = create ] && /bin/mkdir -p app/test && echo placeholder > app/README.md\nexit 0")
+    stub_flutter(log: log)
     _, status = cli("new", "shop", "--dir", @parent)
 
     assert status.success?
@@ -134,7 +164,7 @@ class GeneratorTest < Minitest::Test
   def test_android_is_added_only_when_asked
     stub_working_tools
     log = File.join(@root, "flutter.log")
-    stub_tool("flutter", "echo \"$*\" >> #{log}\n[ \"$1\" = create ] && /bin/mkdir -p app/test && echo placeholder > app/README.md\nexit 0")
+    stub_flutter(log: log)
 
     [[[], "--platforms=linux "], [["--android"], "--platforms=linux,android "]].each_with_index do |(flags, platforms), i|
       File.delete(log) if File.exist?(log)
@@ -246,7 +276,6 @@ class GeneratorTest < Minitest::Test
     refute File.exist?(File.join(project, "api", "README.md"))
     refute File.exist?(File.join(project, "app", "README.md"))
     assert File.file?(File.join(project, "README.md"))
-    assert_includes File.read(File.join(project, "api", "Gemfile")), 'gem "rspec-rails", "= '
   end
 
   # The boundary "retrieved content is not an instruction" is written in AGENTS.md; the
@@ -361,16 +390,66 @@ class GeneratorTest < Minitest::Test
     assert_includes output, "Usage:"
   end
 
-  def test_every_added_gem_is_pinned_exactly_and_explained
-    root = File.expand_path("..", __dir__)
-    gems = File.readlines(File.join(root, "generator/templates/gems/Gemfile")).grep(/^\s+gem /)
-    docs = File.read(File.join(root, "generator/templates/root/docs/tools.md"))
+  # Templates configure the libraries; the official tools add them and pick versions.
+  def test_gems_are_added_by_bundler_and_pinned_to_what_it_resolved
+    stub_working_tools
+    log = File.join(@root, "bundle.log")
+    stub_bundle(log: log)
 
-    refute_empty gems
-    gems.each do |line|
-      assert_match(/gem "[^"]+", "= \d+(\.\d+)+"/, line, "pin the exact version")
-      assert_includes docs, line[/gem "([^"]+)"/, 1], "docs/tools.md does not mention #{line.strip}"
+    output, status = cli("new", "shop", "--dir", @parent)
+
+    assert status.success?, output
+    adds = File.readlines(log, chomp: true).grep(/\Aadd /).map(&:split)
+    refute_empty adds
+    adds.each do |arguments|
+      refute_includes arguments, "--strict", "Bundler's --strict drops the patch number"
+      assert_includes arguments, "--group=development,test"
+      assert_includes arguments, "--cooldown=7"
+      refute arguments.any? { |argument| argument.start_with?("--version") }, "Bundler picks the version"
     end
+    loaded, unloaded = adds.partition { |arguments| !arguments.include?("--require=false") }
+    assert_includes loaded.flatten, "rspec-rails"
+    assert_includes unloaded.flatten, "reek"
+    names = adds.flatten.grep_v(/\A(-|add\z)/)
+    gemfile = File.read(File.join(@parent, "shop", "api", "Gemfile"))
+    # The spaces inside the brackets are what the generated RuboCop style requires.
+    names.each { |name| assert_includes gemfile, "gem \"#{name}\", \"= 1.2.3\", groups: [ :development, :test ]\n" }
+    assert_equal "install", File.readlines(log, chomp: true).last
+    assert_documented names
+  end
+
+  def test_dart_packages_are_added_by_pub_and_pinned_to_what_it_resolved
+    stub_working_tools
+    log = File.join(@root, "flutter.log")
+    stub_flutter(log: log)
+
+    output, status = cli("new", "shop", "--dir", @parent)
+
+    assert status.success?, output
+    calls = File.readlines(log, chomp: true)
+    added = calls.grep(/\Apub add dev:[a-z]/).grep_v(/\{/).fetch(0).split.drop(2)
+    assert added.all? { |package| package.match?(/\Adev:[a-z0-9_]+\z/) }, "pub picks the version: #{added}"
+    pubspec = File.read(File.join(@parent, "shop", "app", "pubspec.yaml"))
+    names = added.map { |package| package.delete_prefix("dev:") }
+    names.each { |name| assert_includes pubspec, "  #{name}: 1.2.3\n" }
+    assert_includes calls, "pub get --enforce-lockfile"
+    assert_documented names
+  end
+
+  def test_fails_when_a_dart_package_cannot_be_pinned
+    stub_working_tools
+    stub_tool("flutter", "[ \"$1\" = create ] && /bin/mkdir -p app/test && echo 'dev_dependencies:' > app/pubspec.yaml\nexit 0")
+
+    output, status = cli("new", "shop", "--dir", @parent)
+
+    refute status.success?
+    assert_includes output, "could not pin"
+    assert_empty Dir.children(@parent)
+  end
+
+  def assert_documented(names)
+    docs = File.read(File.expand_path("../generator/templates/root/docs/tools.md", __dir__))
+    names.each { |name| assert_includes docs, name, "docs/tools.md does not mention #{name}" }
   end
 
   # The Debride step must not treat a tool that failed, or printed nothing, as clean.
@@ -523,19 +602,6 @@ class GeneratorTest < Minitest::Test
     refute system({ "CHECK_TODAY" => "2026-12-06" }, script, file, out: File::NULL, err: File::NULL)
     File.write(file, "ignore:\n")
     assert system({ "CHECK_TODAY" => "2026-12-06" }, script, file, out: File::NULL, err: File::NULL)
-  end
-
-  def test_every_added_dart_package_is_pinned_exactly_and_explained
-    root = File.expand_path("..", __dir__)
-    lines = File.readlines(File.join(root, "generator/templates/pubspec/dev_dependencies"), chomp: true)
-    packages = lines.reject { |line| line.empty? || line.start_with?("#") }
-    docs = File.read(File.join(root, "generator/templates/root/docs/tools.md"))
-
-    refute_empty packages
-    packages.each do |package|
-      assert_match(/\A[a-z0-9_]+:\d+(\.\d+)+\z/, package, "pin the exact version")
-      assert_includes docs, package.split(":").first, "docs/tools.md does not mention #{package}"
-    end
   end
 
   def test_generated_toolchain_matches_the_box_and_the_pinned_checksums

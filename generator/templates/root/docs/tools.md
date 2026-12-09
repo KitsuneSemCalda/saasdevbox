@@ -4,7 +4,9 @@ The API's tools come first, then the Flutter app's.
 
 ## API
 
-The API's gems are added by `saasdevbox new` from `generator/templates/gems/Gemfile` and are pinned to exact versions (`= x.y.z`). `Gemfile.lock` records a checksum for every gem, and Bundler checks them on each install; CI sets `BUNDLE_FROZEN` so it installs exactly that. `api/bin/checks` runs them all (see `docs/checks.md`).
+`saasdevbox new` adds the API's gems with `bundle add`, so Bundler picks each version when the project is created; the generator then pins `api/Gemfile` to that exact version. It skips releases published less than 7 days before. `Gemfile.lock` records a checksum for every gem, and Bundler checks them on each install; CI sets `BUNDLE_FROZEN` so it installs exactly that. The configuration files of the project set how strict each tool is, and `api/bin/checks` runs them all (see `docs/checks.md`).
+
+Nobody reviewed the versions your project received: two projects created on different days can differ, and a new release can make a check fail.
 
 To update one: change its version, run `bundle update GEM --conservative`, run `bin/checks`, and review the lockfile diff. Check the advisories, the maintainer and the gem's install-time code first; a new gem needs the same review.
 
@@ -52,7 +54,7 @@ To update one: change its version, run `bundle update GEM --conservative`, run `
 
 ## App (Flutter)
 
-The app's Dart packages are added by `saasdevbox new` from `generator/templates/pubspec/dev_dependencies`, each as an exact version. `pubspec.lock` records a hash for every package and `flutter pub get --enforce-lockfile` checks it. `app/tool/checks` runs the checks (see `docs/checks.md`). To update a package, change its version, run `flutter pub upgrade PACKAGE`, run `tool/checks`, and review the lockfile diff.
+`saasdevbox new` adds the app's Dart packages with `flutter pub add`, so Pub picks each version when the project is created; the generator then pins `app/pubspec.yaml` to that exact version. Pub has no minimum release age, so a release published the same day can be picked. `pubspec.lock` records a hash for every package and `flutter pub get --enforce-lockfile` checks it. `app/tool/checks` runs the checks (see `docs/checks.md`). To update a package, change its version, run `flutter pub upgrade PACKAGE`, run `tool/checks`, and review the lockfile diff.
 
 ### Installed
 
