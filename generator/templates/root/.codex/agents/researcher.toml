@@ -1,4 +1,4 @@
 name = "researcher"
 description = "Answers one question from primary sources when the answer changes a significant decision and would crowd the main context."
 model_reasoning_effort = "high"
-developer_instructions = "Read .agents/skills/source-research/SKILL.md from the project root and answer the question you were given with it. Change no files."
+developer_instructions = "Read .agents/skills/skeptical-research/SKILL.md from the project root and answer the question you were given with it. Change no files."

@@ -396,6 +396,21 @@ class GeneratorTest < Minitest::Test
     end
   end
 
+  # A skill whose origin was not checked again by its review date is not trusted.
+  def test_every_skill_names_its_source_and_has_a_review_date_that_has_not_passed
+    library = File.join(TEMPLATE_ROOT, ".agents/skills")
+    skills = Dir.glob("*/SKILL.md", base: library).map { |path| File.dirname(path) }
+    refute_empty skills
+    skills.each do |name|
+      source = File.read(File.join(library, name, "SOURCE.md"))
+      dates = source.scan(/^- Review by: (\d{4}-\d{2}-\d{2})$/).flatten
+      assert_equal 1, dates.size, "#{name}/SOURCE.md needs exactly one 'Review by' line"
+      assert_operator Date.iso8601(dates.first), :>=, Date.today, "#{name} was due for review on #{dates.first}: renew it with skeptical-research"
+      assert_includes source, "skeptical-research"
+    end
+    refute File.exist?(File.join(library, "source-research"))
+  end
+
   def test_loop_is_handed_to_the_box_with_the_objective_unchanged
     seen = File.join(@root, "seen")
     stub_tool("saasdevbox-loop", "printf '%s\\0' \"$@\" > '#{seen}'")
@@ -429,7 +444,7 @@ class GeneratorTest < Minitest::Test
     assert_operator descriptions, :<, 6000, "the skill list must stay small in every prompt"
     assert_equal skills, Dir.children(File.join(@parent, "shop", ".claude/skills")).sort
     notice = File.read(File.join(library, "NOTICE.md"))
-    %w[ebd8654 57d90c8 a6ba081 9b2ef9e f2d7ade 952435f].each { |revision| assert_includes notice, revision }
+    %w[c7e90a9 e3ba2aa 57d90c8 a6ba081 9b2ef9e f2d7ade 952435f].each { |revision| assert_includes notice, revision }
     %w[reviewer researcher].each do |agent|
       wanted = frontmatter(File.join(@parent, "shop", ".claude/agents/#{agent}.md")).fetch("skills")
       wanted.each { |name| assert_includes skills, name }
