@@ -41,5 +41,6 @@ Read a file in `.constitution/` when the task calls for it, not all of them ever
 | Crossing `api/` and `app/`, or a design decision | `.constitution/ARCHITECTURE.md` |
 | Writing code | `.constitution/IMPLEMENTATION.md` |
 | Running checks | `.constitution/VERIFICATION.md` |
+| Product, privacy, security or operations documents (PRD, error map, privacy policy, rollback plan, ...) | `.constitution/DOCUMENTS.md` |
 | Before saying it is done | `.constitution/COMPLETION.md` |
 | Started by `saasdevbox loop` | `.constitution/LOOP.md` |
