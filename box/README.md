@@ -38,11 +38,12 @@ Without the package, run the same script from a clone: `box/saasdevbox-host setu
 | `doctor` | Checks the host against the requirements |
 | `up` | `doctor`, then `setup`, then `android`, in one go. It does not start the emulator |
 | `setup` | Builds the image and creates the box |
-| `enter` | Opens [Fish](#interactive-shell) in the box |
+| `enter` | Opens a shell in the box: [Fish](#interactive-shell) |
 | `run -- CMD...` | Runs a command in the box, in the current directory |
 | `new NAME [options]` | Creates a project from the host; same options as `saasdevbox new` |
 | `android` | Installs the Android SDK, emulator and system image in the box; asks you to accept Google's terms first |
-| `emulator [start [--headless] \| stop \| status]` | Starts, stops or checks the Android emulator, only when you ask. Inside the box the same thing is `saasdevbox-emulator start` |
+| `ios` | Installs [isim](#ios-simulator-isim), a third-party iOS simulator |
+| `emulator [start\|stop\|status] [--ios] [--headless]` | Starts, stops or checks the Android emulator, or isim with `--ios`, only when you ask. Inside the box the same thing is `saasdevbox-emulator start` |
 | `update` | Rebuilds and recreates the box, keeping the previous image as `saasdevbox:previous` |
 | `remove` | Deletes the box and its images, including `saasdevbox:previous`, keeping the box home and its databases |
 
@@ -106,7 +107,7 @@ Fish is the shell of your user inside the box, so `saasdevbox-host enter` and `d
 | `jq`, `yq` | JSON and YAML |
 | `delta` | Diff viewer: `git diff \| delta`. `git` is not configured to use it |
 | `lazygit`, `tmux` | Git interface and sessions |
-| `mise` | Installed, **not activated** |
+| `mise` | Toolchain manager, activated in Fish |
 
 Abbreviations, for a generated project's root: `api-check`, `app-check`, `dev`, `e2e` and `db` (`saasdevbox-db`).
 
@@ -149,8 +150,21 @@ Servers listen on Unix sockets in `~/.saasdevbox/run` only, without passwords. T
 ## Other targets
 
 - **AppImage:** `script/appimage` in a generated project. Expect it not to run on distributions older than the box's libraries.
-- **Android:** `saasdevbox-android-setup` (in a terminal) shows Google's terms and installs the SDK only if you type `accept`. Add `--emulator` to also install the emulator and a system image (override with `ANDROID_SYSTEM_IMAGE`). Tested only up to the question: refusal and non-interactive runs install nothing; the SDK, platforms 35 and 36, build tools, the emulator and the image `system-images/android-35/google_apis/x86_64` install, and `flutter doctor` then reports no issues; `saasdevbox-host emulator start` works headless and with a window (host GPU through Vulkan, about 3 GB of RAM, 20 to 40 seconds to boot). The packages and versions above match Flutter 3.50.2; a newer Flutter may ask for others. The old `;` form is still accepted in `ANDROID_SYSTEM_IMAGE`. Generated projects have no Android platform and `script/dev` only runs the Linux client. To try one on the emulator: `flutter create --platforms=android .` in `app/` (about 6 minutes for the first `flutter build apk --debug`, which downloads Gradle and build tools), start the API with `rails server -b 127.0.0.1 -p 3000`, and run `adb reverse tcp:3000 tcp:3000` (in `~/Android/Sdk/platform-tools`), because `127.0.0.1` inside the emulator is the emulator itself. A note typed in the app on the emulator reached PostgreSQL this way.
+- **Android:** Generate a project with `saasdevbox new NAME --android`. Run `saasdevbox-host android` on the host to review Google's terms and install the SDK and emulator, then start the emulator with `saasdevbox-host emulator start`. See the generated project's README for the API and Flutter commands; `script/dev` runs the Linux client only. The [Android pilot](../Docs/todo.md#2-build-and-recreate-the-box) exercised a debug build and notes flow on one emulator, both headless and windowed. A physical device, release build and signing have not been tested.
+- **iOS:** see [isim](#ios-simulator-isim) below.
 - **Windows:** `saasdevbox-wine program.exe` runs Windows programs with Proton-GE. Building a Flutter Windows app here does not work and is not set up.
+
+## iOS simulator (isim)
+
+```sh
+saasdevbox-host ios                    # once: downloads isim 0.36.0 into the box home
+saasdevbox-host emulator start --ios   # add --headless without a display
+saasdevbox-host emulator stop --ios
+```
+
+[isim](https://github.com/kolabs-dev/isim) is **not Apple's simulator**. It runs Swift and Objective-C apps against its own reimplementation of the frameworks. **It has not been shown to run a Flutter app**, including the generated one, and it cannot build for a device ([decision 0008](../Docs/decisions/0008-ios-alternatives.md)). Android stays the default and the only emulator that ran the app.
+
+The release is pinned and checked against a checksum kept in `saasdevbox-ios-setup`; the project publishes no build attestation. `isim` on the box's `PATH` is that release (`isim install App.app`, `isim help`). Do not use `isim update`: it runs a script from the project's main branch.
 
 ## Files and persistence
 

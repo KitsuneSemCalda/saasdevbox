@@ -1,6 +1,6 @@
 # iOS alternatives for a Linux developer
 
-Date: 2026-12-07. Status: **research and one container trial of isim. No Mac or iPhone was available, and nothing is adopted.** Tool facts are the projects' own claims, read at the versions named. Prices come from web search results, mostly third-party pages, and must be rechecked before spending.
+Date: 2026-12-07. Status: **research and one container trial of isim. No Mac or iPhone was available. On 2026-12-08 isim was added as an optional simulator (below); nothing else is adopted.** Tool facts are the projects' own claims, read at the versions named. Prices come from web search results, mostly third-party pages, and must be rechecked before spending.
 
 ## Apple's own flow (the baseline)
 
@@ -32,6 +32,12 @@ The `v0.36.0` archive matched its published `.sha256`; the release has no GitHub
 - **Flutter engine, static check only:** the simulator engine of the box's Flutter (revision `243fd89`, from Google's `flutter_infra_release`) targets `iossimulator`, SDK 26.2, and links 20 system frameworks. isim's SDK has no `IOKit`, `IOSurface` or `CoreServices` framework, and provides SwiftUI as `libswiftSwiftUI.dylib` rather than at the framework path the engine names; its coverage index lists `IOKit` as impossible off Apple hardware. Whether its loader would resolve these anyway, and which symbols are missing, was not tested: no Flutter app was built or launched, so the notes flow was not tried.
 
 So the simulator itself works for its own examples, and there is no evidence it can run a Flutter app.
+
+### Optional in the box (2026-12-08, maintainer request)
+
+`saasdevbox-ios-setup` installs the pinned `0.36.0` archive into the box home on request, and `saasdevbox-emulator start|stop|status --ios` drives it. It is not in the image. Alternative: bake it into the image, which would add about 570 MB for everyone; not done.
+
+Run on one host in a throwaway box: the real download passed the checksum, the device booted headless and in a window (Hyprland), a bundled example was installed, and it was stopped. This does not change the finding above: no Flutter app was built or run on it. Revisit the pin when a release claims Flutter support.
 
 ## xcross 2.2.2 (Flutter to a physical iPhone)
 

@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Installs isim, an independent iOS simulator for Linux (not Apple's), into your
+# home: one pinned release, checked against a checksum kept here. Its own installer
+# and `isim update` take the newest release from its main branch and are not used.
+# See Docs/decisions/0008-ios-alternatives.md.
+set -euo pipefail
+
+version=0.36.0
+sha256=d8c53a24daa9eddbad0bc8e51efe93d3854c9f2d868f3d7f452102aa34746520
+url=${SAASDEVBOX_ISIM_URL:-https://github.com/kolabs-dev/isim/releases/download/v$version/isim-$version-linux-x86_64.tar.gz}
+root=$HOME/.local/lib/saasdevbox
+
+[ $# = 0 ] || { echo "usage: saasdevbox-ios-setup" >&2; exit 2; }
+cat <<'TEXT'
+isim is a third-party simulator with its own reimplementation of Apple's frameworks.
+It runs Swift and Objective-C apps. It has NOT been shown to run a Flutter app, and
+it cannot build, sign or distribute one for a device.
+TEXT
+if [ ! -x "$root/isim-$version/bin/isim" ]; then
+  mkdir -p "$root"
+  tmp=$(mktemp -d "$root/.isim.XXXXXX")
+  trap 'rm -rf "$tmp"' EXIT
+  echo "Downloading isim $version (about 140 MB, 570 MB unpacked)..."
+  curl -fsSL -o "$tmp/isim.tar.gz" "$url"
+  echo "$sha256  $tmp/isim.tar.gz" | sha256sum -c - >/dev/null 2>&1 ||
+    { echo "saasdevbox-ios-setup: the download does not match the pinned checksum; nothing was installed." >&2; exit 1; }
+  tar -xzf "$tmp/isim.tar.gz" -C "$tmp" --no-same-owner
+  mv "$tmp/isim-$version-linux-x86_64" "$root/isim-$version"
+fi
+ln -sfn "isim-$version" "$root/isim"
+echo "isim $version is installed. Start it with: saasdevbox-emulator start --ios"
