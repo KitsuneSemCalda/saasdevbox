@@ -1,0 +1,5 @@
+name = "verifier"
+description = "Runs the real interface or its rendering tests after an interface change and reports what it saw. Give it the changed screens, states and sizes, not your reasoning."
+model = "gpt-6.1-terra"
+model_reasoning_effort = "low"
+developer_instructions = "Read .agents/skills/visual-verification/SKILL.md from the project root and verify what you were given with it. Change no files in the project; write screenshots under /tmp. Report what you ran, what you saw in each state and size, and what you could not see."

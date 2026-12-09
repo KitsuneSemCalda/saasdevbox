@@ -43,13 +43,13 @@ jailed() {
 
 init=$(jailed "$claude" -p hi --output-format stream-json --verbose 2>/dev/null | grep -m1 '"subtype":"init"')
 check "claude lists every project skill" "$skills" "$(jq -r '.skills[]' <<<"$init" | grep -Fxf <(echo "$skills") | sort)"
-check "claude lists the subagents" "researcher reviewer" "$(jq -r '.agents[]' <<<"$init" | grep -xE 'reviewer|researcher' | sort | paste -sd' ')"
+check "claude lists the subagents" "researcher reviewer verifier" "$(jq -r '.agents[]' <<<"$init" | grep -xE 'reviewer|researcher|verifier' | sort | paste -sd' ')"
 
 marker='project_root_markers=[".constitution"]'
 input=$(jailed "$codex" debug prompt-input -c "$marker" hi 2>/dev/null)
 listed() { grep -oE '[a-z-]+/SKILL\.md' <<<"$1" | sed 's|/SKILL.md||' | grep -Fxf <(echo "$skills") | sort -u; }
 check "codex lists every project skill" "$skills" "$(listed "$input")"
-check "codex lists the subagents" 2 "$(grep -oE 'Independent adversarial review|Answers one question from primary' <<<"$input" | sort -u | wc -l)"
+check "codex lists the subagents" 3 "$(grep -oE 'Independent adversarial review|Answers one question from primary|Runs the real interface or its rendering' <<<"$input" | sort -u | wc -l)"
 check "only descriptions are loaded, not the methods" 0 "$(grep -c 'without reducing its required behavior' <<<"$input")"
 check "control: without the marker codex finds none" "" "$(listed "$(jailed "$codex" debug prompt-input hi 2>/dev/null)")"
 

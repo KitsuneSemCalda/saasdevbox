@@ -473,7 +473,7 @@ class GeneratorTest < Minitest::Test
     assert_equal skills, Dir.children(File.join(@parent, "shop", ".claude/skills")).sort
     notice = File.read(File.join(library, "NOTICE.md"))
     %w[c7e90a9 e3ba2aa 57d90c8 a6ba081 9b2ef9e f2d7ade 952435f].each { |revision| assert_includes notice, revision }
-    %w[reviewer researcher].each do |agent|
+    %w[reviewer researcher verifier].each do |agent|
       wanted = frontmatter(File.join(@parent, "shop", ".claude/agents/#{agent}.md")).fetch("skills")
       wanted.each { |name| assert_includes skills, name }
       toml = File.read(File.join(@parent, "shop", ".codex/agents/#{agent}.toml"))
