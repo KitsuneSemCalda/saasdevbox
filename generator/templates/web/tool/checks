@@ -5,8 +5,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # Go, golangci-lint and Tailwind come from mise.toml and mise.lock, checksums included.
-if [ -z "${SAASDEVBOX_MISE:-}" ]; then
-  SAASDEVBOX_MISE=1 exec mise exec -- "$0" "$@"
+if [ -z "${VIBEDEVBOX_MISE:-}" ]; then
+  VIBEDEVBOX_MISE=1 exec mise exec -- "$0" "$@"
 fi
 
 step() { printf '\n==> %s\n' "$*"; }

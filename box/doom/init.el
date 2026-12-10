@@ -1,6 +1,6 @@
 ;;; init.el -*- lexical-binding: t; -*-
 ;; The box's Doom modules for its stacks, in a terminal (`emacs -nw`).
-;; saasdevbox-emacs-setup copied this to ~/.config/doom; it is yours now.
+;; vibedevbox-emacs-setup copied this to ~/.config/doom; it is yours now.
 ;; After changing it, run `doom sync`. `SPC h d h` is Doom's help.
 
 (doom! :completion

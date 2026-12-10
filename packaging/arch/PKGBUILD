@@ -1,13 +1,17 @@
 # Maintainer: Arthur Augusto
-pkgname=saasdevbox-git
+pkgname=vibedevbox-git
 pkgver=0
 pkgrel=1
-pkgdesc='Development box and SaaS project generator (builds its box image locally)'
+pkgdesc='Development box and project setup for agent-assisted software engineering (builds its box image locally)'
 arch=(x86_64)
 url='https://github.com/KitsuneSemCalda/saasdevbox'
 license=(BSD-3-Clause)
 depends=(bash podman distrobox)
 makedepends=(git)
+# Named saasdevbox-git before the rename (Docs/decisions/0024-vibedevbox-rename.md).
+provides=(saasdevbox-git)
+conflicts=(saasdevbox-git)
+replaces=(saasdevbox-git)
 source=("$pkgname::git+$url.git")
 sha256sums=(SKIP)
 
@@ -19,12 +23,14 @@ pkgver() {
 package() {
   cd "$pkgname"
   # Same layout as the repository: the host script finds the files relative to itself.
-  local dest="$pkgdir/usr/share/saasdevbox"
+  local dest="$pkgdir/usr/share/vibedevbox"
   install -d "$dest/box" "$dest/generator"
   install -m644 .containerignore "$dest/"
-  cp -a box/Containerfile box/distrobox.ini box/profile.sh box/bin box/shell box/saasdevbox-host "$dest/box/"
+  cp -a box/Containerfile box/distrobox.ini box/profile.sh box/bin box/doom box/legacy box/shell box/vibedevbox-host \
+    box/saasdevbox-host "$dest/box/"
   cp -a generator/. "$dest/generator/"
   install -d "$pkgdir/usr/bin"
-  ln -s /usr/share/saasdevbox/box/saasdevbox-host "$pkgdir/usr/bin/saasdevbox-host"
+  ln -s /usr/share/vibedevbox/box/vibedevbox-host "$pkgdir/usr/bin/vibedevbox-host"
+  ln -s /usr/share/vibedevbox/box/saasdevbox-host "$pkgdir/usr/bin/saasdevbox-host"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

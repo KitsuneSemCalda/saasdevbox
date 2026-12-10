@@ -1,6 +1,6 @@
 # Diagrams
 
-How SaaSDevBox fits together, how a generated project's agents decide what to do, and what CI runs. The diagrams use [Mermaid](https://mermaid.js.org), which GitHub renders in Markdown. Each one was drawn from the code named under it. When the code changes, check the diagram again. Dashed lines mark planned parts that do not exist yet.
+How VibeDevBox fits together, how a generated project's agents decide what to do, and what CI runs. The diagrams use [Mermaid](https://mermaid.js.org), which GitHub renders in Markdown. Each one was drawn from the code named under it. When the code changes, check the diagram again. Dashed lines mark planned parts that do not exist yet.
 
 1. [The big picture](#1-the-big-picture)
 2. [Box lifecycle](#2-box-lifecycle)
@@ -17,17 +17,17 @@ How SaaSDevBox fits together, how a generated project's agents decide what to do
 ```mermaid
 flowchart LR
     subgraph Host["Host: x86_64 Linux"]
-        H["saasdevbox-host<br/>doctor · setup · update · new · run"]
+        H["vibedevbox-host<br/>doctor · setup · update · new · run"]
         P["Rootless Podman<br/>+ Distrobox"]
         HOME[("Your home<br/>shared with the box")]
     end
 
     subgraph Box["The box: Arch Linux, dated snapshot"]
         TOOLS["Ruby · Rails · Flutter<br/>PostgreSQL · MariaDB<br/>JDK · Android SDK (optional)"]
-        GEN["saasdevbox new"]
-        DB[("saasdevbox-db<br/>Unix sockets, ~/.saasdevbox")]
+        GEN["vibedevbox new"]
+        DB[("vibedevbox-db<br/>Unix sockets, ~/.vibedevbox")]
         AG["Claude Code · Codex<br/>ai-jail · ai-memory"]
-        LOOP["saasdevbox loop"]
+        LOOP["vibedevbox loop"]
     end
 
     subgraph Project["Generated project"]
@@ -49,7 +49,7 @@ flowchart LR
 
 The box is built on your machine from `box/Containerfile`; no image is published. It shares your home, display and network, so it is **not** a security boundary.
 
-Source: `box/saasdevbox-host`, `box/Containerfile`, `generator/bin/saasdevbox`.
+Source: `box/vibedevbox-host`, `box/Containerfile`, `generator/bin/vibedevbox`.
 
 ## 2. Box lifecycle
 
@@ -60,7 +60,7 @@ stateDiagram-v2
     Built --> InUse: enter / run / new
     InUse --> Built: exit
     InUse --> Stale: checkout changed (hash of box/ and generator/)
-    Stale --> Built: update (keeps saasdevbox:previous)
+    Stale --> Built: update (keeps vibedevbox:previous)
     Built --> Removed: remove (keeps box home and databases)
     Removed --> Built: setup
     Built --> Android: android (you accept Google's terms)
@@ -69,15 +69,15 @@ stateDiagram-v2
 
 `up` runs `doctor`, `setup` and `android` in a row. A stale box only causes a warning. Nothing blocks you from using it.
 
-Source: `box/saasdevbox-host`.
+Source: `box/vibedevbox-host`.
 
 ## 3. Generating a project
 
 ```mermaid
 flowchart TD
-    A["saasdevbox new NAME --database ..."] --> B{"Name valid?<br/>a-z 0-9 _, ≤50, not reserved"}
+    A["vibedevbox new NAME --database ..."] --> B{"Name valid?<br/>a-z 0-9 _, ≤50, not reserved"}
     B -- no --> X1["Refuse"]
-    B -- yes --> C{"Tools present?<br/>rails flutter dart git saasdevbox-db"}
+    B -- yes --> C{"Tools present?<br/>rails flutter dart git vibedevbox-db"}
     C -- no --> X2["Refuse: run inside the box"]
     C -- yes --> D{"Destination exists?"}
     D -- yes --> X3["Refuse"]
@@ -97,7 +97,7 @@ flowchart TD
 
 Libraries are added with each ecosystem's own CLI, never by editing `Gemfile` or `pubspec.yaml` by hand ([decision 0010](../decisions/0010-dependencies-by-official-cli.md)).
 
-Source: `generator/bin/saasdevbox` (`create`, `generate`, `claim_databases`).
+Source: `generator/bin/vibedevbox` (`create`, `generate`, `claim_databases`).
 
 ## 4. A generated project at run time
 
@@ -183,13 +183,13 @@ Source: `generator/templates/root/.constitution/PARANOID_ROUTING.md`.
 
 ## 7. The autonomous loop
 
-`saasdevbox loop --agent claude|codex "objective"`, run from a generated project.
+`vibedevbox loop --agent claude|codex "objective"`, run from a generated project.
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor U as You
-    participant L as saasdevbox loop<br/>(outside the jails)
+    participant L as vibedevbox loop<br/>(outside the jails)
     participant C as Clone of api/ or app/<br/>(committed state only)
     participant J1 as Jail 1: agent<br/>(ai-jail, API hosts only)
     participant J2 as Jail 2: checks<br/>(ai-jail, no agent state)
@@ -222,7 +222,7 @@ sequenceDiagram
     Note over L,C: Nothing is pushed or merged.<br/>ai-jail guards against mistakes, not hostile code.
 ```
 
-Source: `box/bin/saasdevbox-loop` (`iterate`, `stage`, `commit`, `PROTECTED`), [decision 0011](../decisions/0011-agent-environment.md).
+Source: `box/bin/vibedevbox-loop` (`iterate`, `stage`, `commit`, `PROTECTED`), [decision 0011](../decisions/0011-agent-environment.md).
 
 ## 8. Repository CI and release
 
@@ -274,4 +274,4 @@ flowchart TD
 
 Every step blocks on any finding. A step that was skipped or could not start has not passed ([`docs/checks.md`](constitution.md#documentsmd) in the generated project). This workflow has not been verified on GitHub either.
 
-Source: `generator/templates/root/.github/workflows/ci.yml`, `generator/bin/saasdevbox` (`CI_DATABASES`, `CI_WINDOWS`).
+Source: `generator/templates/root/.github/workflows/ci.yml`, `generator/bin/vibedevbox` (`CI_DATABASES`, `CI_WINDOWS`).

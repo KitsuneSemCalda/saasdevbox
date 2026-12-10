@@ -1,9 +1,0 @@
-#!/usr/bin/env bash
-# Runs a Windows program with Proton-GE's Wine, in a prefix kept in your home.
-# For trying Windows binaries; it is not a Windows build environment.
-set -euo pipefail
-
-export WINEPREFIX=${WINEPREFIX:-$HOME/.saasdevbox/wine}
-export WINEDEBUG=${WINEDEBUG:--all}
-mkdir -p "$(dirname "$WINEPREFIX")"
-exec /opt/proton-ge/files/bin/wine "$@"

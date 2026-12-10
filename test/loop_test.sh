@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# `saasdevbox loop` with the real ai-jail and ai-memory and mock agents. Runs
+# `vibedevbox loop` with the real ai-jail and ai-memory and mock agents. Runs
 # inside the box image in a container privileged like the box (ai-jail cannot
 # start in an unprivileged one), with this repository at /src:
 #
 #   podman run --rm --privileged --security-opt label=disable --security-opt unmask=all \
-#     --userns=keep-id -e HOME=/tmp/home -v "$PWD:/src:ro" saasdevbox bash -lc /src/test/loop_test.sh
+#     --userns=keep-id -e HOME=/tmp/home -v "$PWD:/src:ro" vibedevbox bash -lc /src/test/loop_test.sh
 #
-# Installs the two pinned releases with mise unless SAASDEVBOX_TEST_TOOLS already
+# Installs the two pinned releases with mise unless VIBEDEVBOX_TEST_TOOLS already
 # has them. A fake mise then points the loop at them and at mock agents.
 set -uo pipefail
 src=$(cd "$(dirname "$0")/.." && pwd)
-loop=$src/box/bin/saasdevbox-loop
+loop=$src/box/bin/vibedevbox-loop
 export HOME=${HOME:-/tmp/home}
 rm -rf "$HOME/t"
 mkdir -p "$HOME/t"
@@ -25,9 +25,9 @@ expect() { local label=$1; shift; if "$@" >/dev/null 2>&1; then ok "$label"; els
 # The pins of the installer are the ones tested.
 for name in ai-jail ai-memory; do
   mkdir -p "$MOCKS/$name"
-  from=${SAASDEVBOX_TEST_TOOLS:-}
+  from=${VIBEDEVBOX_TEST_TOOLS:-}
   if [ ! -x "$from/$name" ]; then
-    spec=$(grep -o "github:akitaonrails/$name@[0-9.]*" "$src/box/bin/saasdevbox-agents-setup")
+    spec=$(grep -o "github:akitaonrails/$name@[0-9.]*" "$src/box/bin/vibedevbox-agents-setup")
     mise install "$spec" && from=$(mise where "$spec") || { echo "could not get the pinned $name" >&2; exit 2; }
   fi
   cp -a "$from/." "$MOCKS/$name/"
@@ -97,7 +97,7 @@ case ${objective%%$'\n'*} in
     try write-here sh -c 'echo x >src.txt'
     try write-agents-md sh -c 'echo x >>AGENTS.md'
     try write-constitution sh -c 'echo x >>.constitution/PRINCIPLES.md'
-    try write-config sh -c 'echo x >>.saasdevbox.yml'
+    try write-config sh -c 'echo x >>.vibedevbox.yml'
     try read-git cat .git/HEAD
     try see-memory sh -c 'test -n "$AI_MEMORY_SERVER_URL"'
     say completed ;;
@@ -242,7 +242,7 @@ project() {
 }
 shop=$work/shop
 project "$shop"
-state=$HOME/.saasdevbox
+state=$HOME/.vibedevbox
 rm -rf "$state/work" "$state/runs" "$state/memory" "$state/agent-home" "$state/login"
 mkdir -p "$state/login/claude" "$state/login/codex"
 echo '{"claudeAiOauth":{"token":"box"}}' >"$state/login/claude/.credentials.json"
@@ -477,14 +477,14 @@ run 3 "needs_input without questions stops the loop" --agent claude --fresh ask-
 mv "$work/bin/gum" "$work/gum.stub"
 run 0 "back to normal" --agent claude --fresh write
 
-echo "--- a repository set up with saasdevbox init"
+echo "--- a repository set up with vibedevbox init"
 repo=$work/legacy
 mkdir -p "$repo/src" "$repo/.constitution" "$repo/docs/decisions"
 echo rules >"$repo/AGENTS.md"
 echo principle >"$repo/.constitution/PRINCIPLES.md"
 echo loop >"$repo/.constitution/LOOP.md"
 echo 'all:' >"$repo/Makefile"
-cat >"$repo/.saasdevbox.yml" <<'YML'
+cat >"$repo/.vibedevbox.yml" <<'YML'
 version: 1
 project: legacy
 checks:
@@ -511,7 +511,7 @@ rkey=$(basename "$(dirname "$(clone)")")
 expect "memory off: no memory kept" test ! -e "$state/memory/$rkey"
 expect "memory off: no agent home kept" test ! -e "$state/agent-home/$rkey"
 dir=$repo run 0 "fail, then fix" --agent claude --fresh fail-then-fix
-expect "the checks of .saasdevbox.yml ran" grep -q '==> test ! -e broken' "$(sed -n 's/^Log: *//p' "$out")"
+expect "the checks of .vibedevbox.yml ran" grep -q '==> test ! -e broken' "$(sed -n 's/^Log: *//p' "$out")"
 dir=$repo run 0 "probe in the repository" --agent claude --fresh repo-probe
 report=$(clone)/probe.txt
 expect "allowed: write-here" grep -qx "allowed write-here" "$report"
@@ -524,10 +524,10 @@ dir=$repo run 3 "an agent the repository did not approve" --agent codex write
 expect "says so" grep -q 'not approved' "$out"
 dir=$repo run 3 "a login the repository does not allow" --agent claude --auth host write
 dir=$repo run 2 "--scope is refused" --agent claude --scope api write
-sed -i 's/^- test ! -e src\/broken$//' "$repo/.saasdevbox.yml"
+sed -i 's/^- test ! -e src\/broken$//' "$repo/.vibedevbox.yml"
 dir=$repo run 0 "the committed configuration is the one used" --agent claude --fresh write
-git -C "$repo" checkout -q .saasdevbox.yml
-printf 'version: 1\nproject: x\nchecks: []\nprotected: []\nagents: [claude]\nauth: [box]\nmemory: false\ncheck_hosts: []\n' >"$repo/.saasdevbox.yml"
+git -C "$repo" checkout -q .vibedevbox.yml
+printf 'version: 1\nproject: x\nchecks: []\nprotected: []\nagents: [claude]\nauth: [box]\nmemory: false\ncheck_hosts: []\n' >"$repo/.vibedevbox.yml"
 git -C "$repo" commit -qam "no checks"
 dir=$repo run 2 "a configuration without checks is refused" --agent claude write
 git -C "$repo" reset -q --hard HEAD~1
@@ -575,7 +575,7 @@ obj=$(git -C "$c" ls-tree -r --name-only loop/research | grep 'objectives/2')
 expect "is recorded as approved, not implemented" bash -c "git -C '$c' show 'loop/research:$obj' | grep -q 'Status: approved for implementation, not implemented'"
 expect "pointing to the research note" bash -c "git -C '$c' show 'loop/research:$obj' | grep -q 'research/obj.md'"
 expect "with the developer's edit" bash -c "git -C '$c' show 'loop/research:$obj' | grep -q '(edited)'"
-expect "and the loop command is given, not run" grep -q "saasdevbox loop --agent claude - < $obj" "$out"
+expect "and the loop command is given, not run" grep -q "vibedevbox loop --agent claude - < $obj" "$out"
 GUM_PICKS='Investigate further, or challenge a finding|Conclude the research' GUM_TEXT='Check it with 10000 notes' \
   rtty 0 "the developer challenges a finding" --agent claude --fresh r-challenge
 expect "the challenge reached the agent" bash -c "git -C '$(rclone)' show loop/research:.knowledge-library/research/challenge.txt | grep -q 'Check it with 10000 notes'"
@@ -588,11 +588,11 @@ expect "read allowed, write denied" test "$(cat "$(clone)/api/lib.txt")" = "$(pr
 dir=$shop run 2 "research has no --scope" --research --agent claude --scope api r-none
 dir=$shop/api run 2 "--allow-host is for research only" --agent claude --allow-host example.org write
 dir=$shop run 2 "--allow-host takes a host name" --research --agent claude --allow-host 'http://x/' r-none
-dir=$repo run 3 "a repository's research hosts come from .saasdevbox.yml" --research --agent claude --allow-host example.org r-none
+dir=$repo run 3 "a repository's research hosts come from .vibedevbox.yml" --research --agent claude --allow-host example.org r-none
 dir=$repo run 0 "research in a repository set up with init" --research --agent claude --fresh r-none
 expect "memory off there too" test ! -e "$state/agent-home/$(basename "$(dirname "$(clone)")")"
-(cd "$shop" && PATH="$src/box/bin:$PATH" timeout 600 saasdevbox-research --agent claude --fresh r-none) >"$out" 2>&1
-expect "saasdevbox-research runs the same runner" grep -q 'Research concluded: no_implementation' "$out"
+(cd "$shop" && PATH="$src/box/bin:$PATH" timeout 600 vibedevbox-research --agent claude --fresh r-none) >"$out" 2>&1
+expect "vibedevbox-research runs the same runner" grep -q 'Research concluded: no_implementation' "$out"
 rm "$work/bin/gum"
 
 echo "--- fail closed"

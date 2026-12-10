@@ -1,5 +1,0 @@
-#!/usr/bin/env bash
-# `saasdevbox research`: the research workflow of .constitution/RESEARCH.md, run by
-# the same runner as `saasdevbox loop` (login, ai-jail, ai-memory, Gum questions),
-# writing only .knowledge-library/. See `saasdevbox loop --help`.
-exec saasdevbox-loop --research "$@"

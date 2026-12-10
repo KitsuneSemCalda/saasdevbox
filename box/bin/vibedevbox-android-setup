@@ -11,13 +11,13 @@ emulator=false
 case "${1:-}" in
   "") ;;
   --emulator) emulator=true ;;
-  *) echo "usage: saasdevbox-android-setup [--emulator]" >&2; exit 2 ;;
+  *) echo "usage: vibedevbox-android-setup [--emulator]" >&2; exit 2 ;;
 esac
 image=${ANDROID_SYSTEM_IMAGE:-system-images/android-35/google_apis/x86_64}
 image=${image//;//}
 
 if [ ! -t 0 ]; then
-  echo "saasdevbox-android-setup: run it in a terminal, so that you can answer." >&2
+  echo "vibedevbox-android-setup: run it in a terminal, so that you can answer." >&2
   exit 1
 fi
 cat <<'TERMS'
@@ -35,7 +35,7 @@ if [ "$answer" != accept ]; then
 fi
 
 sdk=${ANDROID_HOME:-$HOME/Android/Sdk}
-sdkmanager=${SAASDEVBOX_SDKMANAGER:-/opt/android-cmdline-tools/bin/sdkmanager}
+sdkmanager=${VIBEDEVBOX_SDKMANAGER:-/opt/android-cmdline-tools/bin/sdkmanager}
 mkdir -p "$sdk"
 # `flutter doctor` ignores an SDK without a platform and build tools, and
 # Flutter 3.50 asks for platform 36 and build tools 28.0.3 (checked on a real

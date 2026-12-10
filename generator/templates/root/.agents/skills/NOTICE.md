@@ -1,6 +1,6 @@
 # Sources of these skills
 
-Written for SaaSDevBox after reading the projects below at the revisions named (2026-12-08). Methods were adapted and rewritten; no upstream script, hook or dependency is included. Each skill has a `SOURCE.md` with its origin and a review date; the test suite fails when a date has passed, and the skill is renewed with `skeptical-research`.
+Written for VibeDevBox (then named SaaSDevBox) after reading the projects below at the revisions named (2026-12-08). Methods were adapted and rewritten; no upstream script, hook or dependency is included. Each skill has a `SOURCE.md` with its origin and a review date; the test suite fails when a date has passed, and the skill is renewed with `skeptical-research`.
 
 | Source | Revision | License | Used in |
 | --- | --- | --- | --- |
@@ -12,7 +12,7 @@ Written for SaaSDevBox after reading the projects below at the revisions named (
 | https://github.com/ConardLi/garden-skills | f2d7adeaf53dcce3d0eb19cbffe8c04f4c636c2a | MIT, (c) 2026 the garden-skills authors | ui-design, visual-verification |
 | https://github.com/Leonxlnx/taste-skill | 952435f63acece7d2fcb4b4d3c1786c1c43603e0 | MIT, (c) 2026 Leonxlnx | ui-design |
 
-`children-data`, `clitacks` and the stack skills (rails-api, flutter-app, phoenix, go-web) are SaaSDevBox's own.
+`children-data`, `clitacks` and the stack skills (rails-api, flutter-app, phoenix, go-web) are VibeDevBox's own.
 
 ## MIT License (for the MIT sources above)
 

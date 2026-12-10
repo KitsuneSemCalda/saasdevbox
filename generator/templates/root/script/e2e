@@ -15,7 +15,7 @@ export TEST_DATABASE=__NAME___e2e_$(od -An -N6 -tx1 /dev/urandom | tr -d ' \n')
 owned=
 # Locally, start the box's server. CI provides its own and sets PGHOST or DB_HOST.
 if [ -z "${PGHOST:-}${DB_HOST:-}" ]; then
-  saasdevbox-db start __DATABASE__
+  vibedevbox-db start __DATABASE__
 fi
 
 stop() {

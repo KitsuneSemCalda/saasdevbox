@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Runs a Windows program with Proton-GE's Wine, in a prefix kept in your home.
+# For trying Windows binaries; it is not a Windows build environment.
+set -euo pipefail
+
+# The box's state: VIBEDEVBOX_STATE, else ~/.vibedevbox, or ~/.saasdevbox in a home
+# from before the rename that has only that (Docs/decisions/0024-vibedevbox-rename.md).
+state=${VIBEDEVBOX_STATE:-$HOME/.vibedevbox}
+[ -n "${VIBEDEVBOX_STATE:-}" ] || [ -e "$state" ] || [ ! -d "$HOME/.saasdevbox" ] || state=$HOME/.saasdevbox
+export WINEPREFIX=${WINEPREFIX:-$state/wine}
+export WINEDEBUG=${WINEDEBUG:--all}
+mkdir -p "$(dirname "$WINEPREFIX")"
+exec /opt/proton-ge/files/bin/wine "$@"

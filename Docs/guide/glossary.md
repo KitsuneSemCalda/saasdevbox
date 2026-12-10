@@ -5,8 +5,8 @@
 | Term | Meaning |
 | --- | --- |
 | Box | The Arch Linux Distrobox container built from `box/Containerfile` |
-| Generator | `saasdevbox new`, which creates a project |
-| Loop | `saasdevbox loop`, the unattended, sandboxed agent run |
+| Generator | `vibedevbox new`, which creates a project |
+| Loop | `vibedevbox loop`, the unattended, sandboxed agent run |
 | Constitution | `.constitution/` plus `AGENTS.md`: the rules agents follow in a generated project |
 | Skill | A written method an agent loads when its description matches the work |
 | Subagent | An agent with its own context and model, started by the main agent (`reviewer`, `researcher`, `verifier`) |

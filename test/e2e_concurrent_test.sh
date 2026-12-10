@@ -17,12 +17,12 @@ rm -rf "$tmp/copy/app/build" "$tmp/copy/app/.dart_tool" "$tmp/copy/app/linux/flu
 
 e2e_databases() {
   case $engine in
-    postgresql) psql -h "$HOME/.saasdevbox/run" -d postgres -tAc "select datname from pg_database where datname like '${name}_e2e_%'" ;;
-    mysql) mariadb --no-defaults --socket="$HOME/.saasdevbox/run/mysql.sock" -u root -N -e "select schema_name from information_schema.schemata where schema_name like '${name}\\_e2e\\_%'" ;;
+    postgresql) psql -h "$HOME/.vibedevbox/run" -d postgres -tAc "select datname from pg_database where datname like '${name}_e2e_%'" ;;
+    mysql) mariadb --no-defaults --socket="$HOME/.vibedevbox/run/mysql.sock" -u root -N -e "select schema_name from information_schema.schemata where schema_name like '${name}\\_e2e\\_%'" ;;
   esac
 }
 
-saasdevbox-db start "$engine" >/dev/null || exit 1
+vibedevbox-db start "$engine" >/dev/null || exit 1
 [ -z "$(e2e_databases)" ] || { echo "FAIL $engine: e2e databases exist before the test"; exit 1; }
 
 run() { # run DIRECTORY PORT LABEL DISPLAY (each its own display: two `xvfb-run -a` race for the same one)

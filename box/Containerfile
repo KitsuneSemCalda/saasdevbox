@@ -1,4 +1,4 @@
-# Build from the repository root: podman build -t saasdevbox -f box/Containerfile .
+# Build from the repository root: podman build -t vibedevbox -f box/Containerfile .
 # Pilot inputs are recorded in Docs/decisions/0001-pilot.md.
 FROM docker.io/library/archlinux:base-devel@sha256:149aff45a4d11214cf7be8fb6d5ec9ff85403acf1302b0cdd4f733cd58599eee
 
@@ -42,14 +42,14 @@ RUN curl -fsSL -o /tmp/flutter.tar.xz "https://storage.googleapis.com/flutter_in
     && /opt/flutter/bin/flutter precache --linux \
     && chmod -R a+rwX /opt/flutter
 
-# Go for web/ (`saasdevbox new --web`), from the official release. GOTOOLCHAIN=local
+# Go for web/ (`vibedevbox new --web`), from the official release. GOTOOLCHAIN=local
 # keeps `go` from downloading another toolchain when a go.mod asks for one.
 RUN curl -fsSL -o /tmp/go.tar.gz "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz" \
     && echo "${GO_SHA256}  /tmp/go.tar.gz" | sha256sum -c - \
     && tar -xzf /tmp/go.tar.gz -C /usr/local && rm /tmp/go.tar.gz
 
 # Android (build tools only: the SDK and its licenses are left to the user,
-# see saasdevbox-android-setup, which asks first), AppImage packaging and Proton-GE.
+# see vibedevbox-android-setup, which asks first), AppImage packaging and Proton-GE.
 ARG ANDROID_TOOLS=17093898
 ARG ANDROID_TOOLS_SHA256=c71a5ad028f8cd0ed744b0876beb0007f93d082a7ba3e215685bb2b6420da9d3
 ARG APPIMAGETOOL_VERSION=1.9.1
@@ -98,7 +98,7 @@ RUN pacman -S --noconfirm --needed libxkbfile libbsd && pacman -Scc --noconfirm
 RUN pacman -S --noconfirm --needed \
       fish starship zoxide fzf ripgrep fd bat eza jq go-yq git-delta lazygit tmux mise \
     && pacman -Scc --noconfirm
-# Gum asks the product questions of `saasdevbox new` in a terminal; without it,
+# Gum asks the product questions of `vibedevbox new` in a terminal; without it,
 # or without a terminal, the generator asks nothing.
 RUN pacman -S --noconfirm --needed gum && pacman -Scc --noconfirm
 # Emacs for the terminal, language servers for it and the clipboard tools it
@@ -106,7 +106,7 @@ RUN pacman -S --noconfirm --needed gum && pacman -Scc --noconfirm
 # gopls (built with the box's Go; checked against the Go checksum database) and
 # ruby-lsp (a gem for the box's Ruby). The Arch packages of those two would bring
 # a second Go and a second Ruby. Doom Emacs goes in the box home, through
-# saasdevbox-emacs-setup.
+# vibedevbox-emacs-setup.
 RUN pacman -S --noconfirm --needed emacs-nox \
       vscode-html-languageserver vscode-css-languageserver vscode-json-languageserver \
       yaml-language-server typescript-language-server taplo-cli xclip wl-clipboard \
@@ -117,18 +117,24 @@ RUN GOBIN=/usr/local/bin GOPATH=/tmp/gopath GOCACHE=/tmp/gocache GOTOOLCHAIN=loc
     && rm -rf /tmp/gopath /tmp/gocache
 ARG RUBY_LSP_VERSION=0.26.11
 RUN gem install ruby-lsp -v "${RUBY_LSP_VERSION}" --no-document
-COPY box/doom/ /etc/saasdevbox/doom/
+COPY box/doom/ /etc/vibedevbox/doom/
 COPY box/shell/fish/conf.d/ /etc/fish/conf.d/
 COPY box/shell/fish/functions/ /usr/share/fish/vendor_functions.d/
 COPY box/shell/completions/ /usr/share/fish/vendor_completions.d/
-COPY box/shell/starship.toml /etc/saasdevbox/starship.toml
-COPY box/shell/tmux/ /etc/saasdevbox/tmux/
+COPY box/shell/starship.toml /etc/vibedevbox/starship.toml
+COPY box/shell/tmux/ /etc/vibedevbox/tmux/
 COPY box/shell/tmux.conf /etc/tmux.conf
 
 COPY box/bin/ /usr/local/bin/
-COPY box/profile.sh /etc/profile.d/saasdevbox.sh
+COPY box/profile.sh /etc/profile.d/vibedevbox.sh
 ENV PATH=/opt/flutter/bin:/usr/local/go/bin:$PATH GOTOOLCHAIN=local
 
 # Kept last so that generator changes do not rebuild the toolchain.
-COPY generator /opt/saasdevbox
-RUN ln -s /opt/saasdevbox/bin/saasdevbox /usr/local/bin/saasdevbox
+COPY generator /opt/vibedevbox
+RUN ln -s /opt/vibedevbox/bin/vibedevbox /usr/local/bin/vibedevbox
+# The names from before the rename to VibeDevBox, for projects and habits that
+# still use them; each runs the new command and says so (decision 0024).
+COPY box/legacy/saasdevbox /usr/local/lib/vibedevbox/saasdevbox
+RUN for command in /usr/local/bin/vibedevbox*; do \
+      ln -s /usr/local/lib/vibedevbox/saasdevbox "/usr/local/bin/saasdevbox${command#/usr/local/bin/vibedevbox}"; \
+    done

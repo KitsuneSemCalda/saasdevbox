@@ -1,4 +1,4 @@
-# SaaSDevBox guide
+# VibeDevBox guide
 
 This guide explains the whole project in one place. It summarizes; the detailed evidence is in [`Docs/decisions/`](../decisions), [`Docs/evidence/`](../evidence) and the [task list](../todo.md). Where a summary and the code disagree, the code and its tests win.
 
@@ -17,14 +17,14 @@ This guide explains the whole project in one place. It summarizes; the detailed 
 
 ## What it is
 
-SaaSDevBox combines two things:
+VibeDevBox combines two things:
 
 1. **The box.** A reusable Linux development environment (Arch Linux in a Distrobox container, built locally from a recipe; no image is published). It carries Ruby, Rails, Flutter, PostgreSQL, MariaDB, an optional Android toolchain, and command-line tools. It is inspired by [WebDevBox](https://github.com/akitaonrails/webdevbox).
-2. **The generator.** A command, `saasdevbox new NAME`, that creates a SaaS project prepared for work with coding agents: a Rails API, a Flutter client, a working "notes" example, tests, local checks, CI, and the instructions agents read (`AGENTS.md`, a constitution and a skill library).
+2. **The generator.** A command, `vibedevbox new NAME`, that creates a SaaS project prepared for work with coding agents: a Rails API, a Flutter client, a working "notes" example, tests, local checks, CI, and the instructions agents read (`AGENTS.md`, a constitution and a skill library).
 
 ## The idea
 
-From the maintainer's design note: SaaSDevBox is an **enforced vibe-engineering environment**. It is opinionated on purpose: it builds on **Claude Code** and **Codex** as the base agents, and the good practices (tests, checks, review, documented decisions) are enforced by tooling and written rules instead of being left to each session. Local models are a possible future direction, not a current goal.
+From the maintainer's design note: VibeDevBox is an **enforced vibe-engineering environment**. It is opinionated on purpose: it builds on **Claude Code** and **Codex** as the base agents, and the good practices (tests, checks, review, documented decisions) are enforced by tooling and written rules instead of being left to each session. Local models are a possible future direction, not a current goal.
 
 Three rules shape everything:
 
@@ -35,10 +35,10 @@ Three rules shape everything:
 The goal is understandable, verifiable SaaS applications built with agents under human review. A generated project is **not** production-ready and does not contain business features, authentication or billing.
 
 ```text
-saasdevbox/                 this repository
+vibedevbox/                 this repository
 ├── box/                    the development box: Containerfile, host script, in-box tools, Fish shell
 ├── generator/
-│   ├── bin/saasdevbox      the generator (`saasdevbox new`, `saasdevbox loop`)
+│   ├── bin/vibedevbox      the generator (`vibedevbox new`, `vibedevbox loop`)
 │   └── templates/          what a generated project is made of (api/, app/, root/, db/)
 ├── test/                   tests for the box and the generator
 ├── Docs/                   plan, decisions, evidence, research, this guide

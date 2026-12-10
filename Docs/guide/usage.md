@@ -12,16 +12,16 @@
 | A graphical session | Only to run the Flutter desktop client |
 | `/dev/kvm` | Only for the optional Android emulator |
 
-`saasdevbox-host doctor` checks all of this, prints the fix for each gap and changes nothing.
+`vibedevbox-host doctor` checks all of this, prints the fix for each gap and changes nothing.
 
 ## 1. Build the box (once)
 
 ```sh
 cd "$HOME"
-git clone https://github.com/KitsuneSemCalda/saasdevbox.git
-cd saasdevbox
-box/saasdevbox-host doctor
-box/saasdevbox-host setup      # builds the image locally and creates the box
+git clone https://github.com/KitsuneSemCalda/saasdevbox.git vibedevbox
+cd vibedevbox
+box/vibedevbox-host doctor
+box/vibedevbox-host setup      # builds the image locally and creates the box
 ```
 
 The build downloads tools and packages and takes a while. Tools and the Arch snapshot are pinned by version and checksum in `box/Containerfile`.
@@ -29,7 +29,7 @@ The build downloads tools and packages and takes a while. Tools and the Arch sna
 ## 2. Create a project
 
 ```sh
-box/saasdevbox-host new shop --dir "$HOME/Projects" --database postgresql
+box/vibedevbox-host new shop --dir "$HOME/Projects" --database postgresql
 ```
 
 In a terminal it first asks, with Gum, about the product: what it does, for whom, customers, business model, where it will operate, the personal data it expects, other requirements, then the database and the optional platforms. The answers go to `docs/product/context.md` and prefill parts of the PRD and TRD; `AGENTS.md` points to them without changing its rules ([decision 0018](../decisions/0018-project-questionnaire.md)). `--answers FILE` gives them as YAML, `--no-input` skips them, and without a terminal nothing is asked.
@@ -40,7 +40,7 @@ Options: `--database postgresql|mysql` (mysql is MariaDB), `--android`, `--windo
 
 ```sh
 cd ~/Projects/shop
-saasdevbox-host enter          # a Fish shell in the box (or: saasdevbox-host run -- script/dev)
+vibedevbox-host enter          # a Fish shell in the box (or: vibedevbox-host run -- script/dev)
 dev                            # abbreviation for script/dev
 ```
 
@@ -60,9 +60,9 @@ The generated `docs/checks.md` lists every check, what it blocks on and what it 
 
 Two ways:
 
-- **Interactive.** Run `saasdevbox-agents-setup` once in the box (installs Claude Code, Codex, ai-jail and ai-memory through mise), log in with your own account, then start the agent in the project. It reads `AGENTS.md` and the constitution, and chooses skills itself.
-- **Unattended loop.** `saasdevbox loop --agent claude "Add pagination to the notes index"` runs the agent without permission prompts, inside the ai-jail sandbox, on a clone of `api/` or `app/`, and commits only after the checks pass. Nothing is pushed. ai-jail protects against an agent's mistakes, not against hostile code ([decision 0011](../decisions/0011-agent-environment.md)).
-- **Research.** `saasdevbox research --agent claude "Is the notes search fast enough at 100,000 notes?"` investigates instead of implementing: the agent writes notes, sources and experiments only in `.knowledge-library/`, the runner executes its experiments on a throwaway copy and records the raw output as evidence, and you review the conclusion at the end. Research may end without any code change; an objective you approve is handed to `saasdevbox loop`, not run ([decision 0023](../decisions/0023-research-mode.md)).
+- **Interactive.** Run `vibedevbox-agents-setup` once in the box (installs Claude Code, Codex, ai-jail and ai-memory through mise), log in with your own account, then start the agent in the project. It reads `AGENTS.md` and the constitution, and chooses skills itself.
+- **Unattended loop.** `vibedevbox loop --agent claude "Add pagination to the notes index"` runs the agent without permission prompts, inside the ai-jail sandbox, on a clone of `api/` or `app/`, and commits only after the checks pass. Nothing is pushed. ai-jail protects against an agent's mistakes, not against hostile code ([decision 0011](../decisions/0011-agent-environment.md)).
+- **Research.** `vibedevbox research --agent claude "Is the notes search fast enough at 100,000 notes?"` investigates instead of implementing: the agent writes notes, sources and experiments only in `.knowledge-library/`, the runner executes its experiments on a throwaway copy and records the raw output as evidence, and you review the conclusion at the end. Research may end without any code change; an objective you approve is handed to `vibedevbox loop`, not run ([decision 0023](../decisions/0023-research-mode.md)).
 
 ## 6. Other targets
 
@@ -70,19 +70,19 @@ Two ways:
 | --- | --- | --- |
 | Linux desktop | default | Exercised on one host |
 | AppImage | `script/appimage` | May not run on distributions older than the box |
-| Android | `saasdevbox new NAME --android`, then `saasdevbox-host android` (you accept Google's terms) and `saasdevbox-host emulator start` | Debug build and notes flow on one emulator; no device, release or signing |
+| Android | `vibedevbox new NAME --android`, then `vibedevbox-host android` (you accept Google's terms) and `vibedevbox-host emulator start` | Debug build and notes flow on one emulator; no device, release or signing |
 | Windows | `--windows` adds a CI job that builds it on a GitHub runner | The box cannot build it; not run |
-| iOS | `saasdevbox-host ios` (isim) or `xcross` | Third-party; neither has been shown to run the generated app |
+| iOS | `vibedevbox-host ios` (isim) or `xcross` | Third-party; neither has been shown to run the generated app |
 
 ## 7. Maintain the box
 
 | Task | Command |
 | --- | --- |
-| Rebuild and recreate, keeping `saasdevbox:previous` | `saasdevbox-host update` |
-| Delete the box and images, keeping databases | `saasdevbox-host remove` |
-| Delete everything including databases | `rm -r ~/.local/share/saasdevbox/home` |
+| Rebuild and recreate, keeping `vibedevbox:previous` | `vibedevbox-host update` |
+| Delete the box and images, keeping databases | `vibedevbox-host remove` |
+| Delete everything including databases | `rm -r ~/.local/share/vibedevbox/home` |
 
-`enter`, `run`, `new` and `doctor` warn when the box does not match your checkout; run `update` then. Settings live in `~/.config/saasdevbox/config`; extra packages go in `~/.config/saasdevbox/extra.Containerfile`. Details: [box/README.md](../../box/README.md).
+`enter`, `run`, `new` and `doctor` warn when the box does not match your checkout; run `update` then. Settings live in `~/.config/vibedevbox/config`; extra packages go in `~/.config/vibedevbox/extra.Containerfile`. Details: [box/README.md](../../box/README.md).
 
 ## Safety notes
 

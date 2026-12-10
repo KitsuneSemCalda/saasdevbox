@@ -1,6 +1,6 @@
 # The reasoning behind the project
 
-SaaSDevBox puts into practice ideas the maintainer wrote on the blog [World of a Tailless Fox](https://worldoftaillessfox.com). This page summarizes them, in the order they matter to the project, and says where the project follows them and where it does not yet. The posts are opinion and experience reports, not specifications: where they and the code disagree, the code wins.
+VibeDevBox puts into practice ideas the maintainer wrote on the blog [World of a Tailless Fox](https://worldoftaillessfox.com). This page summarizes them, in the order they matter to the project, and says where the project follows them and where it does not yet. The posts are opinion and experience reports, not specifications: where they and the code disagree, the code wins.
 
 Posts used (all in Portuguese):
 
@@ -32,7 +32,7 @@ From the SaaS post:
 
 ## Why Go, Templ, HTMX, Alpine and Tailwind (Fake-React)
 
-Source: an **unpublished draft** post, so it may change before release. The maintainer states the decision there: use this stack as the **planned default web frontend** of SaaSDevBox, with Go and Templ as a presentation layer that can act as a BFF (a backend built for the frontend) in front of the Rails API. Flutter stays for desktop and mobile. Adopting the stack is the maintainer's decision; showing that it meets the requirements comes after.
+Source: an **unpublished draft** post, so it may change before release. The maintainer states the decision there: use this stack as the **planned default web frontend** of VibeDevBox, with Go and Templ as a presentation layer that can act as a BFF (a backend built for the frontend) in front of the Rails API. Flutter stays for desktop and mobile. Adopting the stack is the maintainer's decision; showing that it meets the requirements comes after.
 
 The draft's question is how much of a web interface needs React, and how much can be done with what the browser already offers plus small libraries working with the server. It names the proposal "Fake-React" as a provocation, not as an imitation of React.
 

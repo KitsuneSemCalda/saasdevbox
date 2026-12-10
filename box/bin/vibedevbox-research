@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# `vibedevbox research`: the research workflow of .constitution/RESEARCH.md, run by
+# the same runner as `vibedevbox loop` (login, ai-jail, ai-memory, Gum questions),
+# writing only .knowledge-library/. See `vibedevbox loop --help`.
+exec vibedevbox-loop --research "$@"

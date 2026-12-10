@@ -5,15 +5,18 @@ require "json"
 require "yaml"
 require_relative "context"
 
-# `saasdevbox init`: adds the engineering method (constitution, skills, subagents,
+# `vibedevbox init`: adds the engineering method (constitution, skills, subagents,
 # agent rules and a loop configuration) to an existing repository, around its own
 # architecture, tools and conventions. It never replaces a file: what exists is
 # kept, and a section is appended to an existing AGENTS.md or CLAUDE.md only with
 # the developer's consent. Everything it would do is shown before it does it.
-module Saasdevbox::Init
+module Vibedevbox::Init
   TEMPLATES = File.expand_path("../templates", __dir__)
-  CONFIG = ".saasdevbox.yml"
-  MARK = "<!-- saasdevbox:begin"
+  CONFIG = ".vibedevbox.yml"
+  MARK = "<!-- vibedevbox:begin"
+  # The marker and configuration file before the rename to VibeDevBox (decision 0024).
+  LEGACY_MARK = "<!-- saasdevbox:begin"
+  LEGACY_CONFIG = ".saasdevbox.yml"
   # Constitution files that hold for any project, taken as they are from the generator.
   GENERIC = %w[PRINCIPLES SKILL_ROUTING PARANOID_ROUTING IMPLEMENTATION COMPLETION LOOP RESEARCH].freeze
   LIBRARY = %w[README.md sources.md evidence/README.md research/README.md experiments/README.md objectives/README.md].freeze
@@ -170,7 +173,7 @@ module Saasdevbox::Init
     { "project" => 80, "description" => 600, "architecture" => 4000, "constraints" => 4000 }.each do |key, limit|
       raise Invalid, "#{source}: #{key} must be text" unless result[key].is_a?(String)
 
-      result[key] = Saasdevbox::Context.clean_text(%w[architecture constraints].include?(key) ? "requirements" : "audience",
+      result[key] = Vibedevbox::Context.clean_text(%w[architecture constraints].include?(key) ? "requirements" : "audience",
                                                    result[key], source)
       raise Invalid, "#{source}: #{key} is longer than #{limit} characters" if result[key].length > limit
     end
@@ -189,7 +192,7 @@ module Saasdevbox::Init
   def lines(text) = text.split("\n").map(&:strip).reject(&:empty?)
 
   def ask(root, defaults, detected)
-    c = Saasdevbox::Context
+    c = Vibedevbox::Context
     puts "Setting up #{root} for agents. Nothing is written until you confirm the plan at the end."
     puts "Found: #{detected[:technologies].empty? ? 'no known build files' : detected[:technologies].join(', ')}."
     answers = {
@@ -209,7 +212,7 @@ module Saasdevbox::Init
                                AGENTS, many: true),
       "auth" => c.gum_choose("Which logins may the loop use? (x to select)", AUTH, many: true,
                              selected: [AUTH["box"], AUTH["key"]]),
-      "memory" => gum_yes?("Keep agent memory for this project in the box (~/.saasdevbox/memory)?", false),
+      "memory" => gum_yes?("Keep agent memory for this project in the box (~/.vibedevbox/memory)?", false),
       "check_hosts" => lines(c.gum("write", "--header", "Hosts the checks must reach, such as a package registry " \
                                                         "(one per line; empty for none)", "--char-limit", "2000")),
       "personal_data" => gum_yes?("Does it handle personal data?", false),
@@ -254,8 +257,8 @@ module Saasdevbox::Init
     agents = read(root, "AGENTS.md")
     if agents.nil?
       create.call("AGENTS.md", render.call(File.read(File.join(TEMPLATES, "init", "AGENTS.md"))).sub("__SECTION__", section))
-    elsif agents.include?(MARK)
-      actions << Action.new(:keep, "AGENTS.md", nil, "already has a SaaSDevBox section")
+    elsif agents.include?(MARK) || agents.include?(LEGACY_MARK)
+      actions << Action.new(:keep, "AGENTS.md", nil, "already has a VibeDevBox section")
     else
       actions << consented(answers, Action.new(:append, "AGENTS.md", "\n#{section}"), "has its own instructions")
     end
@@ -311,7 +314,7 @@ module Saasdevbox::Init
       "protected" => answers["protected"], "agents" => answers["agents"], "auth" => answers["auth"],
       "memory" => answers["memory"], "check_hosts" => answers["check_hosts"]
     }
-    "# Read by `saasdevbox loop`; written by `saasdevbox init`. Agents cannot change it.\n" \
+    "# Read by `vibedevbox loop`; written by `vibedevbox init`. Agents cannot change it.\n" \
       "# checks run in order after each step of an agent; protected are paths (globs) agents may not change;\n" \
       "# agents and auth are what the organization approved; memory keeps agent memory in the box.\n" +
       YAML.dump(data).delete_prefix("---\n")
@@ -328,13 +331,13 @@ module Saasdevbox::Init
       "__ARCHITECTURE__" => answers["architecture"].empty? ? "[FILL IN] main parts, how they talk, what must not change." : answers["architecture"],
       "__TECHNOLOGIES__" => detected[:technologies].empty? ? "none recognized" : detected[:technologies].join(", "),
       "__DECISIONS__" => decisions_place(root),
-      "__CHECKS__" => answers["checks"].empty? ? "None recorded yet: `saasdevbox loop` refuses to run until `checks` in `.saasdevbox.yml` lists at least one." : answers["checks"].each_with_index.map { |cmd, i| "#{i + 1}. `#{cmd}`" }.join("\n"),
+      "__CHECKS__" => answers["checks"].empty? ? "None recorded yet: `vibedevbox loop` refuses to run until `checks` in `.vibedevbox.yml` lists at least one." : answers["checks"].each_with_index.map { |cmd, i| "#{i + 1}. `#{cmd}`" }.join("\n"),
       "__PROTECTED__" => code_list(ALWAYS_PROTECTED + answers["protected"], ""),
       "__DOCUMENTS__" => docs.empty? ? "No documentation was found besides this file." : docs.join("\n"),
       "__CONFIDENTIALITY__" => CONFIDENTIALITY.fetch(answers["confidentiality"]),
-      "__AGENTS__" => answers["agents"].empty? ? "none yet (`saasdevbox loop` refuses to start)" : answers["agents"].map { |a| AGENTS[a] }.join(", "),
+      "__AGENTS__" => answers["agents"].empty? ? "none yet (`vibedevbox loop` refuses to start)" : answers["agents"].map { |a| AGENTS[a] }.join(", "),
       "__AUTH__" => answers["auth"].empty? ? "none" : answers["auth"].map { |a| AUTH[a] }.join("; "),
-      "__MEMORY__" => answers["memory"] ? "kept for this project only, in the box's home (~/.saasdevbox/memory)." : "off: nothing from a run is kept outside the repository.",
+      "__MEMORY__" => answers["memory"] ? "kept for this project only, in the box's home (~/.vibedevbox/memory)." : "off: nothing from a run is kept outside the repository.",
       "__HOSTS__" => answers["check_hosts"].empty? ? "none" : answers["check_hosts"].join(", "),
       "__CONSTRAINTS__" => answers["constraints"].empty? ? "" : "Other rules:\n\n#{answers['constraints']}"
     }
@@ -378,7 +381,7 @@ module Saasdevbox::Init
   def run(directory, answers_file:, no_input:, interactive:)
     root = File.realpath(directory)
     if %w[.constitution api app].all? { |part| File.directory?(File.join(root, part)) } && !exists?(root, CONFIG)
-      raise Invalid, "#{root} was generated by `saasdevbox new`; it already has all of this"
+      raise Invalid, "#{root} was generated by `vibedevbox new`; it already has all of this"
     end
     git = IO.popen(["git", "-C", root, "rev-parse", "--show-toplevel"], err: File::NULL, &:read).strip
     raise Invalid, "#{root} is not a Git repository: run `git init` first" if git.empty?
@@ -403,11 +406,11 @@ module Saasdevbox::Init
     notes = []
     kept = actions.select { |a| a.kind == :keep && a.reason.include?("not changed") }
     unless kept.empty?
-      notes << "Not changed without your consent: #{kept.map(&:path).join(', ')}. To add the SaaSDevBox section, " \
+      notes << "Not changed without your consent: #{kept.map(&:path).join(', ')}. To add the VibeDevBox section, " \
                "run again with modify_existing: true in an answers file, or copy it from AGENTS.md of a new project."
     end
-    notes << "No verification command: add `checks` to #{CONFIG} before using `saasdevbox loop`." if answers["checks"].empty?
-    notes << "No AI agent approved: add `agents` to #{CONFIG} before using `saasdevbox loop`." if answers["agents"].empty?
+    notes << "No verification command: add `checks` to #{CONFIG} before using `vibedevbox loop`." if answers["checks"].empty?
+    notes << "No AI agent approved: add `agents` to #{CONFIG} before using `vibedevbox loop`." if answers["agents"].empty?
     notes << "Review the new files and commit them: the loop's agents only see committed files."
     notes.join("\n")
   end

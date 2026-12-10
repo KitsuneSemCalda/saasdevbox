@@ -63,7 +63,7 @@ The note lists about 150 tools across Rails, Flutter and shared categories: stat
 
 ## Database
 
-PostgreSQL by default and MariaDB with `--database mysql` (maintainer decision, 2026-12-05, replacing an earlier SQLite choice). "MySQL" here means MariaDB and does not prove compatibility with Oracle's MySQL; CI uses `postgres:18` and `mariadb:11.8`. Servers run as your user on Unix sockets only, without passwords, started by `saasdevbox-db`. The generator claims a project's two databases (`_development`, `_test`) by creating them, so it never adopts or deletes data it did not create.
+PostgreSQL by default and MariaDB with `--database mysql` (maintainer decision, 2026-12-05, replacing an earlier SQLite choice). "MySQL" here means MariaDB and does not prove compatibility with Oracle's MySQL; CI uses `postgres:18` and `mariadb:11.8`. Servers run as your user on Unix sockets only, without passwords, started by `vibedevbox-db`. The generator claims a project's two databases (`_development`, `_test`) by creating them, so it never adopts or deletes data it did not create.
 
 ## Environment
 

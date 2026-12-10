@@ -13,11 +13,11 @@ engine=${DATABASES:-postgresql}
 engine=${engine%% *}
 name=defects_$$
 work=$(mktemp -d)
-trap 'for s in development test; do saasdevbox-db drop "$engine" "${name}_$s" >/dev/null 2>&1 || true; done; rm -rf "$work"' EXIT
+trap 'for s in development test; do vibedevbox-db drop "$engine" "${name}_$s" >/dev/null 2>&1 || true; done; rm -rf "$work"' EXIT
 fail=0
 rows=()
 
-saasdevbox new "$name" --dir "$work" --database "$engine" >"$work/generate.log" 2>&1 || { cat "$work/generate.log"; exit 1; }
+vibedevbox new "$name" --dir "$work" --database "$engine" >"$work/generate.log" 2>&1 || { cat "$work/generate.log"; exit 1; }
 project=$work/$name
 cd "$project" || exit 1
 git add -A && git -c user.name=t -c user.email=t@t commit -qm base

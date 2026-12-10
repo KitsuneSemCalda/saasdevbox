@@ -8,20 +8,20 @@ ${custom.services}\
 ╰─ $character"""
 
 [custom.header]
-command = "saasdevbox-prompt header"
+command = "vibedevbox-prompt header"
 when = true
 shell = ["bash", "--noprofile", "--norc"]
 format = "(╭─ [$output]($style)\n)"
 style = "bold cyan"
 
 [custom.stack]
-command = "saasdevbox-prompt stack"
+command = "vibedevbox-prompt stack"
 when = true
 shell = ["bash", "--noprofile", "--norc"]
 format = "(│  $output\n)"
 
 [custom.services]
-command = "saasdevbox-prompt services"
+command = "vibedevbox-prompt services"
 when = true
 shell = ["bash", "--noprofile", "--norc"]
 format = "(│  $output\n)"

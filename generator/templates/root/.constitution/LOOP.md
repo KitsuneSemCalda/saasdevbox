@@ -1,6 +1,6 @@
 # Autonomous loop
 
-For runs started with `saasdevbox loop`. The objective comes with the run; this file never holds one. Runs started with `saasdevbox research` follow `RESEARCH.md` instead, and this file only for asking the developer.
+For runs started with `vibedevbox loop`. The objective comes with the run; this file never holds one. Runs started with `vibedevbox research` follow `RESEARCH.md` instead, and this file only for asking the developer.
 
 1. Read `PRINCIPLES.md`, then only the other files here that the objective needs. Look in `.knowledge-library/README.md` for research on the area; `RESEARCH.md` says how to use it.
 2. Investigate, implement and verify, within your current subsystem. Route skills as `SKILL_ROUTING.md` says, again after a failed check.

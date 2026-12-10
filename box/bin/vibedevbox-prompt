@@ -11,7 +11,7 @@ while [ -n "$root" ] && ! { [ -f "$root/script/dev" ] && [ -d "$root/api" ] && [
 done
 
 case ${1:-} in
-  header) name=${root:-$PWD}; [ "$name" != "$HOME" ] || name='~'; echo "SaaSDevBox · ${name##*/}" ;;
+  header) name=${root:-$PWD}; [ "$name" != "$HOME" ] || name='~'; echo "VibeDevBox · ${name##*/}" ;;
   stack)
     [ -n "$root" ] || exit 0
     rails=$(sed -n 's/^    rails (\([0-9]*\.[0-9]*\).*/\1/p' "$root/api/Gemfile.lock" 2>/dev/null) || true
@@ -29,7 +29,7 @@ case ${1:-} in
     esac
     out=
     if [ -n "$engine" ]; then
-      if saasdevbox-db status "$engine" >/dev/null 2>&1; then out="$label ● · "; else out="$label ○ · "; fi
+      if vibedevbox-db status "$engine" >/dev/null 2>&1; then out="$label ● · "; else out="$label ○ · "; fi
     fi
     api=○
     for file in "$root"/api/tmp/pids/{dev,server}.pid; do
@@ -38,5 +38,5 @@ case ${1:-} in
       if [[ $pid =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null; then api=●; fi
     done
     echo "${out}API $api" ;;
-  *) echo "Usage: saasdevbox-prompt header|stack|services" >&2; exit 64 ;;
+  *) echo "Usage: vibedevbox-prompt header|stack|services" >&2; exit 64 ;;
 esac

@@ -3,8 +3,8 @@
 # CSS, which Tailwind builds from the classes those files use. Commit both.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if [ -z "${SAASDEVBOX_MISE:-}" ] && ! command -v tailwindcss >/dev/null; then
-  SAASDEVBOX_MISE=1 exec mise exec -- "$0" "$@" # tools pinned in mise.toml and mise.lock
+if [ -z "${VIBEDEVBOX_MISE:-}" ] && ! command -v tailwindcss >/dev/null; then
+  VIBEDEVBOX_MISE=1 exec mise exec -- "$0" "$@" # tools pinned in mise.toml and mise.lock
 fi
 go tool templ generate >/dev/null
 tailwindcss -i input.css -o static/app.css --minify 2>/dev/null

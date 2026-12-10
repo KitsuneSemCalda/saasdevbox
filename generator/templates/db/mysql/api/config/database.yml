@@ -1,4 +1,4 @@
-# Development and test use the box's MariaDB socket (`saasdevbox-db start mysql`).
+# Development and test use the box's MariaDB socket (`vibedevbox-db start mysql`).
 # DB_HOST and DB_PASSWORD switch to TCP, as in CI.
 default: &default
   adapter: trilogy
@@ -9,7 +9,7 @@ default: &default
   host: <%= ENV["DB_HOST"] %>
   password: <%= ENV["DB_PASSWORD"] %>
 <% else %>
-  socket: <%= File.expand_path("~/.saasdevbox/run/mysql.sock") %>
+  socket: <%= File.join(ENV.fetch("VIBEDEVBOX_STATE") { File.expand_path("~/.vibedevbox") }, "run", "mysql.sock") %>
 <% end %>
 
 development:

@@ -1,7 +1,7 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# `saasdevbox loop`: runs a coding agent without permission prompts, only inside
+# `vibedevbox loop`: runs a coding agent without permission prompts, only inside
 # ai-jail, on a separate clone of one subsystem of a generated project. The checks
 # run in a second jail; commits are made here, outside, and nothing is pushed.
 # See Docs/decisions/0011-agent-environment.md.
@@ -15,17 +15,27 @@ require "shellwords"
 require "socket"
 require "yaml"
 
-STATE = File.join(Dir.home, ".saasdevbox")
+# The box's state: VIBEDEVBOX_STATE, else ~/.vibedevbox, or ~/.saasdevbox in a home
+# from before the rename that has only that (Docs/decisions/0024-vibedevbox-rename.md).
+STATE = ENV.fetch("VIBEDEVBOX_STATE") do
+  [".vibedevbox", ".saasdevbox"].map { |name| File.join(Dir.home, name) }
+                                .then { |new, old| File.exist?(new) || !File.directory?(old) ? new : old }
+end
 SCOPES = %w[api app].freeze
-# A repository set up with `saasdevbox init` is one scope, the whole repository,
+# A repository set up with `vibedevbox init` is one scope, the whole repository,
 # configured by this file. Its rules are always protected from the agent.
-CONFIG = ".saasdevbox.yml"
+CONFIG = ".vibedevbox.yml"
+# Its name before the rename, still read; `vibedevbox init` renames it.
+LEGACY_CONFIG = ".saasdevbox.yml"
 REPO = "repo"
 RESEARCH = "research"
 LIBRARY = ".knowledge-library"
 EVIDENCE = "#{LIBRARY}/evidence".freeze
-RULES = [CONFIG, "AGENTS.md", "CLAUDE.md", ".constitution", ".agents", ".claude", ".codex", EVIDENCE].freeze
+RULES = [CONFIG, LEGACY_CONFIG, "AGENTS.md", "CLAUDE.md", ".constitution", ".agents", ".claude", ".codex", EVIDENCE].freeze
 MAX_OBJECTIVE = 100_000
+# The ai-memory workspace that holds every project's memory. It keeps the name it
+# had before the rename: memory already stored under it stays reachable.
+MEMORY_WORKSPACE = "saasdevbox"
 
 # +entry+ is the part of the credential file that is the agent's login: Claude
 # Code keeps the tokens of MCP servers in the same file, and they stay out.
@@ -103,14 +113,14 @@ QUESTION_LIMITS = { questions: 5, options: 8, text: 4000, label: 120, evidence: 
 EXITS = { completed: 0, usage: 2, authorization: 3, blocked: 4, no_progress: 5, limit: 6, infrastructure: 7 }.freeze
 
 USAGE = <<~TEXT
-  Usage: saasdevbox loop --agent claude|codex [options] [OBJECTIVE]
-         saasdevbox research --agent claude|codex [--allow-host HOST]... [QUESTION]
-         saasdevbox loop login claude|codex
+  Usage: vibedevbox loop --agent claude|codex [options] [OBJECTIVE]
+         vibedevbox research --agent claude|codex [--allow-host HOST]... [QUESTION]
+         vibedevbox loop login claude|codex
 
   Login (--auth, default auto: the first that works, in this order):
     host  your login on the host (~/.claude/.credentials.json, ~/.codex/auth.json),
           only the agent's own entry; a token the agent renews is written back
-    box   the box's own login, from `saasdevbox loop login`
+    box   the box's own login, from `vibedevbox loop login`
     key   an API key: ANTHROPIC_API_KEY for claude; CODEX_API_KEY or OPENAI_API_KEY
           for codex
 
@@ -118,12 +128,12 @@ USAGE = <<~TEXT
   the committed state of api/ or app/. Without OBJECTIVE, reads it from stdin.
   Verified changes are committed to that clone; nothing is pushed or merged.
 
-  Research (saasdevbox research, .constitution/RESEARCH.md) works on the whole
+  Research (vibedevbox research, .constitution/RESEARCH.md) works on the whole
   repository and writes only .knowledge-library/: the agent's other changes are
   discarded. Experiments the agent lists run on a throwaway copy, in the checks'
   jail, and the runner writes their evidence. --allow-host lets the agent and the
   experiments reach a host. It ends with your review: conclude, investigate more,
-  or approve an implementation objective for `saasdevbox loop`.
+  or approve an implementation objective for `vibedevbox loop`.
 
   ai-jail protects against an agent's mistakes. It is NOT a boundary against
   hostile code.
@@ -146,7 +156,7 @@ def stop!(reason, message) = raise(Stop.new(reason, message))
 # Asked from the home directory: the project does not choose which binary runs.
 def tool(name)
   path = IO.popen(["mise", "which", name], chdir: Dir.home, err: File::NULL, &:read).strip
-  stop!(:infrastructure, "#{name} is not installed. Run: saasdevbox-agents-setup") unless File.executable?(path)
+  stop!(:infrastructure, "#{name} is not installed. Run: vibedevbox-agents-setup") unless File.executable?(path)
   path
 end
 
@@ -179,11 +189,11 @@ def locate(directory, scope, research: false)
 
   root = here
   until %w[.constitution api app].all? { |part| File.directory?(File.join(root, part)) }
-    if File.file?(File.join(root, CONFIG))
-      stop!(:usage, "a repository set up with `saasdevbox init` has one scope, the whole repository") unless [nil, REPO].include?(scope)
+    if configured?(root)
+      stop!(:usage, "a repository set up with `vibedevbox init` has one scope, the whole repository") unless [nil, REPO].include?(scope)
       return [root, research ? RESEARCH : REPO]
     end
-    stop!(:usage, "no project here: a generated one (.constitution/, api/ and app/) or one set up with `saasdevbox init`") if root == "/"
+    stop!(:usage, "no project here: a generated one (.constitution/, api/ and app/) or one set up with `vibedevbox init`") if root == "/"
     root = File.dirname(root)
   end
   if research
@@ -197,15 +207,21 @@ def locate(directory, scope, research: false)
 end
 
 # The configuration as committed: the agent sees committed files, so do the checks.
+def configured?(root) = [CONFIG, LEGACY_CONFIG].any? { |name| File.file?(File.join(root, name)) }
+
 def load_config(root)
   text, ok = git(root, "show", "HEAD:#{CONFIG}", check: false)
-  stop!(:usage, "#{CONFIG} is not committed; commit what `saasdevbox init` wrote first") unless ok
+  unless ok
+    text, ok = git(root, "show", "HEAD:#{LEGACY_CONFIG}", check: false)
+    warn "Note: #{LEGACY_CONFIG} is read as #{CONFIG}; `vibedevbox init` renames it." if ok
+  end
+  stop!(:usage, "#{CONFIG} is not committed; commit what `vibedevbox init` wrote first") unless ok
   data = YAML.safe_load(text)
   lists = %w[checks protected agents auth check_hosts]
   valid = data.is_a?(Hash) && data["version"] == 1 && lists.all? { |k| data[k].is_a?(Array) && data[k].all?(String) } &&
           [true, false].include?(data["memory"]) &&
           (data["research_hosts"].nil? || (data["research_hosts"].is_a?(Array) && data["research_hosts"].all?(String)))
-  stop!(:usage, "#{CONFIG} is not valid; run `saasdevbox init` again or fix it") unless valid
+  stop!(:usage, "#{CONFIG} is not valid; run `vibedevbox init` again or fix it") unless valid
   stop!(:usage, "#{CONFIG} lists no checks: add the commands that verify a change") if data["checks"].empty?
   data
 rescue Psych::Exception
@@ -410,7 +426,10 @@ def check_command(run)
   end
   return ["bash", "-c", "set -e; flutter pub get --offline --enforce-lockfile; tool/checks"] if run.scope == "app"
 
-  ["bash", "-c", 'set -e; saasdevbox-db start "$1"; bin/rails db:prepare; bin/checks', "checks", engine(run.work)]
+  # A project generated before the rename finds the socket in ~/.saasdevbox; in this
+  # throwaway home a link gives it the same server.
+  ["bash", "-c", 'set -e; mkdir -p ~/.vibedevbox; [ -e ~/.saasdevbox ] || ln -s .vibedevbox ~/.saasdevbox
+    vibedevbox-db start "$1"; bin/rails db:prepare; bin/checks', "checks", engine(run.work)]
 end
 
 # An existing project's checks may already fail before any change (a new
@@ -466,7 +485,7 @@ def research_prompt(question, failure, answers, notes)
 end
 
 def prompt(run, objective, failure, answers = nil)
-  database = run.scope == "api" ? "Start the database with `saasdevbox-db start #{engine(run.work)}`; it is private to this session." : ""
+  database = run.scope == "api" ? "Start the database with `vibedevbox-db start #{engine(run.work)}`; it is private to this session." : ""
   where = run.repo? ? "the repository, your current directory" : "the #{run.scope}/ subsystem, your current directory"
   up = run.repo? ? "" : "../"
   text = <<~TEXT
@@ -502,7 +521,7 @@ def agent_command(agent, key, run, text, answer)
   # An interrupted run leaves the workstream leased. This project's lock is ours,
   # and this server serves only the loop, so that launcher is gone.
   memory = [tool("ai-memory"), "run", "--no-jail", "--yolo", "--require-server", "--no-exit-prompt", "--force-unlock",
-            "--workspace", "saasdevbox", "--project", key, "--workstream", run.scope, "--or-new",
+            "--workspace", MEMORY_WORKSPACE, "--project", key, "--workstream", run.scope, "--or-new",
             "--executable", tool(agent), agent]
   return memory + ["-p", text, "--output-format", "json", "--json-schema", schema(run)] if agent == "claude"
 
@@ -628,7 +647,7 @@ def run_experiments(run, list, deadline, log)
     file = base
     file = "#{base}-#{SecureRandom.hex(2)}" while File.exist?(File.join(folder, "#{file}.txt"))
     File.write(File.join(folder, "#{file}.txt"), <<~TEXT)
-      Evidence recorded by `saasdevbox research`: the runner ran this command and wrote this file; the agent did not.
+      Evidence recorded by `vibedevbox research`: the runner ran this command and wrote this file; the agent did not.
       Experiment: #{name}
       Purpose: #{one_line(item['purpose'], 600)}
       Date: #{Time.now.strftime('%Y-%m-%dT%H:%M:%S%z')}
@@ -746,7 +765,7 @@ def approve_objective(run, objective, status, author, agent)
     #{objective}
 
     ---
-    Approved by the developer on #{Time.now.strftime('%Y-%m-%d')} at the end of `saasdevbox research` (#{agent}).
+    Approved by the developer on #{Time.now.strftime('%Y-%m-%d')} at the end of `vibedevbox research` (#{agent}).
     Research conclusion: #{status['conclusion']}. Research notes, most recent first: #{notes.empty? ? 'none' : notes.join(', ')}.
     Status: approved for implementation, not implemented. The evidence is in #{LIBRARY}/; check that it still applies.
   TEXT
@@ -756,7 +775,7 @@ def approve_objective(run, objective, status, author, agent)
   puts "Approved: #{relative}"
   puts "To implement it, bring the research into your project and start the loop with it:"
   puts "  git fetch #{run.work} loop/#{run.scope} && git merge FETCH_HEAD"
-  puts "  saasdevbox loop --agent #{agent} - < #{relative}"
+  puts "  vibedevbox loop --agent #{agent} - < #{relative}"
 end
 
 # Commits exactly what was staged before the checks ran, whatever they wrote.
@@ -774,7 +793,7 @@ end
 # the variable +key+. +part+ is the agent's login as it was read.
 Auth = Struct.new(:description, :path, :entry, :part, :key)
 
-def host_home = ENV["SAASDEVBOX_HOST_HOME"] || ENV.fetch("DISTROBOX_HOST_HOME", nil)
+def host_home = ENV["VIBEDEVBOX_HOST_HOME"] || ENV.fetch("DISTROBOX_HOST_HOME", nil)
 
 # The whole file and the agent's part of it; nil for a link, a missing file or
 # one that is not JSON.
@@ -834,7 +853,7 @@ def choose_auth(agent, mode, allowed = nil)
   end
   settings = AGENTS.fetch(agent)
   stop!(:authorization, "no usable #{agent} login (tried: #{order.join(', ')}). Log in on the host with " \
-                        "`#{settings[:host_login]}`, or here with `saasdevbox loop login #{agent}`, " \
+                        "`#{settings[:host_login]}`, or here with `vibedevbox loop login #{agent}`, " \
                         "or set #{settings[:keys].values.flatten.uniq.join(' or ')}")
 end
 
@@ -878,7 +897,7 @@ end
 # Atomic, with the file's own permissions: a reader sees the old or the new file.
 def replace_file(path, content)
   mode = File.stat(path).mode & 0o777
-  temporary = "#{path}.saasdevbox-#{Process.pid}"
+  temporary = "#{path}.vibedevbox-#{Process.pid}"
   File.write(temporary, content, perm: 0o600)
   File.chmod(mode, temporary)
   File.rename(temporary, path)
@@ -1036,7 +1055,7 @@ def record_decisions(run, author, agent, answers)
 
     body = ["# #{one_line(q.text, 120)}", "",
             "Date: #{Time.now.strftime('%Y-%m-%d')}. Status: #{q.kind} answered by the developer during " \
-            "`saasdevbox #{run.research? ? 'research' : 'loop'}` (#{agent}, #{run.scope}). Written by the runner from the agent's question.", "",
+            "`vibedevbox #{run.research? ? 'research' : 'loop'}` (#{agent}, #{run.scope}). Written by the runner from the agent's question.", "",
             "## Context", "", q.why.empty? ? "Not given." : q.why, "", "## Alternatives", ""]
     body += q.options.empty? ? ["None listed."] : q.options.map { |label, details| "- **#{label}**: #{details}" }
     body += ["", "## Choice", "", a["answer"], "", "Recommended by the agent: #{q.recommended.empty? ? 'none' : q.recommended}"]
@@ -1188,7 +1207,7 @@ def run_loop(agent, objective, options)
   stop!(:usage, "the objective is longer than #{MAX_OBJECTIVE} bytes") if objective.bytesize > MAX_OBJECTIVE
 
   root, scope = locate(Dir.pwd, options[:scope], research: options[:research])
-  config = load_config(root) if scope == REPO || (scope == RESEARCH && File.file?(File.join(root, CONFIG)))
+  config = load_config(root) if scope == REPO || (scope == RESEARCH && configured?(root))
   hosts = options[:hosts]
   if config && !hosts.empty?
     allowed = config["research_hosts"] || []
@@ -1262,7 +1281,7 @@ parser = OptionParser.new do |o|
   o.on("--max-minutes N", Float, "default 60") { |value| options[:minutes] = value }
   o.on("--auth KIND", "auto (default), host, box or key; see above") { |value| options[:auth] = value }
   o.on("--fresh", "start from the project's HEAD, setting the previous clone aside") { options[:fresh] = true }
-  o.on("--research", "research instead of implementation (what `saasdevbox research` runs)") { options[:research] = true }
+  o.on("--research", "research instead of implementation (what `vibedevbox research` runs)") { options[:research] = true }
   o.on("--allow-host HOST", "research only: a host the agent and the experiments may reach") do |value|
     stop!(:usage, "--allow-host takes a host name, like docs.example.org") unless value.match?(/\A[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+\z/i)
     options[:hosts] << value.downcase
@@ -1277,19 +1296,19 @@ begin
     puts parser.help
     exit(ARGV.empty? ? 0 : EXITS[:usage])
   end
-  stop!(:usage, "--allow-host is for research (saasdevbox research)") if !options[:hosts].empty? && !options[:research]
+  stop!(:usage, "--allow-host is for research (vibedevbox research)") if !options[:hosts].empty? && !options[:research]
   stop!(:usage, "give the objective as one argument, in quotes") if arguments.size > 1
   stop!(:usage, "give an objective, or pipe it in") if arguments.empty? && $stdin.tty?
   objective = (arguments.first && arguments.first != "-" ? arguments.first : $stdin.read).dup.force_encoding("UTF-8")
   stop!(:usage, "the objective is not valid UTF-8") unless objective.valid_encoding?
   run_loop(agent, objective, options)
 rescue Stop => e
-  warn "saasdevbox loop: #{e.message}"
+  warn "vibedevbox loop: #{e.message}"
   exit EXITS.fetch(e.reason)
 rescue OptionParser::ParseError => e
-  warn "saasdevbox loop: #{e.message}"
+  warn "vibedevbox loop: #{e.message}"
   exit EXITS[:usage]
 rescue Interrupt
-  warn "saasdevbox loop: interrupted"
+  warn "vibedevbox loop: interrupted"
   exit 130
 end

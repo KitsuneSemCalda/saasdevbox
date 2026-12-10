@@ -4,7 +4,7 @@ The API's tools come first, then the Flutter app's.
 
 ## API
 
-`saasdevbox new` adds the API's gems with `bundle add`, so Bundler picks each version when the project is created; the generator then pins `api/Gemfile` to that exact version. It skips releases published less than 7 days before. `Gemfile.lock` records a checksum for every gem, and Bundler checks them on each install; CI sets `BUNDLE_FROZEN` so it installs exactly that. The configuration files of the project set how strict each tool is, and `api/bin/checks` runs them all (see `docs/checks.md`).
+`vibedevbox new` adds the API's gems with `bundle add`, so Bundler picks each version when the project is created; the generator then pins `api/Gemfile` to that exact version. It skips releases published less than 7 days before. `Gemfile.lock` records a checksum for every gem, and Bundler checks them on each install; CI sets `BUNDLE_FROZEN` so it installs exactly that. The configuration files of the project set how strict each tool is, and `api/bin/checks` runs them all (see `docs/checks.md`).
 
 Nobody reviewed the versions your project received: two projects created on different days can differ, and a new release can make a check fail.
 
@@ -43,7 +43,7 @@ To update one: change its version, run `bundle update GEM --conservative`, run `
 | bundler-leak | Unmaintained since 2022 and GPL |
 | yardstick, benchmark-driver, benchmark-memory | Unmaintained for years; YARD's own statistics and benchmark-ips with memory_profiler cover them |
 | online_migrations | Same job as strong_migrations; the two conflict |
-| parallel_tests | Needs one database per process, and the generator only knows the databases it created (`saasdevbox-db drop`), so it could leave some behind. The example runs in under a second |
+| parallel_tests | Needs one database per process, and the generator only knows the databases it created (`vibedevbox-db drop`), so it could leave some behind. The example runs in under a second |
 | rspec-retry | Retrying hides flaky tests. A failed check must stay failed |
 | vcr | The API makes no outgoing requests. Add it with the first integration |
 | capybara, selenium-webdriver, cuprite | No server-rendered pages: the client is Flutter. The client-to-API flow is `script/e2e` |
@@ -54,7 +54,7 @@ To update one: change its version, run `bundle update GEM --conservative`, run `
 
 ## App (Flutter)
 
-`saasdevbox new` adds the app's Dart packages with `flutter pub add`, so Pub picks each version when the project is created; the generator then pins `app/pubspec.yaml` to that exact version. Pub has no minimum release age, so a release published the same day can be picked. `pubspec.lock` records a hash for every package and `flutter pub get --enforce-lockfile` checks it. `app/tool/checks` runs the checks (see `docs/checks.md`). To update a package, change its version, run `flutter pub upgrade PACKAGE`, run `tool/checks`, and review the lockfile diff.
+`vibedevbox new` adds the app's Dart packages with `flutter pub add`, so Pub picks each version when the project is created; the generator then pins `app/pubspec.yaml` to that exact version. Pub has no minimum release age, so a release published the same day can be picked. `pubspec.lock` records a hash for every package and `flutter pub get --enforce-lockfile` checks it. `app/tool/checks` runs the checks (see `docs/checks.md`). To update a package, change its version, run `flutter pub upgrade PACKAGE`, run `tool/checks`, and review the lockfile diff.
 
 ### Installed
 

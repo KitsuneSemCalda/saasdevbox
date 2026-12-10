@@ -2,7 +2,7 @@
 # Runs in the box image with the real servers: a database that was dropped and
 # replaced since it was claimed must not be dropped by the token of the first one.
 set -u
-helper=$(cd "$(dirname "$0")/.." && pwd)/box/bin/saasdevbox-db
+helper=$(cd "$(dirname "$0")/.." && pwd)/box/bin/vibedevbox-db
 fail=0
 expect() { local desc=$1; shift; if "$@"; then echo "ok   $desc"; else echo "FAIL $desc"; fail=1; fi; }
 for engine in ${DATABASES:-postgresql mysql}; do

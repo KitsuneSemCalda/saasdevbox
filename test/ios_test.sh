@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Tests saasdevbox-ios-setup and `saasdevbox-emulator --ios` with a stub isim;
+# Tests vibedevbox-ios-setup and `vibedevbox-emulator --ios` with a stub isim;
 # downloads nothing. The real simulator is not exercised here.
 set -euo pipefail
 
 bin=$(cd "$(dirname "$0")/.." && pwd)/box/bin
 tmp=$(mktemp -d)
-export HOME=$tmp/home TMPDIR=$tmp DISPLAY= WAYLAND_DISPLAY= SAASDEVBOX_EMULATOR_TIMEOUT=10
+export HOME=$tmp/home TMPDIR=$tmp DISPLAY= WAYLAND_DISPLAY= VIBEDEVBOX_EMULATOR_TIMEOUT=10
 unset ISIM_DATA
 mkdir -p "$HOME"
 record=$HOME/.local/share/isim/Library/isim/control
@@ -17,19 +17,19 @@ check() { # description, expected exit, expected output pattern, command...
   if [ "$status" = "$code" ] && grep -q -- "$pattern" <<<"$out"; then echo "ok   $desc"
   else echo "FAIL $desc (exit $status)"; echo "$out"; fail=1; fi
 }
-emu=$bin/saasdevbox-emulator
+emu=$bin/vibedevbox-emulator
 
-check "start without isim says how to install it" 1 "saasdevbox-ios-setup" "$emu" start --ios --headless
+check "start without isim says how to install it" 1 "vibedevbox-ios-setup" "$emu" start --ios --headless
 check "status without isim" 0 "not running" "$emu" status --ios
 check "unknown flag" 2 "Usage:" "$emu" start --ios --nope
 check "--headless only goes with start" 2 "Usage:" "$emu" stop --ios --headless
 
 echo "not isim" >"$tmp/bad.tar.gz"
-check "a download with another checksum is refused" 1 "does not match the pinned checksum" env SAASDEVBOX_ISIM_URL="file://$tmp/bad.tar.gz" "$bin/saasdevbox-ios-setup"
-check "and nothing is left behind" 0 "^$" ls -A "$HOME/.local/lib/saasdevbox"
+check "a download with another checksum is refused" 1 "does not match the pinned checksum" env VIBEDEVBOX_ISIM_URL="file://$tmp/bad.tar.gz" "$bin/vibedevbox-ios-setup"
+check "and nothing is left behind" 0 "^$" ls -A "$HOME/.local/lib/vibedevbox"
 
 # A stub isim: `boot` becomes a process named isim-runtime, like the real one.
-stub=$HOME/.local/lib/saasdevbox/isim/bin
+stub=$HOME/.local/lib/vibedevbox/isim/bin
 mkdir -p "$stub"
 cp "$(command -v sleep)" "$stub/isim-runtime"
 cat >"$stub/isim" <<'STUB'
@@ -47,7 +47,7 @@ chmod +x "$stub/isim"
 
 check "a window needs a display" 1 "needs a display" "$emu" start --ios
 check "a crash on boot is reported" 1 "stub crash" env STUB_CRASH=1 "$emu" start --ios --headless
-check "a device that never draws is not ready" 1 "did not draw" env STUB_BLANK=1 SAASDEVBOX_EMULATOR_TIMEOUT=2 "$emu" start --ios --headless
+check "a device that never draws is not ready" 1 "did not draw" env STUB_BLANK=1 VIBEDEVBOX_EMULATOR_TIMEOUT=2 "$emu" start --ios --headless
 check "stop the one left running" 0 "Stopped" "$emu" stop --ios
 check "headless start waits for the screen" 0 "Ready" "$emu" start --ios --headless
 check "headless is passed to isim" 0 "boot boot --headless" cat "$HOME/boot-args"

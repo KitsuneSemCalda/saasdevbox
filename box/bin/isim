@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The isim installed by saasdevbox-ios-setup.
-isim=$HOME/.local/lib/saasdevbox/isim/bin/isim
-[ -x "$isim" ] || { echo "isim is not installed. Run: saasdevbox-ios-setup" >&2; exit 1; }
+# The isim installed by vibedevbox-ios-setup.
+isim=$HOME/.local/lib/vibedevbox/isim/bin/isim
+[ -x "$isim" ] || { echo "isim is not installed. Run: vibedevbox-ios-setup" >&2; exit 1; }
 exec "$isim" "$@"

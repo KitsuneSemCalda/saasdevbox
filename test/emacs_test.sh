@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Runs inside the box image: Doom Emacs installed by saasdevbox-emacs-setup, in a
+# Runs inside the box image: Doom Emacs installed by vibedevbox-emacs-setup, in a
 # terminal under tmux. Needs network the first time (Doom's packages). Pass a
 # persistent HOME to keep Doom between runs, as the box home does:
 #
 #   podman run --rm --userns=keep-id -e HOME=/home/box -v "$DIR:/home/box" \
-#     -v "$PWD:/src:ro" saasdevbox bash -l /src/test/emacs_test.sh
+#     -v "$PWD:/src:ro" vibedevbox bash -l /src/test/emacs_test.sh
 set -uo pipefail
 fail=0
 ok() { echo "ok   $1"; }
@@ -15,18 +15,18 @@ out=$(mktemp -d)
 trap 'tmux kill-server 2>/dev/null; rm -rf "$out"' EXIT
 
 echo "--- setup"
-saasdevbox-emacs-setup >"$out/setup.log" 2>&1
-expect "saasdevbox-emacs-setup succeeds" test $? = 0
+vibedevbox-emacs-setup >"$out/setup.log" 2>&1
+expect "vibedevbox-emacs-setup succeeds" test $? = 0
 expect "Doom is at the pinned commit" test "$(git -C ~/.config/emacs rev-parse HEAD)" = \
-  "$(sed -n 's/^DOOM_COMMIT=\([0-9a-f]*\).*/\1/p' "$(command -v saasdevbox-emacs-setup)")"
+  "$(sed -n 's/^DOOM_COMMIT=\([0-9a-f]*\).*/\1/p' "$(command -v vibedevbox-emacs-setup)")"
 echo ";; mine" >>~/.config/doom/config.el
-saasdevbox-emacs-setup >"$out/setup2.log" 2>&1
+vibedevbox-emacs-setup >"$out/setup2.log" 2>&1
 expect "a second run keeps your configuration" grep -q ";; mine" ~/.config/doom/config.el
 sed -i '/;; mine/d' ~/.config/doom/config.el
 expect "EDITOR is Emacs in the terminal" test "$EDITOR $VISUAL" = "emacs -nw emacs -nw"
 expect "doom is on PATH" command -v doom
 (HOME=$out/other; mkdir -p "$HOME/.config/emacs"; echo '(setq mine t)' >"$HOME/.config/emacs/init.el"
- saasdevbox-emacs-setup >"$out/other.log" 2>&1; echo $? >"$out/other.status")
+ vibedevbox-emacs-setup >"$out/other.log" 2>&1; echo $? >"$out/other.status")
 expect "someone else's ~/.config/emacs is refused" test "$(cat "$out/other.status")" = 1
 expect "... and left as it was" test "$(cat "$out/other/.config/emacs/init.el")" = '(setq mine t)'
 

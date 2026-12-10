@@ -1,6 +1,6 @@
 # Architecture
 
-Recorded by `saasdevbox init` from the developer's answers; the code is the authority. Update it when the structure changes.
+Recorded by `vibedevbox init` from the developer's answers; the code is the authority. Update it when the structure changes.
 
 Kind of project: __KIND__
 

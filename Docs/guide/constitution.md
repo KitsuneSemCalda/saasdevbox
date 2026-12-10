@@ -2,7 +2,7 @@
 
 A generated project gives its agents a short rulebook: `AGENTS.md` (the entry point, also read through `CLAUDE.md`) and the files in `.constitution/`. They exist so that an agent finds the context, commands and limits without being told each time. An agent reads a file when the task calls for it, not all of them.
 
-This repository has its own `AGENTS.md` for work on SaaSDevBox itself. The files described here are the **templates** in `generator/templates/root/` that every generated project receives.
+This repository has its own `AGENTS.md` for work on VibeDevBox itself. The files described here are the **templates** in `generator/templates/root/` that every generated project receives.
 
 ## Why it is split
 
@@ -32,7 +32,7 @@ The planned layout in the note is the one the generator produces: `AGENTS.md`, `
 | `VERIFICATION.md` | Running checks | The three check commands; never weaken or skip a check |
 | `DOCUMENTS.md` | Product, privacy, security or operations documents | Which document holds what, when to update it, who owns it (below) |
 | `COMPLETION.md` | Before saying it is done | Done means the behavior exists, error cases have proportional tests, affected checks pass and documents match; a check that did not run has not passed |
-| `LOOP.md` | A run started by `saasdevbox loop` | The loop protocol and the four final statuses (below) |
+| `LOOP.md` | A run started by `vibedevbox loop` | The loop protocol and the four final statuses (below) |
 
 ### `SKILL_ROUTING.md`
 
@@ -74,4 +74,4 @@ For unattended runs. Read the principles, investigate, implement and verify insi
 
 ## The project's own rules
 
-The repository's root `AGENTS.md` adds, for work on SaaSDevBox itself: all code and documentation in English; microcommits with Conventional Commits, only when asked; things that need the user are asked as questions, not left as notes; significant decisions get a record with at least one real alternative and primary sources; and the status vocabulary (planned, implemented, tested, measured, validated, supported). Its skill routing table and `ponytail` requirement apply to the repository's maintainers' agents.
+The repository's root `AGENTS.md` adds, for work on VibeDevBox itself: all code and documentation in English; microcommits with Conventional Commits, only when asked; things that need the user are asked as questions, not left as notes; significant decisions get a record with at least one real alternative and primary sources; and the status vocabulary (planned, implemented, tested, measured, validated, supported). Its skill routing table and `ponytail` requirement apply to the repository's maintainers' agents.

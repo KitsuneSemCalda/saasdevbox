@@ -1,10 +1,10 @@
-# Development and test use the box's PostgreSQL socket (`saasdevbox-db start postgresql`).
+# Development and test use the box's PostgreSQL socket (`vibedevbox-db start postgresql`).
 # PGHOST, PGUSER and PGPASSWORD override it, as in CI.
 default: &default
   adapter: postgresql
   encoding: unicode
   max_connections: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
-  host: <%= ENV.fetch("PGHOST") { File.expand_path("~/.saasdevbox/run") } %>
+  host: <%= ENV.fetch("PGHOST") { File.join(ENV.fetch("VIBEDEVBOX_STATE") { File.expand_path("~/.vibedevbox") }, "run") } %>
 
 development:
   <<: *default
