@@ -98,7 +98,7 @@ command -v saasdevbox
 
 ## Interactive shell
 
-Fish is the shell of your user inside the box, so `saasdevbox-host enter` and `distrobox enter saasdevbox` both open it. Your host shell is not changed, and the scripts, checks and CI stay in Bash. For a Bash session: `saasdevbox-host run -- bash -l`. A box created earlier needs `saasdevbox-host update`.
+Fish is the login shell of your user inside the box (Distrobox runs `chsh -s /bin/fish` there when it creates the box), so `saasdevbox-host enter` and `distrobox enter saasdevbox` both open it. Your host shell is not changed, and the scripts, checks and CI stay in Bash. For a Bash session: `saasdevbox-host run -- bash -l`. A box created earlier needs `saasdevbox-host update`.
 
 | Tool | Use |
 | --- | --- |
@@ -121,6 +121,17 @@ In a generated project the prompt shows the Rails version in `api/Gemfile.lock`,
 - `tmux` in the box uses its own socket in `~/.saasdevbox/tmux`, so it does not join the host's server.
 - Tools mise installs for a project come before the box's Ruby and Flutter; until you install one, the box's are used. A generated project has a `mise.toml` for CI, and mise warns about it until you run `mise trust` there.
 - To make `git` page through delta: `git config --global core.pager delta`.
+
+## Editor
+
+Emacs in the terminal is the box's editor: `EDITOR` and `VISUAL` are `emacs -nw`, so `git commit` and other tools open it. Doom Emacs goes in the box home, once:
+
+```sh
+saasdevbox-emacs-setup   # Doom at a pinned commit; a few minutes the first time
+emacs                    # SPC h d h is Doom's help; SPC g g is Magit
+```
+
+The configuration (`~/.config/doom`, copied from `/etc/saasdevbox/doom` only when you have none) covers Ruby and Rails, Go and Templ, HTML, CSS and JavaScript, Dart and Flutter, Elixir, Markdown, YAML, JSON, TOML and Org, with Magit and language servers through Eglot. The servers for Go, Ruby, Templ, Dart, HTML, CSS, JavaScript, JSON, YAML and TOML are in the box; Elixir's is not. Doom lives in the box home and survives `saasdevbox-host update`; run `saasdevbox-emacs-setup` again after an update that changes its pinned commit, and `doom sync` after changing `~/.config/doom/init.el`. Your host's Emacs configuration is not used or touched. See [decision 0022](../Docs/decisions/0022-terminal-emacs.md).
 
 ## Create a project
 

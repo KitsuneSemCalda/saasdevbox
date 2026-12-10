@@ -68,6 +68,7 @@ When an agent needs the developer, it ends an iteration with `needs_input` and u
 | --- | --- |
 | `saasdevbox-db start\|stop\|status postgresql\|mysql` | Database servers on Unix sockets in `~/.saasdevbox/run` |
 | `saasdevbox-db create\|drop DB NAME` | Create or delete one database (`drop` deletes data) |
+| `saasdevbox-emacs-setup` | Installs Doom Emacs in the box home at a pinned commit, with the box's configuration unless you have one |
 | `saasdevbox-agents-setup` | Installs Claude Code, Codex, ai-jail, ai-memory |
 | `saasdevbox-android-setup`, `saasdevbox-emulator` | Android SDK and emulator |
 | `saasdevbox-ios-setup`, `isim`, `saasdevbox-xcross-setup` | Third-party iOS options |
