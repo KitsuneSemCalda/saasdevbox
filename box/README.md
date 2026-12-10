@@ -116,7 +116,8 @@ Abbreviations, for a generated project's root: `api-check`, `app-check`, `dev`, 
 
 In a generated project the prompt shows the Rails version in `api/Gemfile.lock`, the box's Flutter version, whether the database server is running and whether the API is. `API ●` means a server that wrote `api/tmp/pids/dev.pid` or `server.pid` is alive.
 
-- Your `~/.config/fish`, `~/.config/starship.toml` and `~/.tmux.conf` in the box home override the box defaults.
+- Abbreviations for Git, listing files and going up (`gs`, `ll`, `...`), **Ctrl+G** to jump to a repository in your projects directory, and in tmux (prefix Ctrl+B) `|` and `-` to split, `h j k l` between panes, `S` to pick a session or open a project, `G` for lazygit and `P` for a shell in a popup. The full list is in [the CLI guide](../Docs/guide/cli.md#keys).
+- Your `~/.config/fish`, `~/.config/starship.toml` and `~/.tmux.conf` in the box home override the box defaults. A file in `~/.config/fish/conf.d/` named like one of the box's (`saasdevbox.fish`, `saasdevbox-abbr.fish`, `saasdevbox-keys.fish`) replaces it. The box's tmux files are in `/etc/saasdevbox/tmux/`.
 - `tmux` in the box uses its own socket in `~/.saasdevbox/tmux`, so it does not join the host's server.
 - Tools mise installs for a project come before the box's Ruby and Flutter; until you install one, the box's are used. A generated project has a `mise.toml` for CI, and mise warns about it until you run `mise trust` there.
 - To make `git` page through delta: `git config --global core.pager delta`.
