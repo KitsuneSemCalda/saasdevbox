@@ -133,6 +133,17 @@ build() {
   fi
 }
 
+# The host's Git, SSH, netrc and GitHub CLI logins, mounted read-only into the box
+# home where the tools look (decision 0027). Agents never see them: the loop's jail
+# has a private home and no SSH.
+credentials=".gitconfig .config/git .netrc .ssh .config/gh"
+
+# True when the box home has nothing of its own at PATH: absent, or the empty
+# mount point an earlier box left.
+leftover() {
+  [ ! -e "$1" ] || { [ -f "$1" ] && [ ! -s "$1" ]; } || { [ -d "$1" ] && [ -z "$(ls -A "$1")" ]; }
+}
+
 # Writes the Distrobox manifest for the current settings and prints its path.
 manifest() {
   local file
@@ -141,6 +152,15 @@ manifest() {
   # Distrobox gives the box user the host's shell; this later --env wins, inside the box only,
   # and the hook makes Fish the user's login shell in the box's own /etc/passwd.
   printf 'additional_flags="--env SHELL=/bin/fish"\ninit_hooks="chsh -s /bin/fish %s"\n' "$(id -un)" >>"$file"
+  local path
+  for path in $credentials; do
+    [ -e "$HOME/$path" ] || continue
+    if ! leftover "$home/$path"; then
+      echo "note: the box home has its own ~/$path; the host's is not mounted over it" >&2
+      continue
+    fi
+    printf 'volume="%s:%s:ro"\n' "$HOME/$path" "$home/$path" >>"$file"
+  done
   echo "$file"
 }
 

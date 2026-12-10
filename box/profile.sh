@@ -18,6 +18,12 @@ case :$PATH: in *":$HOME/.config/emacs/bin:"*) ;; *) PATH="$PATH:$HOME/.config/e
 VIBEDEVBOX_STATE=$HOME/.vibedevbox
 [ -e "$VIBEDEVBOX_STATE" ] || [ ! -d "$HOME/.saasdevbox" ] || VIBEDEVBOX_STATE=$HOME/.saasdevbox
 export VIBEDEVBOX_STATE
+
+# The host's Git settings are mounted read-only (decision 0027). Git reads them
+# through this file of the box home and writes `--global` settings here.
+export GIT_CONFIG_GLOBAL=$HOME/.config/vibedevbox/gitconfig
+[ -e "$GIT_CONFIG_GLOBAL" ] || { mkdir -p "${GIT_CONFIG_GLOBAL%/*}" &&
+  printf '[include]\n\tpath = ~/.config/git/config\n\tpath = ~/.gitconfig\n' >"$GIT_CONFIG_GLOBAL"; }
 # The box shares /tmp with the host: without its own socket directory, `tmux` here
 # would talk to the host's server and open panes outside the box.
 export TMUX_TMPDIR="$VIBEDEVBOX_STATE/tmux"

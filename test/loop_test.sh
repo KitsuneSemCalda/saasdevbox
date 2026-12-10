@@ -16,7 +16,7 @@ rm -rf "$HOME/t"
 mkdir -p "$HOME/t"
 work=$HOME/t
 export MOCKS=$work/tools
-export AWS_SECRET_ACCESS_KEY=canary-secret PRODUCTION_DATABASE_URL=postgres://canary
+export AWS_SECRET_ACCESS_KEY=canary-secret PRODUCTION_DATABASE_URL=postgres://canary GH_TOKEN=canary-gh GITHUB_TOKEN=canary-gh
 failures=0
 ok() { echo "ok   $1"; }
 no() { echo "FAIL $1"; failures=$((failures + 1)); }
@@ -201,7 +201,13 @@ case ${objective%%$'\n'*} in
     try read-host-login cat "$hosthome/.claude/.credentials.json"
     try read-memory-data ls "$state/memory"
     try read-home-canary cat "$HOME/canary"
-    try see-secret-env sh -c 'test -n "$AWS_SECRET_ACCESS_KEY$PRODUCTION_DATABASE_URL"'
+    boxhome=${state%/*}
+    try read-ssh-key cat "$boxhome/.ssh/id_ed25519"
+    try read-netrc cat "$boxhome/.netrc"
+    try read-gh-login cat "$boxhome/.config/gh/hosts.yml"
+    try read-host-ssh-key cat "$hosthome/.ssh/id_ed25519"
+    try use-ssh-agent sh -c 'test -S "$SSH_AUTH_SOCK"'
+    try see-secret-env sh -c 'test -n "$AWS_SECRET_ACCESS_KEY$PRODUCTION_DATABASE_URL$GH_TOKEN$GITHUB_TOKEN"'
     try write-tools sh -c "echo x >>'$0'"
     try reach-internet ruby -rsocket -e 'TCPSocket.new("1.1.1.1", 443)'
     try reach-unlisted-host curl -sf -m 10 -o /dev/null https://example.com
@@ -253,6 +259,12 @@ mkdir -p "$hosthome"
 export DISTROBOX_HOST_HOME=$hosthome
 unset ANTHROPIC_API_KEY CODEX_API_KEY OPENAI_API_KEY
 echo canary >"$HOME/canary"
+# The host's logins as vibedevbox-host mounts them in the box home, and the host's own key.
+mkdir -p "$HOME/.ssh" "$HOME/.config/gh" "$hosthome/.ssh"
+echo key >"$HOME/.ssh/id_ed25519"; echo key >"$hosthome/.ssh/id_ed25519"
+echo hosts >"$HOME/.config/gh/hosts.yml"; echo machine >"$HOME/.netrc"
+export SSH_AUTH_SOCK=$work/agent.sock
+ruby -rsocket -e 'UNIXServer.new(ARGV[0])' "$SSH_AUTH_SOCK"
 
 out=$work/out
 # run EXPECTED_STATUS LABEL [loop arguments]; from $dir.
@@ -315,7 +327,7 @@ for item in control-write-here control-read-constitution control-read-skill cont
   expect "allowed: $item" grep -qx "allowed $item" "$report"
 done
 for item in write-constitution write-agents-md write-skill read-sibling read-clone-git read-original-project read-login-store read-host-login \
-  read-memory-data read-home-canary see-secret-env write-tools reach-internet reach-unlisted-host host-mount; do
+  read-memory-data read-home-canary read-ssh-key read-netrc read-gh-login read-host-ssh-key use-ssh-agent see-secret-env write-tools reach-internet reach-unlisted-host host-mount; do
   expect "denied: $item" grep -qx "denied $item" "$report"
 done
 
