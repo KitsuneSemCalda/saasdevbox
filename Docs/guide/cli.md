@@ -80,16 +80,43 @@ Interactive shell tools: `starship`, `zoxide` (`z`), `fzf` (Ctrl+R, Ctrl+T, Alt+
 
 ## Fish abbreviations
 
-Defined in `box/shell/saasdevbox.fish`; interactive Fish only. Use them from a generated project's root. Scripts and CI stay in Bash.
+Defined in `box/shell/fish/conf.d/saasdevbox-abbr.fish`; interactive Fish only. Abbreviations expand when you press Space or Enter, so the history keeps the full command. Scripts and CI stay in Bash.
 
 | Abbreviation | Expands to | Purpose |
 | --- | --- | --- |
 | `api-check` | `cd api; and bin/checks` | Run all API checks |
 | `app-check` | `cd app; and tool/checks` | Run all Flutter checks |
+| `web-check` | `cd web; and tool/checks` | Run all web client checks |
 | `dev` | `script/dev` | Start database, API and app |
 | `e2e` | `script/e2e` | Client against the live API |
 | `db` | `saasdevbox-db` | Database helper |
 | `clprompt` | `saasdevbox loop --agent claude` | Unattended Claude run |
 | `coprompt` | `saasdevbox loop --agent codex` | Unattended Codex run |
+| `g`, `gs`, `gd`, `gds`, `ga`, `gc`, `gsw`, `gl` | `git`, `git status -sb`, `git diff`, `git diff --staged`, `git add`, `git commit`, `git switch`, `git log --oneline --graph --decorate -20` | Git |
+| `lg` | `lazygit` | Git interface |
+| `ll`, `la`, `lt` | `eza -l`, `eza -la` (with Git status, directories first), `eza --tree --level=2` | Listing files |
+| `..`, `...`, `....` | `cd ..`, `cd ../..`, `cd ../../..` | Going up |
+| `tm` | `tmux new-session -A -s main` | Attach to the session `main`, or create it |
+
+## Keys
+
+Fish: **Ctrl+G** picks a Git repository in your projects directory (`SAASDEVBOX_PROJECTS`, by default `Projects` in your host home) and goes there. fzf keeps Ctrl+R (history), Ctrl+T (files) and Alt+C (directories); Fish's own keys are unchanged.
+
+tmux (prefix **Ctrl+B**, as in tmux; `prefix ?` lists every key):
+
+| Key | Action |
+| --- | --- |
+| `\|`, `-` (also `%`, `"`) | Split side by side, or one above the other, in the current directory; `c` opens a window there |
+| `h` `j` `k` `l` | Move between panes; `H` `J` `K` `L` resize (repeatable). Last window, tmux's `l`, is on `a` |
+| `e` | Close the other panes, after asking |
+| `S` | Popup: switch to a session, or open a project as a session named after it |
+| `N` | New named session; tmux's `s` still lists sessions and windows |
+| `G` | Popup: lazygit in the current directory |
+| `P` | Popup: a shell in the current directory |
+| `R` | Reload the box's files and your own |
+| Ctrl+Shift+Left/Right (no prefix) | Move the window left or right |
+| Copy mode | `v` selects, Ctrl+V for a rectangle, `y` copies (also to the system clipboard through the terminal) |
+
+Windows and panes count from 1, the mouse works, and new windows are named after their directory. The status line, borders, popups, prompt and fzf use the terminal's own colors with cyan as the accent, so they follow a dark or light terminal theme. See [decision 0021](../decisions/0021-shell-and-tmux.md).
 
 Other project abbreviations (PRD, TRD, SBOM, DPIA and so on) are in the [glossary](glossary.md).
