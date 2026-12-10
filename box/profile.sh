@@ -13,10 +13,10 @@ case :$PATH: in *":$HOME/.config/emacs/bin:"*) ;; *) PATH="$PATH:$HOME/.config/e
 # The box's own state (databases, agent logins and memory, loop runs). A home from
 # before the rename to VibeDevBox keeps it in ~/.saasdevbox, which stays in use;
 # generated projects read this variable. See Docs/decisions/0024-vibedevbox-rename.md.
-if [ -z "${VIBEDEVBOX_STATE:-}" ]; then
-  VIBEDEVBOX_STATE=$HOME/.vibedevbox
-  [ -e "$VIBEDEVBOX_STATE" ] || [ ! -d "$HOME/.saasdevbox" ] || VIBEDEVBOX_STATE=$HOME/.saasdevbox
-fi
+# Always from this HOME: a value inherited from the host or from a shell with
+# another HOME would point at someone else's databases.
+VIBEDEVBOX_STATE=$HOME/.vibedevbox
+[ -e "$VIBEDEVBOX_STATE" ] || [ ! -d "$HOME/.saasdevbox" ] || VIBEDEVBOX_STATE=$HOME/.saasdevbox
 export VIBEDEVBOX_STATE
 # The box shares /tmp with the host: without its own socket directory, `tmux` here
 # would talk to the host's server and open panes outside the box.
