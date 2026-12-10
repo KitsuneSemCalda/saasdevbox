@@ -38,7 +38,7 @@ WEB_TOOLS = %w[
 # A gem release younger than this is not picked. `pub` has no such option.
 COOLDOWN_DAYS = 7
 VERSION = "0.1.0"
-USAGE = "Usage: saasdevbox new NAME [options]\n       saasdevbox init [DIR] [--answers FILE] [--no-input]"
+USAGE = "Usage: saasdevbox new NAME [options]\n       saasdevbox init [DIR] [--answers FILE] [--no-input]\n       saasdevbox loop|research --agent claude|codex [options] [TEXT]"
 DESCRIPTION = <<~TEXT
   Creates a Rails API (api/) and a Flutter Linux desktop client (app/) with a
   synthetic "notes" example, in a new directory called NAME. Run inside the box.
@@ -426,12 +426,13 @@ end
 
 # The loop belongs to the box, which has the sandbox it needs. `exec` takes the
 # arguments as they are, without a shell.
-if ARGV.first == "loop"
+if %w[loop research].include?(ARGV.first)
+  program = "saasdevbox-#{ARGV.first}"
   begin
     arguments = ARGV.drop(1)
-    exec(["saasdevbox-loop", "saasdevbox-loop"], *(arguments.empty? ? ["--help"] : arguments))
+    exec([program, program], *(arguments.empty? ? ["--help"] : arguments))
   rescue SystemCallError
-    warn "saasdevbox: saasdevbox-loop is not here. Run this inside the box."
+    warn "saasdevbox: #{program} is not here. Run this inside the box."
     exit 1
   end
 end
