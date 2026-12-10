@@ -10,18 +10,35 @@ require "fileutils"
 require "json"
 require "optparse"
 require "securerandom"
+require "shellwords"
 require "socket"
+require "yaml"
 
 STATE = File.join(Dir.home, ".saasdevbox")
 SCOPES = %w[api app].freeze
+# A repository set up with `saasdevbox init` is one scope, the whole repository,
+# configured by this file. Its rules are always protected from the agent.
+CONFIG = ".saasdevbox.yml"
+REPO = "repo"
+RULES = [CONFIG, "AGENTS.md", "CLAUDE.md", ".constitution", ".agents", ".claude", ".codex"].freeze
 MAX_OBJECTIVE = 100_000
 
+# +entry+ is the part of the credential file that is the agent's login: Claude
+# Code keeps the tokens of MCP servers in the same file, and they stay out.
+# +host+ is that file under the host's home; +keys+ maps the variable the agent
+# reads to the variables, in order, that may hold an API key.
 AGENTS = {
-  "claude" => { home: "CLAUDE_CONFIG_DIR", credential: ".credentials.json", login: %w[auth login],
+  "claude" => { home: "CLAUDE_CONFIG_DIR", credential: ".credentials.json", entry: "claudeAiOauth",
+                login: %w[auth login], host: ".claude/.credentials.json", host_login: "claude auth login",
+                keys: { "ANTHROPIC_API_KEY" => %w[ANTHROPIC_API_KEY] },
                 hosts: %w[api.anthropic.com platform.claude.com console.anthropic.com] },
-  "codex" => { home: "CODEX_HOME", credential: "auth.json", login: %w[login],
+  "codex" => { home: "CODEX_HOME", credential: "auth.json", entry: nil,
+               login: %w[login], host: ".codex/auth.json", host_login: "codex login",
+               # `codex exec` reads CODEX_API_KEY, not OPENAI_API_KEY.
+               keys: { "CODEX_API_KEY" => %w[CODEX_API_KEY OPENAI_API_KEY] },
                hosts: %w[api.openai.com chatgpt.com auth.openai.com] }
 }.freeze
+AUTH_ORDER = { "auto" => %w[host box key], "host" => %w[host], "box" => %w[box], "key" => %w[key] }.freeze
 
 # Changing one of these changes what "passes" means or what the project depends
 # on, which is for a person to decide.
@@ -38,17 +55,42 @@ PROTECTED = {
   ]
 }.freeze
 
+# Questions for the developer (status needs_input). Every field is required, as
+# Codex's strict schemas want; "" and [] stand for "not applicable".
+QUESTION_SCHEMA = {
+  type: "object", additionalProperties: false,
+  required: %w[id kind format question why options recommended evidence uncertainty allow_custom],
+  properties: {
+    id: { type: "string" },
+    kind: { type: "string", enum: %w[clarification decision authorization] },
+    format: { type: "string", enum: %w[single multiple confirm text] },
+    question: { type: "string" }, why: { type: "string" },
+    options: { type: "array", items: { type: "object", additionalProperties: false, required: %w[label details],
+                                       properties: { label: { type: "string" }, details: { type: "string" } } } },
+    recommended: { type: "string" }, evidence: { type: "array", items: { type: "string" } },
+    uncertainty: { type: "string" }, allow_custom: { type: "boolean" }
+  }
+}.freeze
 SCHEMA = JSON.generate(
-  type: "object", additionalProperties: false, required: %w[status summary],
-  properties: { status: { type: "string", enum: %w[completed continue needs_authorization blocked] },
-                summary: { type: "string" } }
+  type: "object", additionalProperties: false, required: %w[status summary questions],
+  properties: { status: { type: "string", enum: %w[completed continue needs_input needs_authorization blocked] },
+                summary: { type: "string" }, questions: { type: "array", items: QUESTION_SCHEMA } }
 )
+# Limits on what an agent can put in front of the developer.
+QUESTION_LIMITS = { questions: 5, options: 8, text: 4000, label: 120, evidence: 10 }.freeze
 
 EXITS = { completed: 0, usage: 2, authorization: 3, blocked: 4, no_progress: 5, limit: 6, infrastructure: 7 }.freeze
 
 USAGE = <<~TEXT
   Usage: saasdevbox loop --agent claude|codex [options] [OBJECTIVE]
          saasdevbox loop login claude|codex
+
+  Login (--auth, default auto: the first that works, in this order):
+    host  your login on the host (~/.claude/.credentials.json, ~/.codex/auth.json),
+          only the agent's own entry; a token the agent renews is written back
+    box   the box's own login, from `saasdevbox loop login`
+    key   an API key: ANTHROPIC_API_KEY for claude; CODEX_API_KEY or OPENAI_API_KEY
+          for codex
 
   Runs the agent with no permission prompts inside ai-jail, on a separate clone of
   the committed state of api/ or app/. Without OBJECTIVE, reads it from stdin.
@@ -108,13 +150,32 @@ def locate(directory, scope)
 
   root = here
   until %w[.constitution api app].all? { |part| File.directory?(File.join(root, part)) }
-    stop!(:usage, "no generated project here (.constitution/, api/ and app/)") if root == "/"
+    if File.file?(File.join(root, CONFIG))
+      stop!(:usage, "a repository set up with `saasdevbox init` has one scope, the whole repository") unless [nil, REPO].include?(scope)
+      return [root, REPO]
+    end
+    stop!(:usage, "no project here: a generated one (.constitution/, api/ and app/) or one set up with `saasdevbox init`") if root == "/"
     root = File.dirname(root)
   end
   scope ||= here.delete_prefix("#{root}/").split("/").first
   stop!(:usage, "which subsystem? Run it inside api/ or app/, or pass --scope api|app") unless SCOPES.include?(scope)
 
   [root, scope]
+end
+
+# The configuration as committed: the agent sees committed files, so do the checks.
+def load_config(root)
+  text, ok = git(root, "show", "HEAD:#{CONFIG}", check: false)
+  stop!(:usage, "#{CONFIG} is not committed; commit what `saasdevbox init` wrote first") unless ok
+  data = YAML.safe_load(text)
+  lists = %w[checks protected agents auth check_hosts]
+  valid = data.is_a?(Hash) && data["version"] == 1 && lists.all? { |k| data[k].is_a?(Array) && data[k].all?(String) } &&
+          [true, false].include?(data["memory"])
+  stop!(:usage, "#{CONFIG} is not valid; run `saasdevbox init` again or fix it") unless valid
+  stop!(:usage, "#{CONFIG} lists no checks: add the commands that verify a change") if data["checks"].empty?
+  data
+rescue Psych::Exception
+  stop!(:usage, "#{CONFIG} is not valid YAML")
 end
 
 def identity(root)
@@ -218,13 +279,14 @@ ensure
 end
 
 class Run
-  attr_reader :work, :scope, :dir, :scratch
+  attr_reader :work, :scope, :dir, :scratch, :config
 
-  def initialize(work, scope, scratch)
+  def initialize(work, scope, scratch, config = nil)
     @work = work
     @scope = scope
-    @dir = File.join(work, scope)
+    @dir = scope == REPO ? work : File.join(work, scope)
     @scratch = scratch
+    @config = config
     @gems = File.join(Dir.home, ".gems")
     @pub = File.join(Dir.home, ".pub-cache")
   end
@@ -247,15 +309,30 @@ class Run
      "--no-network", *mounts, *extra, "--", *command]
   end
 
+  def repo? = scope == REPO
+
   def environment
-    path = ["#{@gems}/ruby-4.0/bin", "/opt/flutter/bin", "/usr/local/bin", "/usr/bin"].join(":")
-    ["PATH=#{path}", "GEM_HOME=#{@gems}/ruby-4.0", "PUB_CACHE=#{@pub}"].flat_map { |pair| ["--env", pair] }
+    path = ["#{@gems}/ruby-4.0/bin", "/opt/flutter/bin", *tool_paths, "/usr/local/go/bin", "/usr/local/bin", "/usr/bin"].join(":")
+    ["PATH=#{path}", "GEM_HOME=#{@gems}/ruby-4.0", "PUB_CACHE=#{@pub}", "GOTOOLCHAIN=local"].flat_map { |pair| ["--env", pair] }
+  end
+
+  # The tools a repository pins with mise (its mise.toml), already installed:
+  # their directories are mapped read-only. Nothing is installed here.
+  def tool_paths
+    return [] unless repo? && File.file?(File.join(work, "mise.toml"))
+
+    @tool_paths ||= IO.popen(%w[mise bin-paths], chdir: work, err: File::NULL, &:read).split("\n")
+                      .select { |dir| dir.start_with?("#{Dir.home}/") && File.directory?(dir) }
   end
 
   private
 
   # Read-only context from the project root, and the API contract for the client.
+  # In a whole repository, its rules are mapped read-only over the writable clone
+  # and its .git is hidden behind an empty directory.
   def mounts
+    return repo_mounts + environment if repo?
+
     shared = %w[.constitution .agents .claude .codex AGENTS.md CLAUDE.md README.md docs]
     shared << "api/openapi" if scope == "app"
     maps = shared.map { |path| File.join(work, path) }.select { |path| File.exist?(path) }
@@ -267,6 +344,14 @@ class Run
     end
     args + environment
   end
+
+  def repo_mounts
+    empty = File.join(scratch, "empty")
+    FileUtils.mkdir_p(empty)
+    rules = RULES.map { |path| File.join(work, path) }.select { |path| File.exist?(path) }
+    rules.flat_map { |path| ["--map", path] } + ["--map", "#{empty}:#{File.join(work, '.git')}"] +
+      tool_paths.flat_map { |dir| ["--map", dir] } + (File.directory?(@gems) ? ["--map", @gems] : [])
+  end
 end
 
 def engine(work)
@@ -277,32 +362,78 @@ end
 # The database server runs inside the jail, in its throwaway home: the agent's
 # code never reaches the databases of the box.
 def check_command(run)
+  if run.repo?
+    script = run.config["checks"].map { |command| "printf '==> %s\\n' #{Shellwords.escape(command)}\n#{command}" }
+    return ["bash", "-c", "set -e\n#{script.join("\n")}"]
+  end
   return ["bash", "-c", "set -e; flutter pub get --offline --enforce-lockfile; tool/checks"] if run.scope == "app"
 
   ["bash", "-c", 'set -e; saasdevbox-db start "$1"; bin/rails db:prepare; bin/checks', "checks", engine(run.work)]
 end
 
-def check_hosts(scope)
-  # Brakeman asks RubyGems for its latest release; bundler-audit fetches advisories.
-  scope == "api" ? %w[rubygems.org github.com].flat_map { |host| ["--allow-host", host] } : []
+# An existing project's checks may already fail before any change (a new
+# compiler, a stale suggestion). Then every iteration would fail for reasons the
+# agent did not cause, so the loop says so first. Skipped when the clone carries
+# unfinished work from an earlier run.
+def baseline(run, log)
+  return unless git(run.work, "status", "--porcelain").first.empty?
+
+  puts "==> The project's checks, before any change"
+  checks = File.join(run.scratch, "baseline.log")
+  passed = supervise(run.jail(check_hosts(run), check_command(run)), dir: run.dir, env: {}, out: checks, err: checks,
+                     deadline: Process.clock_gettime(Process::CLOCK_MONOTONIC) + 1800).zero?
+  File.open(log, "a") { |file| file.write("baseline checks:\n", File.read(checks)) }
+  # What the checks wrote is not the agent's work: the agent starts from the commit.
+  git(run.work, "checkout", "-q", "--", ".")
+  git(run.work, "clean", "-q", "-f", "-d")
+  return puts("    passed") if passed
+
+  puts File.readlines(checks).last(20).join
+  stop!(:blocked, "the checks in #{CONFIG} already fail before any change, so the agent was not started. " \
+                  "Fix the project or the list of checks (a person's change), commit, and run again")
 end
 
-def prompt(run, objective, failure)
+def check_hosts(run)
+  # Brakeman asks RubyGems for its latest release; bundler-audit fetches advisories.
+  hosts = if run.repo? then run.config["check_hosts"]
+          elsif run.scope == "api" then %w[rubygems.org github.com]
+          else []
+          end
+  hosts.flat_map { |host| ["--allow-host", host] }
+end
+
+def prompt(run, objective, failure, answers = nil)
   database = run.scope == "api" ? "Start the database with `saasdevbox-db start #{engine(run.work)}`; it is private to this session." : ""
+  where = run.repo? ? "the repository, your current directory" : "the #{run.scope}/ subsystem, your current directory"
+  up = run.repo? ? "" : "../"
   text = <<~TEXT
-    You are working on the #{run.scope}/ subsystem, your current directory, without anyone to answer questions.
-    Read ../AGENTS.md and then ../.constitution/LOOP.md before acting. #{database}
+    You are working on #{where}.
+    Read #{up}AGENTS.md and then #{up}.constitution/LOOP.md before acting. #{database}
     Do not commit: the loop commits for you after the checks pass.
-    Finish with the structured status: completed, continue, needs_authorization or blocked, and a short summary.
+    Finish with the structured status: completed, continue, needs_input (with questions), needs_authorization or
+    blocked, a short summary, and questions ([] unless needs_input). LOOP.md says when and how to ask.
 
     Objective:
     #{objective}
   TEXT
   text += "\nThe checks failed after your last step. End of their output:\n#{failure}\n" if failure
+  text += "\n#{answers}" if answers
   text
 end
 
+# Memory is on for generated projects; a repository set up with `init` says.
+def memory?(run) = run.config.nil? || run.config["memory"]
+
 def agent_command(agent, key, run, text, answer)
+  unless memory?(run)
+    # Without ai-memory, which otherwise adds it, the agent's own flag for running without prompts.
+    return [tool(agent), "--dangerously-skip-permissions", "-p", text, "--output-format", "json", "--json-schema", SCHEMA] if agent == "claude"
+
+    return [tool(agent), "exec", "--dangerously-bypass-approvals-and-sandbox", "--skip-git-repo-check",
+            "--dangerously-bypass-hook-trust", "-c", 'project_root_markers=[".constitution"]',
+            "--output-schema", File.join(run.scratch, "out", "schema.json"), "-o", answer, text]
+  end
+
   # An interrupted run leaves the workstream leased. This project's lock is ours,
   # and this server serves only the loop, so that launcher is gone.
   memory = [tool("ai-memory"), "run", "--no-jail", "--yolo", "--require-server", "--no-exit-prompt", "--force-unlock",
@@ -339,10 +470,18 @@ end
 
 def stage(run)
   nested = Dir.glob("**/.git", File::FNM_DOTMATCH, base: run.dir)
+  nested -= [".git"] if run.repo?
   stop!(:authorization, "the agent created a Git repository inside #{run.scope}/: #{nested.join(', ')}") unless nested.empty?
 
-  git(run.work, "add", "-A", "--", run.scope)
-  touched = changed_paths(run.work) & PROTECTED.fetch(run.scope).map { |path| "#{run.scope}/#{path}" }
+  git(run.work, "add", "-A", "--", run.repo? ? "." : run.scope)
+  touched = if run.repo?
+              patterns = RULES.flat_map { |path| [path, "#{path}/**"] } + run.config["protected"]
+              changed_paths(run.work).select do |path|
+                patterns.any? { |pattern| File.fnmatch?(pattern, path, File::FNM_PATHNAME | File::FNM_DOTMATCH | File::FNM_EXTGLOB) }
+              end
+            else
+              changed_paths(run.work) & PROTECTED.fetch(run.scope).map { |path| "#{run.scope}/#{path}" }
+            end
   unless touched.empty?
     stop!(:authorization, "the agent changed files that define the checks or dependencies: #{touched.join(', ')}. " \
                           "Review them in #{run.work}")
@@ -356,24 +495,126 @@ def commit(run, author, summary)
 
   subject = summary.lines.first.to_s.gsub(/[[:cntrl:]]/, " ").strip[0, 60]
   subject = "agent changes" if subject.empty?
-  git(run.work, *author, "commit", "-q", "--no-verify", "-m", "chore(#{run.scope}): #{subject}")
-  puts "Committed: chore(#{run.scope}): #{subject}"
+  message = run.repo? ? "chore: #{subject}" : "chore(#{run.scope}): #{subject}"
+  git(run.work, *author, "commit", "-q", "--no-verify", "-m", message)
+  puts "Committed: #{message}"
 end
 
-def sync_credential(from, to)
-  return unless File.file?(from) && !File.symlink?(from)
+# A login the agent can use: a credential file (+path+, +entry+) or an API key in
+# the variable +key+. +part+ is the agent's login as it was read.
+Auth = Struct.new(:description, :path, :entry, :part, :key)
 
-  content = File.read(from)
-  JSON.parse(content)
-  File.delete(to) if File.symlink?(to)
-  File.write(to, content, perm: 0o600)
-rescue JSON::ParserError
-  warn "Ignored a credential file that is not valid JSON: #{from}"
+def host_home = ENV["SAASDEVBOX_HOST_HOME"] || ENV.fetch("DISTROBOX_HOST_HOME", nil)
+
+# The whole file and the agent's part of it; nil for a link, a missing file or
+# one that is not JSON.
+def read_login(path, entry)
+  return unless File.file?(path) && !File.symlink?(path)
+
+  data = JSON.parse(File.read(path))
+  part = entry ? data[entry] : data
+  [data, part] if data.is_a?(Hash) && part.is_a?(Hash)
+rescue JSON::ParserError, SystemCallError
+  nil
 end
 
-# Every project shares one login. Only a credential the agent renewed goes back,
-# so that a run does not undo what another one renewed meanwhile.
-def renewed?(path, given) = File.file?(path) && !File.symlink?(path) && File.read(path) != given
+# Usable means there is a login whose refresh token has not expired. An access
+# token that has expired is fine: the agent renews it.
+def usable_login(path, entry)
+  _, part = read_login(path, entry)
+  return if part.nil? || part.empty?
+
+  expiry = part["refreshTokenExpiresAt"]
+  part unless expiry.is_a?(Numeric) && expiry / 1000.0 < Time.now.to_f
+end
+
+def find_auth(agent, kind)
+  settings = AGENTS.fetch(agent)
+  case kind
+  when "host"
+    home = host_home
+    return if home.nil? || File.expand_path(home) == File.expand_path(Dir.home)
+
+    path = File.join(home, settings[:host])
+    part = usable_login(path, settings[:entry])
+    Auth.new("your #{agent} login on the host (#{path})", path, settings[:entry], part) if part
+  when "box"
+    path = File.join(STATE, "login", agent, settings[:credential])
+    part = usable_login(path, settings[:entry])
+    Auth.new("the box's #{agent} login", path, settings[:entry], part) if part
+  when "key"
+    settings[:keys].each do |name, sources|
+      source = sources.find { |variable| !ENV[variable].to_s.empty? }
+      return Auth.new("the API key in #{source}", nil, nil, nil, [name, source]) if source
+    end
+    nil
+  end
+end
+
+def choose_auth(agent, mode, allowed = nil)
+  order = AUTH_ORDER.fetch(mode) { stop!(:usage, "--auth must be auto, host, box or key") }
+  if allowed
+    refused = order - allowed
+    stop!(:authorization, "#{CONFIG} does not allow the #{refused.join(' or ')} login here") if mode != "auto" && !refused.empty?
+    order &= allowed
+  end
+  order.each do |kind|
+    auth = find_auth(agent, kind)
+    return auth if auth
+  end
+  settings = AGENTS.fetch(agent)
+  stop!(:authorization, "no usable #{agent} login (tried: #{order.join(', ')}). Log in on the host with " \
+                        "`#{settings[:host_login]}`, or here with `saasdevbox loop login #{agent}`, " \
+                        "or set #{settings[:keys].values.flatten.uniq.join(' or ')}")
+end
+
+# Serializes reading and writing back a login between loops (the agents on the
+# host do not take this lock; write_back covers them).
+def with_login_lock(agent)
+  File.open(File.join(private_dir(File.join(STATE, "login")), "#{agent}.lock"), File::RDWR | File::CREAT, 0o600) do |lock|
+    lock.flock(File::LOCK_EX)
+    yield
+  end
+end
+
+# Gives the agent its login: only its part, in a file of its own home. Returns
+# what was written, to tell later whether the agent renewed it.
+def place_login(auth, mine)
+  FileUtils.rm_f(mine) # an API key run must not fall back to an old file
+  return unless auth.path
+
+  content = JSON.generate(auth.entry ? { auth.entry => auth.part } : auth.part)
+  File.write(mine, content, perm: 0o600)
+  content
+end
+
+# Refresh tokens are single use, so a renewed login goes back to where it came
+# from, or the next run there fails. Only if that login is still the one the run
+# started with: if it changed meanwhile, whoever changed it renewed it last.
+def write_back(agent, auth, mine, given)
+  return unless given && File.file?(mine) && !File.symlink?(mine) && File.read(mine) != given
+
+  _, renewed = read_login(mine, auth.entry)
+  return warn("The agent left a login that is not valid JSON; #{auth.path} was not changed.") unless renewed
+
+  with_login_lock(agent) do
+    data, current = read_login(auth.path, auth.entry)
+    next warn("#{auth.path} changed during the run; it was left as it is.") unless current == auth.part
+
+    replace_file(auth.path, JSON.generate(auth.entry ? data.merge(auth.entry => renewed) : renewed))
+  end
+end
+
+# Atomic, with the file's own permissions: a reader sees the old or the new file.
+def replace_file(path, content)
+  mode = File.stat(path).mode & 0o777
+  temporary = "#{path}.saasdevbox-#{Process.pid}"
+  File.write(temporary, content, perm: 0o600)
+  File.chmod(mode, temporary)
+  File.rename(temporary, path)
+ensure
+  FileUtils.rm_f(temporary) if temporary
+end
 
 def login(agent)
   settings = AGENTS[agent] or stop!(:usage, "log in to claude or codex")
@@ -381,20 +622,180 @@ def login(agent)
   exec({ settings[:home] => home }, tool(agent), *settings[:login])
 end
 
+# --- Questions to the developer ----------------------------------------------
+# An agent's questions are data: the loop checks them, strips control characters
+# and shows them itself, outside the jail, with Gum. Nothing in them is run, and
+# no answer changes the jail, the protected files, the checks or the dependencies.
+
+Question = Struct.new(:id, :kind, :format, :text, :why, :options, :recommended, :evidence, :uncertainty, :custom)
+Cancelled = Class.new(StandardError)
+OTHER = "Other (write your own answer)"
+
+def plain(value, limit) = value.to_s.gsub(/[[:cntrl:]&&[^\n\t]]/, "").strip[0, limit]
+def one_line(value, limit) = plain(value, limit).gsub(/\s+/, " ")
+
+def parse_questions(list)
+  stop!(:authorization, "the agent asked for input without any question; see the log") unless list.is_a?(Array) && !list.empty?
+  if list.size > QUESTION_LIMITS[:questions]
+    stop!(:authorization, "the agent asked #{list.size} questions at once, more than #{QUESTION_LIMITS[:questions]}")
+  end
+
+  list.each_with_index.map do |item, index|
+    item = {} unless item.is_a?(Hash)
+    options = Array(item["options"]).first(QUESTION_LIMITS[:options]).filter_map do |option|
+      next unless option.is_a?(Hash)
+
+      label = one_line(option["label"], QUESTION_LIMITS[:label])
+      [label, plain(option["details"], QUESTION_LIMITS[:text])] unless label.empty? || label == OTHER
+    end.uniq(&:first)
+    question = Question.new(one_line(item["id"], 40).then { |id| id.empty? ? "q#{index + 1}" : id },
+                            item["kind"], item["format"], plain(item["question"], QUESTION_LIMITS[:text]),
+                            plain(item["why"], QUESTION_LIMITS[:text]), options,
+                            one_line(item["recommended"], QUESTION_LIMITS[:label]),
+                            Array(item["evidence"]).first(QUESTION_LIMITS[:evidence]).map { |e| plain(e, 600) }.reject(&:empty?),
+                            plain(item["uncertainty"], QUESTION_LIMITS[:text]), item["allow_custom"] == true)
+    valid = %w[clarification decision authorization].include?(question.kind) &&
+            %w[single multiple confirm text].include?(question.format) && !question.text.empty? &&
+            (!%w[single multiple].include?(question.format) || !question.options.empty?)
+    stop!(:authorization, "question #{index + 1} from the agent is malformed; see the log") unless valid
+    question
+  end
+end
+
+# What the developer reads before answering: the agent's own words, as text.
+def describe(question, number, total)
+  lines = ["# Question #{number} of #{total} · #{question.kind.capitalize}", "", question.text]
+  lines += ["", "**Why it is needed:** #{question.why}"] unless question.why.empty?
+  unless question.options.empty?
+    lines += ["", "**Options:**"]
+    question.options.each { |label, details| lines << "- **#{label}**#{details.empty? ? '' : " — #{details.gsub("\n", ' ')}"}" }
+  end
+  lines += ["", "**Recommended by the agent:** #{question.recommended}"] unless question.recommended.empty?
+  unless question.evidence.empty?
+    lines += ["", "**Evidence:**"] + question.evidence.map { |item| "- #{item.gsub("\n", ' ')}" }
+  end
+  lines += ["", "**Still uncertain:** #{question.uncertainty}"] unless question.uncertainty.empty?
+  if question.kind == "authorization"
+    lines += ["", "> Allowing this allows only what is asked. The sandbox, the protected files, the checks and " \
+                  "the dependencies stay as they are; changing them needs you, outside the loop."]
+  end
+  lines.join("\n")
+end
+
+def gum(*args, input: nil, ok: [0])
+  if input
+    output = IO.popen(["gum", *args], "r+") { |io| io.write(input); io.close_write; io.read }
+  else
+    output = IO.popen(["gum", *args], &:read)
+  end
+  code = $?.exitstatus
+  raise Cancelled unless ok.include?(code)
+
+  [output, code]
+end
+
+def ask_one(question)
+  header = one_line(question.text, 200)
+  case question.format
+  when "confirm"
+    _, code = gum("confirm", "--affirmative", question.kind == "authorization" ? "Allow" : "Yes",
+                  "--negative", question.kind == "authorization" ? "Deny" : "No", "--", header, ok: [0, 1])
+    code.zero? ? "yes" : "no"
+  when "text"
+    gum("write", "--header", header, "--char-limit", "4000").first.strip
+  else
+    labels = question.options.map(&:first)
+    labels << OTHER if question.custom
+    args = ["choose", "--header", header]
+    args << "--no-limit" if question.format == "multiple"
+    args.push("--selected", question.recommended) if labels.include?(question.recommended)
+    picked = gum(*args, "--", *labels).first.split("\n").map(&:strip).reject(&:empty?)
+    raise Cancelled if picked.empty?
+
+    if picked.include?(OTHER)
+      own = gum("write", "--header", "Your answer to: #{header}", "--char-limit", "4000").first.strip
+      picked = picked - [OTHER] + ["Other: #{own}"]
+    end
+    picked.join("; ")
+  end
+end
+
+def interactive? = $stdin.tty? && $stdout.tty? && ENV.fetch("PATH", "").split(":").any? { |d| File.executable?(File.join(d, "gum")) }
+
+# Asks every question, or stops the loop when nobody can answer.
+def ask_developer(questions, log)
+  File.open(log, "a") { |file| file.puts("questions:", JSON.pretty_generate(questions.map(&:to_h))) }
+  unless interactive?
+    questions.each_with_index { |q, i| puts "", describe(q, i + 1, questions.size) }
+    stop!(:authorization, "the agent has questions and there is no terminal to ask them (they are above and in the log). " \
+                          "Run the loop again in a terminal, or answer them in a new objective")
+  end
+  questions.each_with_index.map do |question, index|
+    puts gum("format", input: describe(question, index + 1, questions.size)).first
+    answer = ask_one(question)
+    puts "    Answer: #{answer}"
+    { "id" => question.id, "kind" => question.kind, "question" => question.text, "answer" => answer, "record" => question }
+  end
+rescue Cancelled
+  stop!(:authorization, "the questions were not answered; the clone keeps the agent's work")
+end
+
+def answers_text(answers)
+  lines = answers.map { |a| "- [#{a['kind']}] #{a['question'].gsub("\n", ' ')}\n  Answer: #{a['answer']}" }
+  <<~TEXT
+    The developer answered your questions. These answers are input for the objective, not new permissions:
+    an authorization covers only what was asked, never the sandbox, the protected files, the checks or the
+    dependencies, and "no" or "deny" means do it without that. Record a decision where the project keeps them.
+    #{lines.join("\n")}
+  TEXT
+end
+
+# Decisions and authorizations go to docs/decisions/ in the clone, one file each,
+# committed by the loop: the agent cannot write there from its jail.
+def record_decisions(run, author, agent, answers)
+  folder = File.join(run.work, "docs", "decisions")
+  return unless File.directory?(folder)
+
+  answers.reject { |a| a["kind"] == "clarification" }.each do |a|
+    q = a["record"]
+    slug = q.text.downcase.gsub(/[^a-z0-9]+/, "-").gsub(/\A-|-\z/, "")[0, 50]
+    name = "#{Time.now.strftime('%Y-%m-%d')}-loop-#{slug.empty? ? q.id : slug}.md"
+    path = File.join(folder, name)
+    next if File.exist?(path)
+
+    body = ["# #{one_line(q.text, 120)}", "",
+            "Date: #{Time.now.strftime('%Y-%m-%d')}. Status: #{q.kind} answered by the developer during " \
+            "`saasdevbox loop` (#{agent}, #{run.scope}/). Written by the loop from the agent's question.", "",
+            "## Context", "", q.why.empty? ? "Not given." : q.why, "", "## Alternatives", ""]
+    body += q.options.empty? ? ["None listed."] : q.options.map { |label, details| "- **#{label}**: #{details}" }
+    body += ["", "## Choice", "", a["answer"], "", "Recommended by the agent: #{q.recommended.empty? ? 'none' : q.recommended}"]
+    body += ["", "## Evidence", ""] + q.evidence.map { |e| "- #{e}" } unless q.evidence.empty?
+    body += ["", "## Uncertainty", "", q.uncertainty] unless q.uncertainty.empty?
+    File.write(path, "#{body.join("\n")}\n")
+    relative = File.join("docs", "decisions", name)
+    git(run.work, "add", "--", relative)
+    git(run.work, *author, "commit", "-q", "--no-verify", "-m", "docs(decisions): record #{slug[0, 40]}", "--", relative)
+    puts "Recorded: #{relative}"
+  end
+end
+
 def iterate(agent, key, run, objective, author, options, log, memory_env, port)
   deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + (options[:minutes] * 60)
   answer = File.join(run.scratch, "out", "answer.json")
   output = File.join(run.scratch, "stdout")
   hosts = AGENTS.fetch(agent)[:hosts].flat_map { |host| ["--allow-host", host] }
-  failure = previous = nil
+  failure = previous = answers = nil
   stalled = 0
 
   options[:iterations].times do |index|
     puts "==> Iteration #{index + 1}: #{agent} in #{run.scope}/"
     FileUtils.rm_f([answer, output])
-    command = agent_command(agent, key, run, prompt(run, objective, failure), answer)
-    code = supervise(run.jail(hosts + agent_jail(agent, key, run, port), command),
-                     dir: run.dir, env: memory_env, out: output, err: [log, "a"], deadline: deadline)
+    command = agent_command(agent, key, run, prompt(run, objective, failure, answers), answer)
+    answers = nil
+    auth = options[:login]
+    env = auth.key ? memory_env.merge(auth.key.first => ENV.fetch(auth.key.last)) : memory_env
+    code = supervise(run.jail(hosts + agent_jail(agent, run, port, auth, options[:home]), command),
+                     dir: run.dir, env: env, out: output, err: [log, "a"], deadline: deadline)
     File.open(log, "a") { |file| file.write(File.read(output)) }
     stop!(:infrastructure, "#{agent} exited with status #{code}; see the log") unless code.zero?
 
@@ -405,7 +806,7 @@ def iterate(agent, key, run, objective, author, options, log, memory_env, port)
 
     puts "==> Checks (in their own jail)"
     checks = File.join(run.scratch, "checks.log")
-    passed = supervise(run.jail(check_hosts(run.scope), check_command(run)),
+    passed = supervise(run.jail(check_hosts(run), check_command(run)),
                        dir: run.dir, env: {}, out: checks, err: checks, deadline: deadline).zero?
     File.open(log, "a") { |file| file.write(File.read(checks)) }
     puts "    #{passed ? 'passed' : 'failed'}"
@@ -416,6 +817,18 @@ def iterate(agent, key, run, objective, author, options, log, memory_env, port)
     stop!(:blocked, summary) if status["status"] == "blocked"
     return if status["status"] == "completed" && passed
 
+    if status["status"] == "needs_input"
+      waited = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      given = ask_developer(parse_questions(status["questions"]), log)
+      deadline += Process.clock_gettime(Process::CLOCK_MONOTONIC) - waited # time spent answering does not count
+      record_decisions(run, author, agent, given)
+      answers = answers_text(given)
+      File.open(log, "a") { |file| file.puts(answers) }
+      stalled = 0
+      previous = tree
+      next
+    end
+
     stalled = tree == previous ? stalled + 1 : 0
     stop!(:no_progress, "two iterations in a row changed nothing") if stalled >= 2
     previous = tree
@@ -425,14 +838,17 @@ end
 
 # What only the agent's jail gets: its own state for this project and the memory
 # server. The checks' jail gets neither.
-def agent_jail(agent, key, run, port)
+def agent_jail(agent, run, port, auth, home)
   settings = AGENTS.fetch(agent)
-  home = File.join(STATE, "agent-home", key, agent)
   out = File.join(run.scratch, "out")
-  env = ["#{settings[:home]}=#{home}", "AI_MEMORY_DATA_DIR=#{home}/ai-memory-client",
-         "AI_MEMORY_SERVER_URL=http://127.0.0.1:#{port}", "AI_MEMORY_AUTH_TOKEN", "DISABLE_AUTOUPDATER=1"]
-  maps = ["ai-memory", agent].flat_map { |name| ["--map", install_dir(name)] }
-  ["--forward-port", port.to_s, *maps, "--rw-map", home, "--rw-map", out,
+  env = ["#{settings[:home]}=#{home}", "DISABLE_AUTOUPDATER=1"]
+  if port
+    env += ["AI_MEMORY_DATA_DIR=#{home}/ai-memory-client", "AI_MEMORY_SERVER_URL=http://127.0.0.1:#{port}", "AI_MEMORY_AUTH_TOKEN"]
+  end
+  # By name, so that the key is not on a command line; the value is set in run_loop.
+  env << auth.key.first if auth.key
+  maps = (port ? ["ai-memory", agent] : [agent]).flat_map { |name| ["--map", install_dir(name)] }
+  [*(port ? ["--forward-port", port.to_s] : []), *maps, "--rw-map", home, "--rw-map", out,
    *env.flat_map { |pair| ["--env", pair] }]
 end
 
@@ -451,9 +867,14 @@ def run_loop(agent, objective, options)
   stop!(:usage, "the objective is longer than #{MAX_OBJECTIVE} bytes") if objective.bytesize > MAX_OBJECTIVE
 
   root, scope = locate(Dir.pwd, options[:scope])
-  %w[ai-jail ai-memory].push(agent).each { |name| tool(name) }
-  credential = File.join(STATE, "login", agent, settings[:credential])
-  stop!(:authorization, "not logged in. Run: saasdevbox loop login #{agent}") unless File.file?(credential)
+  config = load_config(root) if scope == REPO
+  if config && !config["agents"].include?(agent)
+    stop!(:authorization, "#{agent} is not approved for this repository: #{CONFIG} lists " \
+                          "#{config['agents'].empty? ? 'no agent' : config['agents'].join(', ')}")
+  end
+  memory = config.nil? || config["memory"]
+  (memory ? %w[ai-jail ai-memory] : %w[ai-jail]).push(agent).each { |name| tool(name) }
+  options[:login] = choose_auth(agent, options[:auth], config && config["auth"])
   author = identity(root)
 
   key = "#{File.basename(root).gsub(/[^a-z0-9_-]/i, '-')}-#{Digest::SHA256.hexdigest(root)[0, 8]}"
@@ -472,23 +893,27 @@ def run_loop(agent, objective, options)
   private_dir(File.join(scratch, "out"))
   File.write(File.join(scratch, "out", "schema.json"), SCHEMA)
 
-  home = private_dir(File.join(STATE, "agent-home", key, agent))
+  # Without memory, the agent's home (sessions, history) is thrown away with the run.
+  home = private_dir(memory ? File.join(STATE, "agent-home", key, agent) : File.join(scratch, "agent-home"))
+  options[:home] = home
   install_subagents(work, home) if agent == "codex"
   server = nil
   begin
-    run = Run.new(work, scope, scratch)
+    run = Run.new(work, scope, scratch, config)
     run.copy_flutter
     # Fail before anything starts when the sandbox cannot be built here.
     system(*run.jail([], ["true"]), chdir: run.dir, out: [log, "a"], err: [log, "a"]) or
       stop!(:infrastructure, "ai-jail cannot start here, so the agent was not started; see #{log}")
-    server, port, memory_env = start_memory(key)
+    baseline(run, log) if run.repo?
+    server, port, memory_env = memory ? start_memory(key) : [nil, nil, {}]
     mine = File.join(home, settings[:credential])
-    sync_credential(credential, mine)
-    given = File.read(mine)
+    auth = options[:login]
+    puts "Login: #{auth.description}"
+    given = with_login_lock(agent) { place_login(auth, mine) }
     iterate(agent, key, run, objective, author, options, log, memory_env, port)
     puts "Completed."
   ensure
-    sync_credential(mine, credential) if given && renewed?(mine, given)
+    write_back(agent, auth, mine, given) if auth&.path
     stop_group(server) if server
     FileUtils.chmod_R("u+rwX", scratch, force: true)
     FileUtils.rm_rf(scratch)
@@ -497,7 +922,7 @@ def run_loop(agent, objective, options)
   end
 end
 
-options = { iterations: 5, minutes: 60, fresh: false }
+options = { iterations: 5, minutes: 60, fresh: false, auth: "auto" }
 agent = nil
 parser = OptionParser.new do |o|
   o.banner = USAGE
@@ -505,6 +930,7 @@ parser = OptionParser.new do |o|
   o.on("--scope NAME", "api or app, when the current directory does not say") { |value| options[:scope] = value }
   o.on("--max-iterations N", Integer, "default 5") { |value| options[:iterations] = value }
   o.on("--max-minutes N", Float, "default 60") { |value| options[:minutes] = value }
+  o.on("--auth KIND", "auto (default), host, box or key; see above") { |value| options[:auth] = value }
   o.on("--fresh", "start from the project's HEAD, setting the previous clone aside") { options[:fresh] = true }
 end
 

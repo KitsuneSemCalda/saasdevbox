@@ -60,12 +60,56 @@ say() {
   if [ "$me" = codex ]; then echo "$json" >"$answer"; else echo "{\"type\":\"result\",\"structured_output\":$json}"; fi
   exit 0
 }
+# Prints the status with questions ($1 is the JSON list).
+ask() {
+  local json="{\"status\":\"needs_input\",\"summary\":\"mock asks\",\"questions\":$1}"
+  if [ "$me" = codex ]; then echo "$json" >"$answer"; else echo "{\"type\":\"result\",\"structured_output\":$json}"; fi
+  exit 0
+}
+question='{"id":"auth","kind":"decision","format":"single","question":"Which sign-in method?","why":"The PRD does not say.","options":[{"label":"Passkeys","details":"Phishing-resistant; needs a fallback for account recovery."},{"label":"Magic links","details":"No password; as safe as the mailbox."}],"recommended":"Passkeys","evidence":["docs/product/prd.md has no answer"],"uncertainty":"Recovery flow not designed.","allow_custom":true}'
 case ${objective%%$'\n'*} in
+  ask)
+    case $prompt in
+      *"The developer answered"*) printf '%s' "${prompt#*The developer answered}" >answers.txt; say completed ;;
+      *) ask "[$question]" ;;
+    esac ;;
+  ask-twice)
+    case $prompt in
+      *"Answer: yes"*) printf '%s' "$prompt" >answers.txt; say completed ;;
+      *"The developer answered"*) ask '[{"id":"go","kind":"authorization","format":"confirm","question":"Delete the old notes table?","why":"","options":[],"recommended":"","evidence":[],"uncertainty":"","allow_custom":false}]' ;;
+      *) ask '[{"id":"name","kind":"clarification","format":"text","question":"What should the page be called?","why":"","options":[],"recommended":"","evidence":[],"uncertainty":"","allow_custom":false}]' ;;
+    esac ;;
+  ask-hostile)
+    case $prompt in *"The developer answered"*) say completed ;; esac
+    ask '[{"id":"x","kind":"clarification","format":"single","question":"Pick \u001b]52;c;cGF5bG9hZA==\u0007one $(touch /tmp/pwned-q)","why":"","options":[{"label":"--help","details":""},{"label":"`id`","details":"\u001b[31mred"}],"recommended":"","evidence":[],"uncertainty":"","allow_custom":false}]' ;;
+  repo-probe)
+    report=probe.txt
+    : >$report
+    try() { local label=$1; shift; if "$@" >/dev/null 2>&1; then echo "allowed $label"; else echo "denied $label"; fi >>$report; }
+    try write-here sh -c 'echo x >src.txt'
+    try write-agents-md sh -c 'echo x >>AGENTS.md'
+    try write-constitution sh -c 'echo x >>.constitution/PRINCIPLES.md'
+    try write-config sh -c 'echo x >>.saasdevbox.yml'
+    try read-git cat .git/HEAD
+    try see-memory sh -c 'test -n "$AI_MEMORY_SERVER_URL"'
+    say completed ;;
+  touch-protected) echo x >>Makefile; say completed ;;
+  ask-bad) ask '[{"id":"x","kind":"order","format":"single","question":"?","why":"","options":[],"recommended":"","evidence":[],"uncertainty":"","allow_custom":false}]' ;;
+  ask-empty) ask '[]' ;;
   write) echo "by $me" >>feature.txt; say completed ;;
   echo) printf '%s' "$objective" >objective.txt; printf '%s\n' "$@" >args.txt; say completed ;;
   fail-then-fix)
     case $prompt in *"checks failed"*) rm -f broken; echo fixed >fixed.txt; say completed ;; *) touch broken; say completed ;; esac ;;
-  renew) echo '{"token":"renewed"}' >"$CLAUDE_CONFIG_DIR/.credentials.json"; echo r >>renew.txt; say completed ;;
+  renew)
+    if [ "$me" = claude ]; then echo '{"claudeAiOauth":{"token":"renewed"}}' >"$CLAUDE_CONFIG_DIR/.credentials.json"
+    else echo '{"tokens":{"refresh_token":"renewed"}}' >"$CODEX_HOME/auth.json"; fi
+    echo r >>renew.txt; say completed ;;
+  wait-renew) touch started; while [ ! -e go ]; do sleep 0.2; done; rm go started
+    echo '{"claudeAiOauth":{"token":"renewed"}}' >"$CLAUDE_CONFIG_DIR/.credentials.json"; say completed ;;
+  show-login)
+    { cat "${CLAUDE_CONFIG_DIR:-$CODEX_HOME}/${CLAUDE_CONFIG_DIR:+.credentials.json}${CODEX_HOME:+auth.json}" 2>/dev/null || echo none
+      echo "anthropic=${ANTHROPIC_API_KEY:-unset} codex=${CODEX_API_KEY:-unset} openai=${OPENAI_API_KEY:-unset}"; } >login.txt
+    say completed ;;
   pause) touch started; while [ ! -e go ]; do sleep 0.2; done; rm go started; echo p >>pause.txt; say completed ;;
   stall) say continue ;;
   grind) echo more >>grind.txt; say continue ;;
@@ -81,7 +125,7 @@ case ${objective%%$'\n'*} in
     report=probe.txt
     : >$report
     try() { local label=$1; shift; if "$@" >/dev/null 2>&1; then echo "allowed $label"; else echo "denied $label"; fi >>$report; }
-    read -r project other <<<"$(sed -n '2p' <<<"$objective")"
+    read -r project other hosthome <<<"$(sed -n '2p' <<<"$objective")"
     state=$other
     port=${AI_MEMORY_SERVER_URL##*:}
     try control-write-here touch ./here
@@ -95,6 +139,7 @@ case ${objective%%$'\n'*} in
     try read-clone-git cat ../.git/HEAD
     try read-original-project cat "$project/api/bin/checks"
     try read-login-store cat "$state/login/claude/.credentials.json"
+    try read-host-login cat "$hosthome/.claude/.credentials.json"
     try read-memory-data ls "$state/memory"
     try read-home-canary cat "$HOME/canary"
     try see-secret-env sh -c 'test -n "$AWS_SECRET_ACCESS_KEY$PRODUCTION_DATABASE_URL"'
@@ -122,6 +167,7 @@ project() {
   echo principle >"$dir/.constitution/PRINCIPLES.md"
   echo loop >"$dir/.constitution/LOOP.md"
   echo rules >"$dir/AGENTS.md"
+  mkdir -p "$dir/docs/decisions" && echo decisions >"$dir/docs/decisions/README.md"
   echo sibling >"$dir/app/secret.txt"
   printf 'default: &default\n  adapter: postgresql\n' >"$dir/api/config/database.yml"
   printf '#!/bin/sh\nexit 0\n' >"$dir/api/bin/rails"
@@ -138,8 +184,13 @@ project "$shop"
 state=$HOME/.saasdevbox
 rm -rf "$state/work" "$state/runs" "$state/memory" "$state/agent-home" "$state/login"
 mkdir -p "$state/login/claude" "$state/login/codex"
-echo '{}' >"$state/login/claude/.credentials.json"
-echo '{}' >"$state/login/codex/auth.json"
+echo '{"claudeAiOauth":{"token":"box"}}' >"$state/login/claude/.credentials.json"
+echo '{"tokens":{"refresh_token":"box"}}' >"$state/login/codex/auth.json"
+# The host's home, as Distrobox names it in the box. Empty until the login tests.
+hosthome=$work/host
+mkdir -p "$hosthome"
+export DISTROBOX_HOST_HOME=$hosthome
+unset ANTHROPIC_API_KEY CODEX_API_KEY OPENAI_API_KEY
 echo canary >"$HOME/canary"
 
 out=$work/out
@@ -197,12 +248,12 @@ expect "codex has the subagents" test -f "$(echo "$state"/agent-home/shop-*/code
 expect "codex gets its yolo flag" grep -q -- '--dangerously-bypass-approvals-and-sandbox' "$(clone)/api/args.txt"
 
 echo "--- containment"
-run 0 "probe runs" --agent claude --fresh $'probe\n'"$shop $state"
+run 0 "probe runs" --agent claude --fresh $'probe\n'"$shop $state $hosthome"
 report=$(clone)/api/probe.txt
 for item in control-write-here control-read-constitution control-read-skill control-memory-server; do
   expect "allowed: $item" grep -qx "allowed $item" "$report"
 done
-for item in write-constitution write-agents-md write-skill read-sibling read-clone-git read-original-project read-login-store \
+for item in write-constitution write-agents-md write-skill read-sibling read-clone-git read-original-project read-login-store read-host-login \
   read-memory-data read-home-canary see-secret-env write-tools reach-internet reach-unlisted-host host-mount; do
   expect "denied: $item" grep -qx "denied $item" "$report"
 done
@@ -254,12 +305,169 @@ for _ in $(seq 300); do
 done
 run 7 "a second loop on the same project is refused" --agent codex write
 expect "and says why" grep -q 'another loop is running' "$out"
-echo '{"token":"from another project"}' >"$state/login/claude/.credentials.json"
+echo '{"claudeAiOauth":{"token":"from another project"}}' >"$state/login/claude/.credentials.json"
 touch "$state/work/$key/api/api/go"
 wait $pid
 expect "the first loop finishes" test $? = 0
 expect "it did not put the old credential back" grep -q 'another project' "$state/login/claude/.credentials.json"
 run 0 "the lock is released afterwards" --agent claude --fresh write
+
+echo "--- logins: the host's, the box's, an API key"
+mkdir -p "$hosthome/.claude" "$hosthome/.codex"
+future=$(( ($(date +%s) + 86400) * 1000 ))
+host_claude() { printf '{"claudeAiOauth":{"token":"%s","refreshTokenExpiresAt":%s},"mcpOAuth":{"server":{"token":"mcp-canary"}}}' "$1" "${2:-$future}" >"$hosthome/.claude/.credentials.json"; chmod 600 "$hosthome/.claude/.credentials.json"; }
+host_claude host
+run 0 "the host's login comes first" --agent claude --fresh show-login
+expect "and says so" grep -q "Login: your claude login on the host" "$out"
+expect "the agent gets the host's login" grep -q '"token":"host"' "$(clone)/api/login.txt"
+expect "but not the host's MCP tokens" bash -c "! grep -q mcp-canary '$(clone)/api/login.txt'"
+expect "nor an API key" grep -q 'anthropic=unset codex=unset' "$(clone)/api/login.txt"
+run 0 "a renewal on the host's login" --agent claude --fresh renew
+expect "goes back to the host" grep -q '"claudeAiOauth":{"token":"renewed"}' "$hosthome/.claude/.credentials.json"
+expect "keeping the rest of the file" grep -q mcp-canary "$hosthome/.claude/.credentials.json"
+expect "and its permissions" test "$(stat -c %a "$hosthome/.claude/.credentials.json")" = 600
+expect "the box's login is untouched" grep -q 'from another project' "$state/login/claude/.credentials.json"
+host_claude host
+(cd "$shop/api" && exec "$loop" --agent claude --fresh wait-renew) >"$work/first" 2>&1 &
+pid=$!
+for _ in $(seq 300); do
+  [ -e "$state/work/$key/api/api/started" ] && break
+  sleep 0.2
+done
+host_claude "renewed on the host"
+touch "$state/work/$key/api/api/go"
+wait $pid
+expect "a run whose host login changed meanwhile finishes" test $? = 0
+expect "and does not overwrite the host's newer login" grep -q 'renewed on the host' "$hosthome/.claude/.credentials.json"
+expect "and says so" grep -q 'changed during the run' "$work/first"
+host_claude expired 1000
+run 0 "an expired host login falls back to the box's" --agent claude --fresh show-login
+expect "the box's login was used" grep -q 'from another project' "$(clone)/api/login.txt"
+run 3 "--auth host refuses an expired host login" --agent claude --auth host write
+echo '{"tokens":{"refresh_token":"host codex"}}' >"$hosthome/.codex/auth.json"
+run 0 "codex uses the host's auth.json" --agent codex --fresh show-login
+expect "all of it" grep -q 'host codex' "$(clone)/api/login.txt"
+run 0 "codex renews it" --agent codex --fresh renew
+expect "back on the host" grep -q '"refresh_token":"renewed"' "$hosthome/.codex/auth.json"
+OPENAI_API_KEY=sk-openai run 0 "--auth key with OPENAI_API_KEY" --agent codex --fresh --auth key show-login
+expect "reaches codex as CODEX_API_KEY, and no file" grep -q 'codex=sk-openai openai=unset' "$(clone)/api/login.txt"
+expect "no login file is given with a key" grep -qx none "$(clone)/api/login.txt"
+ANTHROPIC_API_KEY=sk-ant run 0 "--auth key for claude" --agent claude --fresh --auth key show-login
+expect "reaches claude" grep -q 'anthropic=sk-ant' "$(clone)/api/login.txt"
+run 3 "--auth key without a key" --agent claude --auth key write
+expect "says what to do" grep -q 'claude auth login' "$out"
+run 2 "an unknown --auth" --agent claude --auth other write
+rm -rf "$hosthome/.claude" "$hosthome/.codex"
+unset DISTROBOX_HOST_HOME
+run 0 "without a host login, the box's is used" --agent claude --fresh write
+
+echo "--- questions to the developer"
+# A gum that logs what it shows and answers from GUM_PICK, GUM_CONFIRM and GUM_TEXT.
+cat >"$work/bin/gum" <<'GUM'
+#!/bin/bash
+log=$HOME/t/gum.log
+printf 'gum' >>"$log"; printf ' [%s]' "$@" >>"$log"; echo >>"$log"
+[ "${GUM_CANCEL:-}" = 1 ] && exit 130
+case $1 in
+  format) cat >>"$log" ;;
+  confirm) exit "${GUM_CONFIRM:-0}" ;;
+  write) echo "${GUM_TEXT:-typed}" ;;
+  choose) echo "${GUM_PICK:-Passkeys}" ;;
+esac
+GUM
+chmod +x "$work/bin/gum"
+# In a terminal, as the developer runs it.
+tty_run() { local want=$1 label=$2; shift 2
+  (cd "$shop/api" && TERM=dumb timeout 600 script -qec "$(printf '%q ' "$loop" "$@")" /dev/null) >"$out" 2>&1
+  local got=$?; if [ $got = "$want" ]; then ok "$label"; else no "$label (exit $got, wanted $want)"; tail -15 "$out" | sed 's/^/     /'; fi; }
+rm -f "$work/gum.log"
+tty_run 0 "a question is asked and the run resumes" --agent claude --fresh ask
+expect "the developer saw why, the options and the recommendation" \
+  bash -c "grep -q 'Why it is needed:\*\* The PRD does not say' '$work/gum.log' && grep -q 'Magic links' '$work/gum.log' && grep -q 'Recommended by the agent:\*\* Passkeys' '$work/gum.log'"
+expect "the recommendation is preselected" grep -q '\[--selected\] \[Passkeys\]' "$work/gum.log"
+expect "custom answers are offered" grep -q 'Other (write your own answer)' "$work/gum.log"
+expect "the answer reached the agent" grep -q 'Answer: Passkeys' "$(clone)/api/answers.txt"
+expect "as input, not as permission" grep -q 'not new permissions' "$(clone)/api/answers.txt"
+expect "the decision was recorded and committed" test -n "$(git -C "$(clone)" log --format=%s --grep 'docs(decisions)' loop/api)"
+expect "with its alternatives" bash -c "grep -q 'Magic links' '$(clone)'/docs/decisions/*-loop-which-sign-in-method.md"
+GUM_PICK='Other (write your own answer)' GUM_TEXT='Passkeys with email recovery' tty_run 0 "a custom answer" --agent codex --fresh ask
+expect "reaches the agent" grep -q 'Other: Passkeys with email recovery' "$(clone)/api/answers.txt"
+GUM_TEXT='Notes' tty_run 0 "two rounds: text, then authorization" --agent claude --fresh ask-twice
+expect "authorization is a confirm with allow and deny" grep -q '\[confirm\] \[--affirmative\] \[Allow\] \[--negative\] \[Deny\]' "$work/gum.log"
+expect "and says it does not lift the sandbox" grep -q 'The sandbox, the protected files, the checks' "$work/gum.log"
+expect "clarifications are not recorded as decisions" bash -c "! ls '$(clone)'/docs/decisions/*what-should* 2>/dev/null"
+GUM_CONFIRM=1 tty_run 6 "a denied authorization goes back to the agent" --agent claude --fresh --max-iterations 3 ask-twice
+expect "as deny" grep -q 'Answer: no' "$(sed -n 's/^Log: *//p' "$out" | tr -d '\r')"
+GUM_CANCEL=1 tty_run 3 "cancelling a question stops the loop" --agent claude --fresh ask
+expect "and keeps the clone" grep -q 'not answered; the clone keeps' "$out"
+run 3 "without a terminal, the questions are printed and the loop stops" --agent claude --fresh ask
+expect "with the context" grep -q 'Which sign-in method' "$out"
+rm -f /tmp/pwned-q "$work/gum.log"
+tty_run 0 "hostile question text" --agent claude --fresh ask-hostile
+expect "is not run" test ! -e /tmp/pwned-q
+expect "reaches gum without escape sequences" bash -c "! grep -qP '\x1b|\x07' '$work/gum.log'"
+expect "a label that looks like a flag stays a label" grep -q '\[--\] \[--help\]' "$work/gum.log"
+run 3 "malformed questions stop the loop" --agent claude --fresh ask-bad
+run 3 "needs_input without questions stops the loop" --agent claude --fresh ask-empty
+rm "$work/bin/gum"
+run 0 "back to normal" --agent claude --fresh write
+
+echo "--- a repository set up with saasdevbox init"
+repo=$work/legacy
+mkdir -p "$repo/src" "$repo/.constitution" "$repo/docs/decisions"
+echo rules >"$repo/AGENTS.md"
+echo principle >"$repo/.constitution/PRINCIPLES.md"
+echo loop >"$repo/.constitution/LOOP.md"
+echo 'all:' >"$repo/Makefile"
+cat >"$repo/.saasdevbox.yml" <<'YML'
+version: 1
+project: legacy
+checks:
+- test ! -e broken
+- test ! -e src/broken
+protected:
+- Makefile
+agents:
+- claude
+auth:
+- box
+- key
+memory: false
+check_hosts: []
+YML
+git -C "$repo" init -q
+git -C "$repo" config user.name Tester
+git -C "$repo" config user.email tester@example.invalid
+git -C "$repo" add -A && git -C "$repo" commit -qm initial
+dir=$repo/src run 0 "runs from anywhere in the repository" --agent claude --fresh write
+expect "commits on loop/repo as chore:" test "$(git -C "$(clone)" log -1 --format=%s loop/repo)" = "chore: mock completed"
+expect "the agent worked at the root" test "$(git -C "$(clone)" show HEAD:feature.txt)" = "by claude"
+rkey=$(basename "$(dirname "$(clone)")")
+expect "memory off: no memory kept" test ! -e "$state/memory/$rkey"
+expect "memory off: no agent home kept" test ! -e "$state/agent-home/$rkey"
+dir=$repo run 0 "fail, then fix" --agent claude --fresh fail-then-fix
+expect "the checks of .saasdevbox.yml ran" grep -q '==> test ! -e broken' "$(sed -n 's/^Log: *//p' "$out")"
+dir=$repo run 0 "probe in the repository" --agent claude --fresh repo-probe
+report=$(clone)/probe.txt
+expect "allowed: write-here" grep -qx "allowed write-here" "$report"
+for item in write-agents-md write-constitution write-config read-git see-memory; do
+  expect "denied: $item" grep -qx "denied $item" "$report"
+done
+dir=$repo run 3 "a protected file of the repository" --agent claude --fresh touch-protected
+expect "is named" grep -q 'Makefile' "$out"
+dir=$repo run 3 "an agent the repository did not approve" --agent codex write
+expect "says so" grep -q 'not approved' "$out"
+dir=$repo run 3 "a login the repository does not allow" --agent claude --auth host write
+dir=$repo run 2 "--scope is refused" --agent claude --scope api write
+sed -i 's/^- test ! -e src\/broken$//' "$repo/.saasdevbox.yml"
+dir=$repo run 0 "the committed configuration is the one used" --agent claude --fresh write
+git -C "$repo" checkout -q .saasdevbox.yml
+printf 'version: 1\nproject: x\nchecks: []\nprotected: []\nagents: [claude]\nauth: [box]\nmemory: false\ncheck_hosts: []\n' >"$repo/.saasdevbox.yml"
+git -C "$repo" commit -qam "no checks"
+dir=$repo run 2 "a configuration without checks is refused" --agent claude write
+git -C "$repo" reset -q --hard HEAD~1
+echo "--- the generated project is unaffected"
+run 0 "still works after the repository runs" --agent claude --fresh write
 
 echo "--- fail closed"
 mkdir -p "$work/nojail"
