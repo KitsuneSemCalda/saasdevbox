@@ -15,11 +15,13 @@ module Saasdevbox::Init
   CONFIG = ".saasdevbox.yml"
   MARK = "<!-- saasdevbox:begin"
   # Constitution files that hold for any project, taken as they are from the generator.
-  GENERIC = %w[PRINCIPLES SKILL_ROUTING PARANOID_ROUTING IMPLEMENTATION COMPLETION LOOP].freeze
+  GENERIC = %w[PRINCIPLES SKILL_ROUTING PARANOID_ROUTING IMPLEMENTATION COMPLETION LOOP RESEARCH].freeze
+  LIBRARY = %w[README.md sources.md evidence/README.md research/README.md experiments/README.md objectives/README.md].freeze
   STACK_SKILLS = %w[rails-api flutter-app go-web phoenix].freeze
   PRIVACY_SKILLS = %w[personal-data data-lifecycle privacy-assessment children-data privacy-incident].freeze
   # Always protected from the loop's agents: the rules they follow and how they are checked.
-  ALWAYS_PROTECTED = [CONFIG, "AGENTS.md", "CLAUDE.md", ".constitution/**", ".agents/**", ".claude/**", ".codex/**"].freeze
+  ALWAYS_PROTECTED = [CONFIG, "AGENTS.md", "CLAUDE.md", ".constitution/**", ".agents/**", ".claude/**", ".codex/**",
+                      ".knowledge-library/evidence/**"].freeze
 
   KINDS = {
     "saas" => "SaaS application", "commercial" => "Commercial software", "open_source" => "Open-source project",
@@ -240,6 +242,10 @@ module Saasdevbox::Init
       text = File.read(File.join(TEMPLATES, "root", ".constitution", "#{name}.md")).gsub("__NAME__", answers["project"])
       text = only_present_skills(text, skills(answers, detected)) if name == "SKILL_ROUTING"
       create.call(".constitution/#{name}.md", text)
+    end
+    LIBRARY.each do |path|
+      text = File.read(File.join(TEMPLATES, "root", ".knowledge-library", path)).gsub("__NAME__", answers["project"])
+      create.call(".knowledge-library/#{path}", text)
     end
     %w[ARCHITECTURE VERIFICATION DOCUMENTS ORGANIZATION].each do |name|
       create.call(".constitution/#{name}.md", render.call(File.read(File.join(TEMPLATES, "init", ".constitution", "#{name}.md"))))

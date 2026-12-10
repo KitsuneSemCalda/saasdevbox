@@ -11,6 +11,7 @@ A document that is still a template (`[FILL IN]`) is unwritten, not decided: do 
 | `api/openapi/v1.yml` | API contract, generated from the request specs | The API changes (see `ARCHITECTURE.md`) |
 | `api/db/schema.rb` | Database schema, written by migrations | A migration runs; never edit by hand |
 | `docs/decisions/` | Decision records | A significant decision is made |
+| `.knowledge-library/` | Research, sources, experiments and their evidence; not official documentation (`RESEARCH.md`) | Research runs, or a finding stops holding |
 | `AGENTS.md` and `.constitution/` | Rules for agents | The way of working changes |
 | `docs/checks.md`, `docs/tools.md` | What blocks and why | A check or tool changes |
 
