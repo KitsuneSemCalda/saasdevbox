@@ -1,0 +1,13 @@
+# Codex reads this file only for a project marked trusted (`trust_level = "trusted"`
+# in ~/.codex/config.toml); for any other project it is ignored.
+default_permissions = "project"
+
+[permissions.project]
+extends = ":workspace"
+
+[permissions.project.filesystem.":project_roots"]
+".env" = "none"
+".env.local" = "none"
+".env.development" = "none"
+".env.test" = "none"
+".env.production" = "none"

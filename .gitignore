@@ -14,5 +14,6 @@ Thumbs.db
 .claude/settings.local.json
 .codex/
 !generator/templates/root/.codex/
+!generator/templates/init/.codex/
 .agents/
 !generator/templates/root/.agents/

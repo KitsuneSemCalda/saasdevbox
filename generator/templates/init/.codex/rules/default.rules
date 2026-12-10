@@ -1,0 +1,4 @@
+# Codex asks before these commands, like the "ask" list in .claude/settings.json.
+prefix_rule(pattern = ["git", "push"], decision = "prompt", justification = "Publishing needs the user's approval.")
+prefix_rule(pattern = ["curl"], decision = "prompt", justification = "Network access needs the user's approval.")
+prefix_rule(pattern = ["wget"], decision = "prompt", justification = "Network access needs the user's approval.")
