@@ -101,9 +101,11 @@ RUN pacman -S --noconfirm --needed \
 # Gum asks the product questions of `saasdevbox new` in a terminal; without it,
 # or without a terminal, the generator asks nothing.
 RUN pacman -S --noconfirm --needed gum && pacman -Scc --noconfirm
-COPY box/shell/saasdevbox.fish /etc/fish/conf.d/saasdevbox.fish
+COPY box/shell/fish/conf.d/ /etc/fish/conf.d/
+COPY box/shell/fish/functions/ /usr/share/fish/vendor_functions.d/
 COPY box/shell/completions/ /usr/share/fish/vendor_completions.d/
 COPY box/shell/starship.toml /etc/saasdevbox/starship.toml
+COPY box/shell/tmux/ /etc/saasdevbox/tmux/
 COPY box/shell/tmux.conf /etc/tmux.conf
 
 COPY box/bin/ /usr/local/bin/

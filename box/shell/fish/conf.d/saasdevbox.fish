@@ -1,5 +1,7 @@
-# Installed as /etc/fish/conf.d/saasdevbox.fish. Fish is the box's interactive
-# interface only: scripts and CI stay in Bash.
+# Installed as /etc/fish/conf.d/saasdevbox.fish: environment and tools.
+# Abbreviations and key bindings are in the saasdevbox-*.fish files next to it.
+# Fish is the box's interactive interface only: scripts and CI stay in Bash.
+# A file of the same name in ~/.config/fish/conf.d/ replaces any of them.
 
 # Fish does not read /etc/profile.d, so a login shell repeats profile.sh here and
 # takes PATH from a login Bash (which also has Java's directory).
@@ -28,13 +30,10 @@ if status is-interactive
     # installed, the box's Ruby and Flutter are used.
     mise activate fish | source
 
-    # Run these from a generated project's root.
-    abbr -a api-check 'cd api; and bin/checks'
-    abbr -a app-check 'cd app; and tool/checks'
-    abbr -a dev script/dev
-    abbr -a e2e script/e2e
-    abbr -a db saasdevbox-db
-    # Autonomous agents, only through the sandboxed loop.
-    abbr -a coprompt 'saasdevbox loop --agent codex'
-    abbr -a clprompt 'saasdevbox loop --agent claude'
+    set -g fish_greeting
+    # The terminal's own colors, as the prompt and tmux use them; cyan is the accent.
+    set -q FZF_DEFAULT_OPTS; or set -gx FZF_DEFAULT_OPTS \
+        '--layout=reverse --height=40% --border=rounded --info=inline-right' \
+        '--color=border:bright-black,prompt:cyan,pointer:cyan,marker:green,hl:cyan,hl+:cyan'
+    set -q BAT_THEME; or set -gx BAT_THEME ansi
 end
