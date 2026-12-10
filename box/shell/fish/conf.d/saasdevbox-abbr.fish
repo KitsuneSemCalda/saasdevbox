@@ -9,9 +9,11 @@ abbr -a web-check 'cd web; and tool/checks'
 abbr -a dev script/dev
 abbr -a e2e script/e2e
 abbr -a db saasdevbox-db
-# Autonomous agents, only through the sandboxed loop.
+# Autonomous agents, only through the sandboxed runner: implementation and research.
 abbr -a coprompt 'saasdevbox loop --agent codex'
 abbr -a clprompt 'saasdevbox loop --agent claude'
+abbr -a cor-prompt 'saasdevbox research --agent codex'
+abbr -a clr-prompt 'saasdevbox research --agent claude'
 
 # Git.
 abbr -a g git
