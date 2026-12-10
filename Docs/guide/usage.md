@@ -62,6 +62,7 @@ Two ways:
 
 - **Interactive.** Run `saasdevbox-agents-setup` once in the box (installs Claude Code, Codex, ai-jail and ai-memory through mise), log in with your own account, then start the agent in the project. It reads `AGENTS.md` and the constitution, and chooses skills itself.
 - **Unattended loop.** `saasdevbox loop --agent claude "Add pagination to the notes index"` runs the agent without permission prompts, inside the ai-jail sandbox, on a clone of `api/` or `app/`, and commits only after the checks pass. Nothing is pushed. ai-jail protects against an agent's mistakes, not against hostile code ([decision 0011](../decisions/0011-agent-environment.md)).
+- **Research.** `saasdevbox research --agent claude "Is the notes search fast enough at 100,000 notes?"` investigates instead of implementing: the agent writes notes, sources and experiments only in `.knowledge-library/`, the runner executes its experiments on a throwaway copy and records the raw output as evidence, and you review the conclusion at the end. Research may end without any code change; an objective you approve is handed to `saasdevbox loop`, not run ([decision 0023](../decisions/0023-research-mode.md)).
 
 ## 6. Other targets
 

@@ -31,6 +31,7 @@ saasdevbox new NAME [--dir PARENT] [--database postgresql|mysql] [--android] [--
                     [--answers FILE] [--no-input] [--verbose]
 saasdevbox init [DIR] [--answers FILE] [--no-input]
 saasdevbox loop [options] "objective"
+saasdevbox research --agent claude|codex [--allow-host HOST]... "question"
 ```
 
 | Option | Meaning |
@@ -62,6 +63,10 @@ In a repository set up with `init`, the scope is the whole repository (branch `l
 
 When an agent needs the developer, it ends an iteration with `needs_input` and up to five questions; the loop shows each with `gum` (why it asks, the options and their trade-offs, its recommendation, evidence and uncertainty) and passes the answers to the next iteration. Decisions and authorizations are recorded in `docs/decisions/`. An answer never changes the sandbox, protected files or checks. Without a terminal, or on Ctrl+C, the loop prints the questions and stops with exit 3 ([decision 0020](../decisions/0020-loop-questions.md)).
 
+### `saasdevbox research`
+
+Research instead of implementation, with the same runner, login, jail, memory and questions as the loop ([decision 0023](../decisions/0023-research-mode.md)). The agent may read the whole project and writes only `.knowledge-library/`; its other changes are discarded. Experiments it lists run on a throwaway copy of the project in the checks' jail, without network unless `--allow-host` names hosts (a repository set up with `init` must list them in `research_hosts` in `.saasdevbox.yml`); the runner writes each one's command, machine, exit status, time and raw output to `.knowledge-library/evidence/`, which the agent cannot write. A claim marked `[Tested]`, `[Measured]` or `[Validated]` must cite such a file. The run ends with your review in Gum: conclude, investigate further or challenge a finding, or approve one of the proposed implementation objectives. An approved objective is recorded in `.knowledge-library/objectives/` and the `saasdevbox loop` command to implement it is printed; nothing is implemented or merged by research. Rules for agents: `.constitution/RESEARCH.md`.
+
 ## Tools inside the box
 
 | Tool | Use |
@@ -91,8 +96,10 @@ Defined in `box/shell/fish/conf.d/saasdevbox-abbr.fish`; interactive Fish only. 
 | `dev` | `script/dev` | Start database, API and app |
 | `e2e` | `script/e2e` | Client against the live API |
 | `db` | `saasdevbox-db` | Database helper |
-| `clprompt` | `saasdevbox loop --agent claude` | Unattended Claude run |
-| `coprompt` | `saasdevbox loop --agent codex` | Unattended Codex run |
+| `clprompt` | `saasdevbox loop --agent claude` | Unattended Claude implementation run |
+| `coprompt` | `saasdevbox loop --agent codex` | Unattended Codex implementation run |
+| `clr-prompt` | `saasdevbox research --agent claude` | Claude research run |
+| `cor-prompt` | `saasdevbox research --agent codex` | Codex research run |
 | `g`, `gs`, `gd`, `gds`, `ga`, `gc`, `gsw`, `gl` | `git`, `git status -sb`, `git diff`, `git diff --staged`, `git add`, `git commit`, `git switch`, `git log --oneline --graph --decorate -20` | Git |
 | `lg` | `lazygit` | Git interface |
 | `ll`, `la`, `lt` | `eza -l`, `eza -la` (with Git status, directories first), `eza --tree --level=2` | Listing files |
