@@ -1,0 +1,40 @@
+package main
+
+import "strconv"
+
+templ Item(n Note) {
+	<li id={ "note-" + strconv.Itoa(n.ID) } class="rounded border p-2">{ n.Title }</li>
+}
+
+templ List(notes []Note) {
+	<ul id="notes" class="space-y-1" aria-live="polite">
+		for _, n := range notes {
+			@Item(n)
+		}
+	</ul>
+}
+
+templ Page(notes []Note) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<title>Notes</title>
+			<link rel="stylesheet" href="/static/app.css"/>
+			<script src="/static/htmx.min.js" defer></script>
+			<script src="/static/alpine.min.js" defer></script>
+		</head>
+		<body class="mx-auto max-w-md p-4">
+			<main x-data="{ title: '' }">
+				<h1 class="text-xl font-bold">Notes</h1>
+				<form hx-post="/notes" hx-target="#notes" hx-swap="beforeend" hx-status:4xx="swap:none" hx-status:5xx="swap:none" x-on:htmx:after:request="title = ''">
+					<label for="title">Title</label>
+					<input id="title" name="title" x-model="title" maxlength="200" required class="border p-1"/>
+					<button type="submit" x-bind:disabled="title.length === 0">Add</button>
+				</form>
+				@List(notes)
+			</main>
+		</body>
+	</html>
+}
