@@ -109,7 +109,8 @@ for c in "run -- true" "new shop" "android" "emulator"; do
   check "login shell: $c" 0 "distrobox enter saasdevbox -- bash -lc" env BOX_EXISTS=1 bash "$script" $c
 done
 check "setup gives the box user fish" 0 "Done" bash "$script" setup
-grep -qx 'additional_flags="--env SHELL=fish"' "$log.manifest" || { echo "FAIL the manifest does not set the box shell"; fail=1; }
+grep -qx 'additional_flags="--env SHELL=/bin/fish"' "$log.manifest" || { echo "FAIL the manifest does not set the box shell"; fail=1; }
+grep -qx "init_hooks=\"chsh -s /bin/fish $(id -un)\"" "$log.manifest" || { echo "FAIL the manifest does not make fish the login shell"; fail=1; }
 check "xcross is unpacked in the box" 0 "distrobox enter saasdevbox -- bash -lc .* saasdevbox-xcross-setup" env BOX_EXISTS=1 bash "$script" xcross
 check "ios installs isim in the box" 0 "distrobox enter saasdevbox -- bash -lc .* saasdevbox-ios-setup" env BOX_EXISTS=1 bash "$script" ios
 check "emulator passes --ios on" 0 "saasdevbox-emulator start --ios" env BOX_EXISTS=1 bash "$script" emulator start --ios
