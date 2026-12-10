@@ -19,7 +19,7 @@ printf '%-11s %8s %9s %9s %9s %9s %9s %9s\n' database gen_s api_chk_s app_chk_s 
 for database in ${DATABASES:-postgresql mysql}; do
   name=measure_${database}_$$
   names+=("$database:$name")
-  gen=$(secs vibedevbox new "$name" --dir "$work" --database "$database")
+  gen=$(secs vibedevbox init "$work/$name" --database "$database")
   cd "$work/$name"
   api=$(secs bash -c 'cd api && bin/checks')
   app=$(secs bash -c 'cd app && tool/checks')

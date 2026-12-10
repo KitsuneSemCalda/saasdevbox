@@ -531,6 +531,26 @@ printf 'version: 1\nproject: x\nchecks: []\nprotected: []\nagents: [claude]\naut
 git -C "$repo" commit -qam "no checks"
 dir=$repo run 2 "a configuration without checks is refused" --agent claude write
 git -C "$repo" reset -q --hard HEAD~1
+echo "--- a repository migrated by the real vibedevbox init"
+mig=$work/migrated
+mkdir -p "$mig/.claude/skills/house-style"
+printf -- '---\nname: house-style\ndescription: Our style.\n---\nOur style.\n' >"$mig/.claude/skills/house-style/SKILL.md"
+echo "Use tabs." >"$mig/AGENTS.md"
+echo "notes" >"$mig/README.txt"
+git -C "$mig" init -q
+git -C "$mig" config user.name Tester
+git -C "$mig" config user.email tester@example.invalid
+printf 'agents: [claude]\nauth: [box]\nchecks: ["test ! -e broken"]\n' >"$work/mig.yml"
+(cd "$mig" && ruby "$src/generator/bin/vibedevbox" init --answers "$work/mig.yml") >"$out" 2>&1
+expect "init migrates it" grep -q '^Migration: AGENTS.md exists' "$out"
+expect "its skill stays and Codex sees it" test "$(readlink "$mig/.agents/skills/house-style")" = ../../.claude/skills/house-style
+git -C "$mig" add -A && git -C "$mig" commit -qm "chore: set up VibeDevBox"
+dir=$mig run 0 "the loop runs on what init wrote" --agent claude --fresh write
+expect "and commits there" test "$(git -C "$(clone)" show HEAD:feature.txt)" = "by claude"
+git -C "$mig" mv .vibedevbox.yml .saasdevbox.yml && git -C "$mig" commit -qm "chore: the name before the rename"
+dir=$mig run 0 "a configuration from before the rename is still read" --agent claude --fresh write
+expect "and the loop says so" grep -q 'is read as .vibedevbox.yml' "$out"
+git -C "$mig" reset -q --hard HEAD~1
 echo "--- the generated project is unaffected"
 run 0 "still works after the repository runs" --agent claude --fresh write
 
@@ -590,6 +610,8 @@ dir=$shop/api run 2 "--allow-host is for research only" --agent claude --allow-h
 dir=$shop run 2 "--allow-host takes a host name" --research --agent claude --allow-host 'http://x/' r-none
 dir=$repo run 3 "a repository's research hosts come from .vibedevbox.yml" --research --agent claude --allow-host example.org r-none
 dir=$repo run 0 "research in a repository set up with init" --research --agent claude --fresh r-none
+dir=$mig run 0 "research in a repository migrated by init" --research --agent claude --fresh r-none
+expect "the baseline init wrote is in its library" test -f "$mig/.knowledge-library/research/$(date +%F)-baseline.md"
 expect "memory off there too" test ! -e "$state/agent-home/$(basename "$(dirname "$(clone)")")"
 (cd "$shop" && PATH="$src/box/bin:$PATH" timeout 600 vibedevbox-research --agent claude --fresh r-none) >"$out" 2>&1
 expect "vibedevbox-research runs the same runner" grep -q 'Research concluded: no_implementation' "$out"

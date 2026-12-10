@@ -50,7 +50,7 @@ for engine in ${DATABASES:-postgresql mysql}; do
       ;;
   esac
 
-  env "${elsewhere[@]}" vibedevbox new "$project" --dir "$work" --database "$engine" >"$work/$engine.log" 2>&1
+  env "${elsewhere[@]}" vibedevbox init "$work/$project" --database "$engine" >"$work/$engine.log" 2>&1
   status=$?
   [ "$status" = 0 ] && ok "$engine: generation succeeded with the environment pointing elsewhere" || { bad "$engine: generation failed ($status)"; tail -30 "$work/$engine.log"; }
 
