@@ -2,7 +2,7 @@
 
 ## Project and context
 
-This project aims to combine a reusable development box inspired by WebDevBox with a generator for SaaS projects prepared for agent-assisted work. Rails for the backend/API and Flutter for clients are the first stack to explore, not a universal choice.
+VibeDevBox (called SaaSDevBox until 2026-12-10) is infrastructure for agent-assisted software engineering: a reusable development box inspired by WebDevBox, and three commands: `init` prepares a project (creates one, or sets up, migrates, updates or checks a repository), `research` produces verifiable knowledge, and `loop` implements approved objectives under verification. SaaS projects are one use: the template `init` creates uses Rails for the backend/API and Flutter for clients, the first stack explored, not a universal choice.
 
 Read [Docs/implementation-plan.md](Docs/implementation-plan.md) for scope, milestones, completion criteria, and open decisions. The plan describes goals: check the current code, tests, and evidence before claiming that something has been implemented or validated.
 

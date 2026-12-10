@@ -51,7 +51,7 @@ The note lists about 150 tools across Rails, Flutter and shared categories: stat
 
 **Platforms.** Android: debug build and notes flow on one emulator, headless and windowed; no physical device, release build or signing. Windows: built only by a GitHub runner when `--windows` is used. iOS: third-party routes (isim, xcross) were studied and neither has been shown to run a Flutter app ([decision 0008](../decisions/0008-ios-alternatives.md)). macOS and Flutter web are not covered.
 
-## Web: Go, Templ, HTMX, Alpine, Tailwind (planned)
+## Web: Go, Templ, HTMX, Alpine, Tailwind
 
 **Decision.** The SaaS post would render web pages from Rails with htmx, Alpine and Tailwind added only as needed. The Go and Templ client is a later maintainer decision of 2026-12-09, argued in an unpublished draft post ([reasoning.md](reasoning.md#why-go-templ-htmx-alpine-and-tailwind-fake-react)): Go and Templ as a presentation layer, possibly a BFF in front of the Rails API. The draft's own pilot was small and mixed, and no decision record with an alternative exists yet. Maintainer decision of 2026-12-09: add a server-rendered web client in `web/`. The `go-web` skill states its rules: prefer the standard library; edit `.templ` files and never the generated `_templ.go`; the server returns HTML fragments for HTMX and keeps a working full-page response; Alpine only holds local interface state; CSRF protection and authorization on every handler; no React, Next.js or client-side router.
 
@@ -59,7 +59,7 @@ The note lists about 150 tools across Rails, Flutter and shared categories: stat
 
 **Checks.** [Decision 0016](../decisions/0016-web-quality-tools.md) (proposed) sets out a `web/tool/checks` as strict as the API's and the app's, without npm: golangci-lint with an explicit list of linters, templ and Tailwind output kept current, race-enabled tests, chromedp with axe-core in the box's Chromium, 100% coverage of hand-written code, govulncheck, go-licenses, and in CI osv-scanner (by module version and for the vendored scripts), gremlins mutation tests and an SBOM. A trial outside the box caught 20 of 20 injected defects ([evidence](../evidence/2026-12-09-web-checks-trial.md)).
 
-**Still to do before it ships** ([task list](../todo.md)): compare the stack with one real alternative, add the Go toolchain to the box with pinned checksums, give `web/` its own checks like `api/` and `app/`, and extend the generated `AGENTS.md`, CI and tests.
+**Status (checked 2026-12-10).** `init --web` generates it: the box has Go with a pinned checksum, `web/` has its own `tool/checks` and CI steps, and the pilot runs the web client against the live API. Still open ([task list](../todo.md)): comparing the stack with one real alternative.
 
 ## Database
 

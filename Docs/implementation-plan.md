@@ -1,8 +1,10 @@
-# Implementation plan: SaaS development environment and project generator
+# Implementation plan: VibeDevBox
 
 ## Vision
 
 Build a local tool that combines a reusable development environment inspired by [WebDevBox](https://github.com/akitaonrails/webdevbox) with a generator for SaaS projects prepared for agent-assisted development.
+
+> **2026-12-10, direction change by the maintainer:** the project is renamed VibeDevBox (it was SaaSDevBox) and becomes general infrastructure for agent-assisted engineering, with SaaS as one application ([decision 0024](decisions/0024-vibedevbox-rename.md)). Its public interface is three commands: `init` prepares a project, new or existing ([decision 0025](decisions/0025-one-init-command.md), [0026](decisions/0026-migrating-agent-projects.md)); `research` produces verifiable knowledge ([0023](decisions/0023-research-mode.md)); `loop` implements approved objectives ([0011](decisions/0011-agent-environment.md)). The vision and initial scope below are the first milestone's, kept as written; the generator they describe is what `init` runs when it creates a project.
 
 The environment brings together tools for working on multiple projects. The generator creates the initial application and files that help people and agents investigate, implement, and verify changes. The first stack to explore is Rails for the backend and API and Flutter for desktop and mobile clients.
 
@@ -86,7 +88,7 @@ The generator must refuse to overwrite an existing directory by default and prov
 
 #### Command-line and developer experience
 
-The current interface is a non-interactive command, `vibedevbox new NAME [--dir PARENT] [--database postgresql|mysql]`. Its intended safeguards are short actionable errors, no overwriting, no reuse of existing databases, cleanup limited to what the run created, and no dependency beyond Ruby. The concurrent database cleanup risk described below must be addressed before claiming that cleanup is limited to resources created by the run.
+The interface was first a non-interactive command, `new NAME [--dir PARENT] [--database postgresql|mysql]`; since 2026-12-10 it is `vibedevbox init [PATH]`, which creates a project when PATH is missing or empty and asks with Gum in a terminal ([decision 0025](decisions/0025-one-init-command.md)). Its intended safeguards are short actionable errors, no overwriting, no reuse of existing databases, cleanup limited to what the run created, and no dependency beyond Ruby. The concurrent database cleanup risk described below must be addressed before claiming that cleanup is limited to resources created by the run.
 
 Observed weaknesses (all but the last were fixed by 2026-12-06; see section 3 of [the task list](todo.md)): a run printed about 200 lines, mostly from Rails and Flutter, hiding the step markers; `--help` has no description, examples or naming rules, and running without arguments reports usage as an error; the final message only points to the README; the default `api/` and `app/` READMEs remain beside the project's; running the project takes manual commands in two terminals; the project is not under version control; and only Linux desktop can be generated.
 

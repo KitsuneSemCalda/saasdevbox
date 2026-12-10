@@ -2,6 +2,8 @@
 
 Date: 2026-12-05. This records the initial pilot decision and its assumptions. Later [Distrobox evidence](../evidence/2026-12-05-distrobox.md) validates the Linux flow on one host within the recorded limits; Android was partially exercised on 2026-12-06, as summarized in [todo.md](../todo.md). Neither result establishes general platform support. Versions and upstream platform statements below reflect the documentation read on the decision date.
 
+> **2026-12-10:** the project is now VibeDevBox ([0024](0024-vibedevbox-rename.md)) and `saasdevbox new` became `vibedevbox init PATH` ([0025](0025-one-init-command.md)); data in `~/.saasdevbox/` is still used where it exists. The text below is unchanged.
+
 ## Target
 
 | Item | Choice |

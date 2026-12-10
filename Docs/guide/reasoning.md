@@ -129,3 +129,12 @@ A video editor built with LLM help (C++23, Qt Quick, FFmpeg, Vulkan) served as t
 ## Environment
 
 The SaaS post proposes a Distrobox container with the exact tools, a manifest and install instructions with image and tool versions, no credentials or client data in it, and recreation checked before reuse. It also says Distrobox is not a security sandbox: it shares files, network and resources with the host, and untrusted code needs a disposable VM. The [box](usage.md) follows this.
+
+## From SaaSDevBox to VibeDevBox (decisions, not a post)
+
+This section comes from decisions [0024](../decisions/0024-vibedevbox-rename.md), [0025](../decisions/0025-one-init-command.md) and [0026](../decisions/0026-migrating-agent-projects.md), not from a blog post.
+
+- **Why the rename.** Most of what the project had become (the constitution, routing, the loop, research, the knowledge library, `init` for any repository) does not depend on the product being SaaS. The maintainer made SaaS one use of a general method.
+- **Why a rename that keeps old paths.** The name was in databases' directories, agent logins, ai-memory's workspace and existing projects' files. Moving them automatically risks the data the rename must not lose, so earlier installations are used where they are and moving is left to the person, documented.
+- **Why one `init`.** Deciding whether a directory is new, conventional, already agent-oriented, older or half set up is the error-prone step; a program can decide it from files, show its evidence, and ask when the files allow two readings. The operations then share one plan and apply, so more states did not need more commands or more machinery.
+- **Why the model only proposes in a migration.** Mapping someone's instructions onto the constitution is interpretation. A program places files and lists candidates reproducibly; an agent's reading goes through research, sandboxed, into a document the developer reviews. Earlier conclusions found in a repository stay *Documented* until research tests them.

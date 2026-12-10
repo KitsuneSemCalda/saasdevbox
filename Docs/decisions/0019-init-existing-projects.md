@@ -2,6 +2,8 @@
 
 Date: 2026-12-09. Status: **implemented; tested with stubs, and on two public repositories with the real ai-jail and a mock agent; one real Claude Code run.** Requested by the maintainer.
 
+> **2026-12-10:** the project is now VibeDevBox ([0024](0024-vibedevbox-rename.md)): `saasdevbox init` is `vibedevbox init` and `.saasdevbox.yml` is `.vibedevbox.yml`. The split between `new` and `init`, and init's refusal of empty directories and generated projects, are **superseded** by [0025](0025-one-init-command.md); migration of projects with agent setups is [0026](0026-migrating-agent-projects.md). The questions, the configuration, the consent rule and the defaults below still hold. The text below is unchanged.
+
 ## Context
 
 The maintainer asked for three workflows with the same method and commands: `saasdevbox new` (the opinionated SaaS generator, unchanged), `saasdevbox init` for an existing project of any kind, and the box on its own (`saasdevbox-host enter`, which already works without the generator). `init` must keep the project's architecture, dependencies, conventions, instructions and checks; never overwrite silently; reuse the project's own build, test and lint commands; let the loop, ai-jail and ai-memory work without `api/`, `app/` or `web/`; and respect organizational limits (approved AI providers, confidentiality, credentials, memory).
