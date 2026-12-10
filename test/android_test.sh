@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Runs saasdevbox-android-setup in a pseudo-terminal with a stub sdkmanager and
+# Runs vibedevbox-android-setup in a pseudo-terminal with a stub sdkmanager and
 # flutter, so the accept path and the package IDs are exercised.
 #
 # With LIVE=1 inside the box it also checks every ID against the real
 # `sdkmanager --list`, which is the check that would have caught the
 # `system-images;android-35;...` ID that sdkmanager 24 no longer knows.
 set -u
-script=$(cd "$(dirname "$0")/.." && pwd)/box/bin/saasdevbox-android-setup
+script=$(cd "$(dirname "$0")/.." && pwd)/box/bin/vibedevbox-android-setup
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 bin=$tmp/bin; mkdir -p "$bin"
 log=$tmp/calls
@@ -42,7 +42,7 @@ chmod +x "$bin/sdkmanager" "$bin/flutter"
 tty_run() { # answer, args...
   local answer=$1; shift
   : >"$log"; rm -rf "$tmp/sdk"
-  CALLS=$log ANDROID_HOME=$tmp/sdk SAASDEVBOX_SDKMANAGER=$bin/sdkmanager PATH=$bin:$PATH \
+  CALLS=$log ANDROID_HOME=$tmp/sdk VIBEDEVBOX_SDKMANAGER=$bin/sdkmanager PATH=$bin:$PATH \
     script -qec "bash '$script' $*" /dev/null <<<"$answer" >"$tmp/out" 2>&1
   echo $? >"$tmp/status"
 }
@@ -68,7 +68,7 @@ expect "--emulator installs the emulator" calls "sdkmanager .* emulator "
 expect "default image uses the listed '/' form" calls "system-images/android-35/google_apis/x86_64"
 
 : >"$log"; rm -rf "$tmp/sdk"
-CALLS=$log ANDROID_HOME=$tmp/sdk SAASDEVBOX_SDKMANAGER=$bin/sdkmanager PATH=$bin:$PATH ANDROID_SYSTEM_IMAGE='system-images;android-34;google_apis;x86_64' \
+CALLS=$log ANDROID_HOME=$tmp/sdk VIBEDEVBOX_SDKMANAGER=$bin/sdkmanager PATH=$bin:$PATH ANDROID_SYSTEM_IMAGE='system-images;android-34;google_apis;x86_64' \
   script -qec "bash '$script' --emulator" /dev/null <<<accept >"$tmp/out" 2>&1; echo $? >"$tmp/status"
 expect "old ';' image override is converted" calls "system-images/android-34/google_apis/x86_64"
 
@@ -81,14 +81,14 @@ expect "bad argument exits 2" test "$(status)" = 2
 
 # Non-interactive: no pty, so nothing may be installed.
 : >"$log"
-CALLS=$log ANDROID_HOME=$tmp/sdk SAASDEVBOX_SDKMANAGER=$bin/sdkmanager PATH=$bin:$PATH bash "$script" </dev/null >"$tmp/out" 2>&1; echo $? >"$tmp/status"
+CALLS=$log ANDROID_HOME=$tmp/sdk VIBEDEVBOX_SDKMANAGER=$bin/sdkmanager PATH=$bin:$PATH bash "$script" </dev/null >"$tmp/out" 2>&1; echo $? >"$tmp/status"
 expect "non-interactive exits 1" test "$(status)" = 1
 expect "non-interactive installs nothing" no_calls "sdkmanager"
 
 # Emulator preflight. The emulator bundles most of its libraries and its launcher
 # adds them to the library path; checking without that path reported 22 false
 # "missing libraries" and blocked every start. The stub ldd behaves the same way.
-emu=$(dirname "$script")/saasdevbox-emulator
+emu=$(dirname "$script")/vibedevbox-emulator
 sdk=$tmp/esdk
 mkdir -p "$sdk/emulator/qemu/linux-x86_64" "$sdk/emulator/lib64" "$sdk/platform-tools" \
   "$sdk/system-images/android-35/google_apis/x86_64"
@@ -101,9 +101,9 @@ cat >"$sdk/platform-tools/adb" <<'STUB'
 echo "$*" >>"$tmp_adb"
 [ "$1" = -s ] && { serial=$2; shift 2; }
 case $1 in
-  get-state) [ "${ADB_AVD:-saasdevbox}" != none ] && [ "${serial:-}" = emulator-${ADB_PORT:-5554} ] || exit 1 ;;
+  get-state) [ "${ADB_AVD:-vibedevbox}" != none ] && [ "${serial:-}" = emulator-${ADB_PORT:-5554} ] || exit 1 ;;
   shell) echo 1 ;;
-  emu) [ "$2" = avd ] && printf '%s\nOK\n' "${ADB_AVD:-saasdevbox}" ;;
+  emu) [ "$2" = avd ] && printf '%s\nOK\n' "${ADB_AVD:-vibedevbox}" ;;
 esac
 exit 0
 STUB
@@ -118,18 +118,18 @@ esac
 STUB
 chmod +x "$bin/ldd"
 tmp_adb=$tmp/adbcalls; export tmp_adb
-emu_run() { env ANDROID_HOME="$sdk" SAASDEVBOX_KVM="$tmp/kvm" PATH=$bin:$PATH "$@" bash "$emu" start >"$tmp/out" 2>&1; echo $? >"$tmp/status"; }
+emu_run() { env ANDROID_HOME="$sdk" VIBEDEVBOX_KVM="$tmp/kvm" PATH=$bin:$PATH "$@" bash "$emu" start >"$tmp/out" 2>&1; echo $? >"$tmp/status"; }
 emu_run
 expect "emulator: bundled libraries are not reported missing" test "$(status)" = 0
 emu_run REALLY_MISSING=libbsd.so.0
 expect "emulator: a really missing library is reported" grep -q "missing libraries in the box: libbsd.so.0" "$tmp/out"
 expect "emulator: ... and blocks the start" test "$(status)" = 1
-emu_run SAASDEVBOX_KVM="$tmp/nokvm"
+emu_run VIBEDEVBOX_KVM="$tmp/nokvm"
 expect "emulator: no KVM is reported" grep -q "/dev/kvm is not accessible" "$tmp/out"
 
 # Which device is ours: every adb call names the serial, and a device that is not
-# the saasdevbox AVD is never reported as ours nor stopped.
-emu_cmd() { env ANDROID_HOME="$sdk" SAASDEVBOX_KVM="$tmp/kvm" PATH=$bin:$PATH "$@" >"$tmp/out" 2>&1; echo $? >"$tmp/status"; }
+# the vibedevbox AVD is never reported as ours nor stopped.
+emu_cmd() { env ANDROID_HOME="$sdk" VIBEDEVBOX_KVM="$tmp/kvm" PATH=$bin:$PATH "$@" >"$tmp/out" 2>&1; echo $? >"$tmp/status"; }
 : >"$tmp_adb"; emu_cmd bash "$emu" start
 expect "emulator: our running device is recognized" grep -q "already running as emulator-5554" "$tmp/out"
 expect "emulator: adb calls name the serial" bash -c "! grep -Ev '^(-s emulator-5554 |start-server)' '$tmp_adb'"
@@ -143,7 +143,7 @@ expect "emulator: ... without killing it" bash -c "! grep -q 'emu kill' '$tmp_ad
 expect "emulator: stop with no device says so" grep -q "No emulator is running on emulator-5554" "$tmp/out"
 : >"$tmp_adb"; emu_cmd bash "$emu" stop
 expect "emulator: stop kills only our serial" grep -qx -e "-s emulator-5554 emu kill" "$tmp_adb"
-: >"$tmp_adb"; emu_cmd SAASDEVBOX_EMULATOR_PORT=5556 ADB_PORT=5556 bash "$emu" start
+: >"$tmp_adb"; emu_cmd VIBEDEVBOX_EMULATOR_PORT=5556 ADB_PORT=5556 bash "$emu" start
 expect "emulator: the port is configurable" grep -q "already running as emulator-5556" "$tmp/out"
 
 # Desktop mode is the default: a window needs a display, and without one the start
@@ -151,13 +151,13 @@ expect "emulator: the port is configurable" grep -q "already running as emulator
 # The pause stands for a slow runner: the script may report before the stub has written.
 printf '#!/bin/sh\nsleep 0.5\necho "$*" >"$EMU_ARGS"\nsleep 1\n' >"$sdk/emulator/emulator"
 mkdir -p "$sdk/cmdline-tools/latest/bin"
-printf '#!/bin/sh\necho saasdevbox\n' >"$sdk/cmdline-tools/latest/bin/avdmanager"
+printf '#!/bin/sh\necho vibedevbox\n' >"$sdk/cmdline-tools/latest/bin/avdmanager"
 chmod +x "$sdk/cmdline-tools/latest/bin/avdmanager"
 export EMU_ARGS=$tmp/emuargs
 launch() { # [env...] -- args
   : >"$EMU_ARGS"
-  env -u DISPLAY -u WAYLAND_DISPLAY ANDROID_HOME="$sdk" SAASDEVBOX_KVM="$tmp/kvm" ADB_AVD=none \
-    SAASDEVBOX_EMULATOR_TIMEOUT=3 PATH=$bin:$PATH "$@" >"$tmp/out" 2>&1; echo $? >"$tmp/status"
+  env -u DISPLAY -u WAYLAND_DISPLAY ANDROID_HOME="$sdk" VIBEDEVBOX_KVM="$tmp/kvm" ADB_AVD=none \
+    VIBEDEVBOX_EMULATOR_TIMEOUT=3 PATH=$bin:$PATH "$@" >"$tmp/out" 2>&1; echo $? >"$tmp/status"
   # The emulator is started in the background: wait for it to record its arguments.
   if grep -q "^Starting the emulator" "$tmp/out"; then
     for _ in $(seq 50); do [ -s "$EMU_ARGS" ] && break; sleep 0.1; done
@@ -174,7 +174,7 @@ expect "emulator: with Wayland it starts with a window" bash -c "[ -s '$EMU_ARGS
 launch bash "$emu" start --headless
 expect "emulator: headless needs no display" grep -q -- "-no-window" "$EMU_ARGS"
 expect "emulator: the GPU is software by default" grep -q -- "-gpu swiftshader_indirect" "$EMU_ARGS"
-launch SAASDEVBOX_EMULATOR_GPU=auto bash "$emu" start --headless
+launch VIBEDEVBOX_EMULATOR_GPU=auto bash "$emu" start --headless
 expect "emulator: the GPU can be chosen" grep -q -- "-gpu auto" "$EMU_ARGS"
 
 # The two libraries QEMU needs and does not bundle must stay in the image.
@@ -187,7 +187,7 @@ expect "profile.sh points Flutter at it" grep -q "CHROME_EXECUTABLE=/usr/bin/chr
 
 # Live check against the real sdkmanager, inside the box only.
 if [ "${LIVE:-}" = 1 ]; then
-  real=${SAASDEVBOX_SDKMANAGER:-/opt/android-cmdline-tools/bin/sdkmanager}
+  real=${VIBEDEVBOX_SDKMANAGER:-/opt/android-cmdline-tools/bin/sdkmanager}
   listed=$("$real" --sdk_root="$tmp/live" --list 2>/dev/null | awk '{print $1}')
   : >"$log"; tty_run accept --emulator
   ids=$(grep '^sdkmanager' "$log" | tr ' ' '\n' | grep -E '^[a-z-]+(/|$)' | grep -v '^sdkmanager$')

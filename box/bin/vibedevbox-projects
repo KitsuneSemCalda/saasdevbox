@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Lists the Git repositories in your projects directory, for Fish's Ctrl+G and
+# tmux's session picker. The directory is VIBEDEVBOX_PROJECTS, or Projects in
+# your host home (where `vibedevbox-host new` puts projects), or in $HOME.
+set -euo pipefail
+# SAASDEVBOX_PROJECTS is its name before the rename.
+root=${VIBEDEVBOX_PROJECTS:-${SAASDEVBOX_PROJECTS:-${DISTROBOX_HOST_HOME:-$HOME}/Projects}}
+[ -d "$root" ] || { echo "vibedevbox-projects: no $root; set VIBEDEVBOX_PROJECTS" >&2; exit 1; }
+# A .git directory, or a .git file in a worktree; nothing inside dependencies.
+fd --hidden --no-ignore --max-depth 4 --type d --type f --exclude node_modules --exclude vendor \
+  '^\.git$' "$root" --exec dirname {} | sort -u

@@ -8,7 +8,7 @@ set -u
 repo=$(cd "$(dirname "$0")/.." && pwd)
 template=$repo/generator/templates/root/script/dev
 engine=${DEV_ENGINE:-postgresql}
-tmp=$(mktemp -d); trap 'kill $(jobs -p) 2>/dev/null; [ -z "${DEV_REAL:-}" ] || HOME=$tmp/home "$repo/box/bin/saasdevbox-db" stop "$engine" >/dev/null 2>&1; rm -rf "$tmp"' EXIT
+tmp=$(mktemp -d); trap 'kill $(jobs -p) 2>/dev/null; [ -z "${DEV_REAL:-}" ] || HOME=$tmp/home "$repo/box/bin/vibedevbox-db" stop "$engine" >/dev/null 2>&1; rm -rf "$tmp"' EXIT
 bin=$tmp/bin home=$tmp/home project=$tmp/project db=$tmp/db
 mkdir -p "$bin" "$home" "$project/script" "$project/api/bin" "$project/app" "$db"
 sed "s/__DATABASE__/$engine/g" "$template" >"$project/script/dev"; chmod +x "$project/script/dev"
@@ -18,14 +18,14 @@ fail=0
 if [ -n "${DEV_REAL:-}" ]; then
   # The real helper, with its servers under the test's own HOME. It logs its calls
   # and can be told to fail its start, like the stub below.
-  cat >"$bin/saasdevbox-db" <<STUB
+  cat >"$bin/vibedevbox-db" <<STUB
 #!/bin/bash
 echo "\$*" >>"\$DB/calls"
 [ "\$1" != start ] || [ -z "\${START_FAILS:-}" ] || exit 1
-exec "$repo/box/bin/saasdevbox-db" "\$@"
+exec "$repo/box/bin/vibedevbox-db" "\$@"
 STUB
 else
-cat >"$bin/saasdevbox-db" <<'STUB'
+cat >"$bin/vibedevbox-db" <<'STUB'
 #!/bin/bash
 echo "$*" >>"$DB/calls"
 case $1 in
@@ -73,7 +73,7 @@ expect() { # description, command...
   local desc=$1; shift
   if "$@"; then echo "ok   $desc"; else echo "FAIL $desc"; fail=1; fi
 }
-helper() { HOME=$home PATH=$path "$repo/box/bin/saasdevbox-db" "$@"; }
+helper() { HOME=$home PATH=$path "$repo/box/bin/vibedevbox-db" "$@"; }
 if [ -n "${DEV_REAL:-}" ]; then
   running() { helper status "$engine" >/dev/null 2>&1; }
   already_running() { helper start "$engine" >/dev/null; }
@@ -84,7 +84,7 @@ else
   shut_down() { :; }
 fi
 stopped() { ! running; }
-reset() { shut_down; rm -rf "$db"/* "$home"/.saasdevbox; : >"$db/calls"; }
+reset() { shut_down; rm -rf "$db"/* "$home"/.vibedevbox; : >"$db/calls"; }
 declare -A pids
 
 reset; dev 4001; dev 4002
@@ -116,10 +116,10 @@ expect "a second run after a full stop works and stops again" stopped
 
 # A killed script/dev leaves its marker. It names the server that run started: if
 # someone else has started another one since, that one is theirs and stays.
-reset; dev 4001; cp "$home/.saasdevbox/dev-$engine.owner" "$tmp/stale"; release 4001
-already_running; cp "$tmp/stale" "$home/.saasdevbox/dev-$engine.owner"; dev 4001; release 4001
+reset; dev 4001; cp "$home/.vibedevbox/dev-$engine.owner" "$tmp/stale"; release 4001
+already_running; cp "$tmp/stale" "$home/.vibedevbox/dev-$engine.owner"; dev 4001; release 4001
 expect "a marker of an earlier server does not stop a later one" running
-expect "... and is removed" test ! -e "$home/.saasdevbox/dev-$engine.owner"
+expect "... and is removed" test ! -e "$home/.vibedevbox/dev-$engine.owner"
 
 # Its own process group, so that everything it started can be killed at once. The
 # database server is not in it: the real one is a daemon of its own session.
@@ -128,11 +128,11 @@ kill -9 -- "-${pids[4001]}"; wait "${pids[4001]}" 2>/dev/null; rm -f "$db"/up.40
 dev 4002; release 4002
 expect "after a killed run, the server it started is still stopped by the last one out" stopped
 
-reset; already_running; dev 4001; : >"$home/.saasdevbox/dev-$engine.owner"; release 4001
+reset; already_running; dev 4001; : >"$home/.vibedevbox/dev-$engine.owner"; release 4001
 expect "an empty marker, from an older script/dev, stops nothing" running
 
 reset; START_FAILS=1 dev 4003 2>/dev/null; wait "${pids[4003]}" 2>/dev/null
-expect "a failed start leaves no marker" test ! -e "$home/.saasdevbox/dev-$engine.owner"
+expect "a failed start leaves no marker" test ! -e "$home/.vibedevbox/dev-$engine.owner"
 expect "a failed start stops nothing" bash -c "! grep -q '^stop' '$db/calls'"
 
 [ "$fail" = 0 ] && echo "all dev tests passed"

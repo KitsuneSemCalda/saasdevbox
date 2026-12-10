@@ -12,7 +12,7 @@ set -euo pipefail
 version=0.122.1
 sha256=f1ba7e2917ee1395618de20a98da0aa7c0fb1788927797651047c50502a37538
 engine=${CONTAINER_ENGINE:-docker}
-image=${SCAN_IMAGE:-saasdevbox-test}
+image=${SCAN_IMAGE:-vibedevbox-test}
 here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 mkdir "$work/grype" "$work/out"

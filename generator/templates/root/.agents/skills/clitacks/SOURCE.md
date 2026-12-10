@@ -1,6 +1,6 @@
 # Source of clitacks
 
-- written for SaaSDevBox
+- written for VibeDevBox (then named SaaSDevBox)
 - Written or imported: 2026-12-08
 - Review by: 2027-03-09
 

@@ -7,12 +7,12 @@ set -euo pipefail
 DOOM_COMMIT=412f6a9d117821f7827794c915e2deafa0e540e7  # doomemacs/doomemacs master, 2026-12-09
 emacsdir=$HOME/.config/emacs
 doomdir=$HOME/.config/doom
-die() { echo "saasdevbox-emacs-setup: $*" >&2; exit 1; }
+die() { echo "vibedevbox-emacs-setup: $*" >&2; exit 1; }
 
 # The box home is its own (box/distrobox.ini); never install into the host's.
 [ -n "${DISTROBOX_HOST_HOME:-}" ] && [ "$HOME" = "$DISTROBOX_HOST_HOME" ] &&
   die "HOME is your host home; run this inside the box, whose home is separate"
-command -v emacs >/dev/null || die "emacs is not installed; update the box (saasdevbox-host update)"
+command -v emacs >/dev/null || die "emacs is not installed; update the box (vibedevbox-host update)"
 
 if [ -e "$emacsdir" ]; then
   url=$(git -C "$emacsdir" remote get-url origin 2>/dev/null || true)
@@ -33,7 +33,7 @@ git -C "$emacsdir" submodule -q update --init --depth 1
 if [ -e "$doomdir" ]; then
   echo "==> Keeping your $doomdir"
 else
-  cp -r /etc/saasdevbox/doom "$doomdir"
+  cp -r /etc/vibedevbox/doom "$doomdir"
   echo "==> The box's configuration copied to $doomdir"
 fi
 

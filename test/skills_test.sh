@@ -2,18 +2,18 @@
 # What the real Claude Code and Codex see of a generated project's skills, from a
 # subsystem, inside the jail, with no network and no account. No model is called,
 # so this shows discovery and configuration, not which skill a model chooses.
-# Needs the box image and a home where saasdevbox-agents-setup has run:
+# Needs the box image and a home where vibedevbox-agents-setup has run:
 #
 #   podman volume create agents-home
-#   podman run --rm --userns=keep-id -e HOME=/h -v agents-home:/h:U -v "$PWD:/src:ro" saasdevbox bash -lc /src/box/bin/saasdevbox-agents-setup
+#   podman run --rm --userns=keep-id -e HOME=/h -v agents-home:/h:U -v "$PWD:/src:ro" vibedevbox bash -lc /src/box/bin/vibedevbox-agents-setup
 #   podman run --rm --network=none --privileged --security-opt label=disable --security-opt unmask=all \
-#     --userns=keep-id -e HOME=/h -v agents-home:/h:U -v "$PWD:/src:ro" saasdevbox bash -lc /src/test/skills_test.sh
+#     --userns=keep-id -e HOME=/h -v agents-home:/h:U -v "$PWD:/src:ro" vibedevbox bash -lc /src/test/skills_test.sh
 set -uo pipefail
 src=$(cd "$(dirname "$0")/.." && pwd)
 template=$src/generator/templates/root
 cd "$HOME" || exit 2
 if ! { jail=$(mise which ai-jail) && claude=$(mise which claude) && codex=$(mise which codex); }; then
-  echo "run saasdevbox-agents-setup first" >&2
+  echo "run vibedevbox-agents-setup first" >&2
   exit 2
 fi
 work=$(mktemp -d "$HOME/skills.XXXXXX")

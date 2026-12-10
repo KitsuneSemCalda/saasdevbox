@@ -4,9 +4,9 @@
 set -euo pipefail
 
 usage() {
-  echo "Usage: saasdevbox-db start|stop|status|instance postgresql|mysql" >&2
-  echo "       saasdevbox-db exists postgresql|mysql DATABASE" >&2
-  echo "       saasdevbox-db create|drop postgresql|mysql DATABASE [TOKEN]" >&2
+  echo "Usage: vibedevbox-db start|stop|status|instance postgresql|mysql" >&2
+  echo "       vibedevbox-db exists postgresql|mysql DATABASE" >&2
+  echo "       vibedevbox-db create|drop postgresql|mysql DATABASE [TOKEN]" >&2
   echo "  With a TOKEN, create records it in the database and drop removes only a database that carries it" >&2
   echo "  (exit 3 otherwise), so a database that was replaced since is not dropped." >&2
   exit 64
@@ -19,7 +19,10 @@ case $action in
   *) [ $# = 2 ] || usage ;;
 esac
 
-state=$HOME/.saasdevbox
+# The box's state: VIBEDEVBOX_STATE, else ~/.vibedevbox, or ~/.saasdevbox in a home
+# from before the rename that has only that (Docs/decisions/0024-vibedevbox-rename.md).
+state=${VIBEDEVBOX_STATE:-$HOME/.vibedevbox}
+[ -n "${VIBEDEVBOX_STATE:-}" ] || [ -e "$state" ] || [ ! -d "$HOME/.saasdevbox" ] || state=$HOME/.saasdevbox
 run=$state/run
 umask 077
 mkdir -p "$run"
@@ -39,7 +42,7 @@ case $engine in
     find_sql="select datname from pg_database where datname = '$database'"
     create() {
       createdb -h "$run" "$database"
-      [ -z "$token" ] || query "comment on database \"$database\" is 'saasdevbox:$token'" >/dev/null
+      [ -z "$token" ] || query "comment on database \"$database\" is 'vibedevbox:$token'" >/dev/null
     }
     owner() { query "select shobj_description(oid, 'pg_database') from pg_database where datname = '$database'"; }
     drop() { dropdb -h "$run" --if-exists "$database"; }
@@ -57,7 +60,7 @@ case $engine in
         running && return
         sleep 0.2
       done
-      echo "saasdevbox-db: MariaDB did not start; see $state/mysql.log" >&2
+      echo "vibedevbox-db: MariaDB did not start; see $state/mysql.log" >&2
       return 1
     }
     stop() { mariadb-admin --no-defaults --socket="$socket" -u root shutdown; }
@@ -68,7 +71,7 @@ case $engine in
     }
     query() { mariadb --no-defaults --socket="$socket" -u root -N -e "$1"; }
     find_sql="select schema_name from information_schema.schemata where schema_name = '$database'"
-    create() { query "create database \`$database\`${token:+ comment 'saasdevbox:$token'}"; }
+    create() { query "create database \`$database\`${token:+ comment 'vibedevbox:$token'}"; }
     owner() { query "select schema_comment from information_schema.schemata where schema_name = '$database'"; }
     drop() { query "drop database if exists \`$database\`"; }
     ;;
@@ -94,8 +97,8 @@ case $action in
     create ;;
   drop)
     exec 9>"$state/$engine.lock"; flock 9
-    if [ -n "$token" ] && [ "$(owner)" != "saasdevbox:$token" ]; then
-      echo "saasdevbox-db: $database is not the database that carried this token; left in place" >&2
+    if [ -n "$token" ] && [ "$(owner)" != "vibedevbox:$token" ]; then
+      echo "vibedevbox-db: $database is not the database that carried this token; left in place" >&2
       exit 3
     fi
     drop ;;

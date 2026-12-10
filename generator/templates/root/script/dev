@@ -12,8 +12,9 @@ root=$PWD
 port=${API_PORT:-3000}
 url=http://127.0.0.1:$port
 server=
-lock=$HOME/.saasdevbox/dev-__DATABASE__.lock
-marker=$HOME/.saasdevbox/dev-__DATABASE__.owner
+state=${VIBEDEVBOX_STATE:-$HOME/.vibedevbox} # set by the box (see `vibedevbox-db`)
+lock=$state/dev-__DATABASE__.lock
+marker=$state/dev-__DATABASE__.owner
 
 stop() {
   trap '' INT TERM HUP # Do not interrupt the cleanup.
@@ -26,8 +27,8 @@ stop() {
   if [ -f "$marker" ] && { exec 7>>"$lock"; } 2>/dev/null && flock -n -x 7; then
     # Only the server the marker names: after a killed run the marker may be stale.
     started=$(cat "$marker")
-    if [ -n "$started" ] && [ "$started" = "$(saasdevbox-db instance __DATABASE__ 7>&- || true)" ]; then
-      saasdevbox-db stop __DATABASE__ 7>&- || true
+    if [ -n "$started" ] && [ "$started" = "$(vibedevbox-db instance __DATABASE__ 7>&- || true)" ]; then
+      vibedevbox-db stop __DATABASE__ 7>&- || true
     fi
     rm -f "$marker"
   fi
@@ -41,15 +42,15 @@ if curl -s -o /dev/null "$url/up"; then
   exit 1
 fi
 
-mkdir -p "$HOME/.saasdevbox"
+mkdir -p "$state"
 exec 8>>"$lock"
 flock -s 8
 # The helper says whether it started the server; checking first would leave a gap
 # in which someone else could start it. It must not inherit the lock (8>&-).
-database=$(saasdevbox-db start __DATABASE__ 8>&-)
+database=$(vibedevbox-db start __DATABASE__ 8>&-)
 echo "$database"
 if [[ $database == *" started" ]]; then
-  saasdevbox-db instance __DATABASE__ 8>&- >"$marker" || true
+  vibedevbox-db instance __DATABASE__ 8>&- >"$marker" || true
 fi
 
 (cd api && { bundle check >/dev/null || bundle install; } && bin/rails db:prepare) 8>&-

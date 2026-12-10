@@ -1,5 +1,5 @@
-# Installed as /etc/fish/conf.d/saasdevbox.fish: environment and tools.
-# Abbreviations and key bindings are in the saasdevbox-*.fish files next to it.
+# Installed as /etc/fish/conf.d/vibedevbox.fish: environment and tools.
+# Abbreviations and key bindings are in the vibedevbox-*.fish files next to it.
 # Fish is the box's interactive interface only: scripts and CI stay in Bash.
 # A file of the same name in ~/.config/fish/conf.d/ replaces any of them.
 
@@ -15,7 +15,14 @@ if status is-login
     set -gx GOTOOLCHAIN local
     set -gx EDITOR "emacs -nw"
     set -gx VISUAL "emacs -nw"
-    set -gx TMUX_TMPDIR $HOME/.saasdevbox/tmux
+    # The box's state; a home from before the rename keeps ~/.saasdevbox (see profile.sh).
+    if not set -q VIBEDEVBOX_STATE
+        set -gx VIBEDEVBOX_STATE $HOME/.vibedevbox
+        if not test -e $VIBEDEVBOX_STATE; and test -d $HOME/.saasdevbox
+            set -gx VIBEDEVBOX_STATE $HOME/.saasdevbox
+        end
+    end
+    set -gx TMUX_TMPDIR $VIBEDEVBOX_STATE/tmux
     mkdir -p -m 700 $TMUX_TMPDIR
     string match -q -- "$TMUX_TMPDIR/*" "$TMUX"; or set -e TMUX TMUX_PANE
 end
@@ -23,7 +30,7 @@ end
 if status is-interactive
     # Your own starship.toml or STARSHIP_CONFIG wins over the box's prompt.
     if not set -q STARSHIP_CONFIG; and not test -f $HOME/.config/starship.toml
-        set -gx STARSHIP_CONFIG /etc/saasdevbox/starship.toml
+        set -gx STARSHIP_CONFIG /etc/vibedevbox/starship.toml
     end
     starship init fish | source
     zoxide init fish | source

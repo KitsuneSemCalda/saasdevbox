@@ -1,6 +1,6 @@
 # Verification
 
-The project's own checks, in order. `saasdevbox loop` runs exactly these (from `.saasdevbox.yml`) after each step of an agent; run the ones your change affects.
+The project's own checks, in order. `vibedevbox loop` runs exactly these (from `.vibedevbox.yml`) after each step of an agent; run the ones your change affects.
 
 __CHECKS__
 

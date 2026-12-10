@@ -1,6 +1,6 @@
 # Agent instructions
 
-__NAME__ is a Rails API in `api/` and a Flutter Linux desktop client in `app/`. The "notes" feature is a synthetic example without authentication. The database is `__DATABASE__`; start it with `saasdevbox-db start __DATABASE__`. `script/dev` starts everything; see `README.md`.
+__NAME__ is a Rails API in `api/` and a Flutter Linux desktop client in `app/`. The "notes" feature is a synthetic example without authentication. The database is `__DATABASE__`; start it with `vibedevbox-db start __DATABASE__`. `script/dev` starts everything; see `README.md`.
 
 __PRODUCT_SUMMARY__
 
@@ -48,5 +48,5 @@ Read a file in `.constitution/` when the task calls for it, not all of them ever
 | Running checks | `.constitution/VERIFICATION.md` |
 | Product, privacy, security or operations documents (PRD, error map, privacy policy, rollback plan, ...) | `.constitution/DOCUMENTS.md` |
 | Before saying it is done | `.constitution/COMPLETION.md` |
-| Started by `saasdevbox loop` | `.constitution/LOOP.md` |
+| Started by `vibedevbox loop` | `.constitution/LOOP.md` |
 | Research, experiments, or relying on a finding in `.knowledge-library/` | `.constitution/RESEARCH.md` |

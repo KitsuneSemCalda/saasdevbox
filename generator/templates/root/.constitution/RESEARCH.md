@@ -1,6 +1,6 @@
 # Research
 
-For research started with `saasdevbox research`, and for every agent that relies on research. Research produces knowledge, not production code. It can end well without recommending any implementation.
+For research started with `vibedevbox research`, and for every agent that relies on research. Research produces knowledge, not production code. It can end well without recommending any implementation.
 
 ## Trust
 
@@ -57,7 +57,7 @@ Each file in `research/` starts with a status line (date and conclusion) and has
 
 Finish each step with a status: `completed` with a `conclusion` (the runner refuses it without a document in `research/`, and in a step that lists experiments, whose results you have not read yet); `continue`; `needs_input` for the direction of the research or a decision (as `LOOP.md` says); `blocked`. An experiment that needs network, other hardware or more time than the run allows cannot be authorized by an answer: say so, and the developer starts a run with those limits.
 
-`objectives` are implementation objectives you propose, each one self-contained and citing its evidence. They are proposals. Only a person approves one, and the runner records it in `objectives/`; implementation then starts with `saasdevbox loop`, never from research.
+`objectives` are implementation objectives you propose, each one self-contained and citing its evidence. They are proposals. Only a person approves one, and the runner records it in `objectives/`; implementation then starts with `vibedevbox loop`, never from research.
 
 ## For implementation agents
 

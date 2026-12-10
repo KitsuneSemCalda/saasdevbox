@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# The box's commands before the rename to VibeDevBox. The image links each old name
+# (saasdevbox, saasdevbox-db, ...) to this file, which runs the new command with the
+# same arguments. Projects generated before the rename call saasdevbox-db, so it
+# must stay until they are updated. Remove in a later release
+# (Docs/decisions/0024-vibedevbox-rename.md).
+old=${0##*/}
+new=vibedevbox${old#saasdevbox}
+echo "$old is now $new; the old name will be removed in a later release." >&2
+exec "$new" "$@"

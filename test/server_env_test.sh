@@ -3,7 +3,7 @@
 # database server is running on TCP and the environment points Rails at it, as
 # PGHOST, DATABASE_URL and DB_HOST would on a developer's machine. The generator
 # must still create and prepare its databases on the box's server, the one that
-# `saasdevbox-db` claimed them on, and must not touch the other one.
+# `vibedevbox-db` claimed them on, and must not touch the other one.
 set -u
 fail=0
 ok() { echo "ok   $*"; }
@@ -15,7 +15,7 @@ mkdir -p "$other"
 engines=()
 cleanup() {
   for engine in "${engines[@]}"; do
-    for suffix in development test; do saasdevbox-db drop "$engine" "${name}_$engine"_"$suffix" >/dev/null 2>&1 || true; done
+    for suffix in development test; do vibedevbox-db drop "$engine" "${name}_$engine"_"$suffix" >/dev/null 2>&1 || true; done
   done
   pg_ctl -D "$other/pg" -m immediate stop >/dev/null 2>&1 || true
   mariadb-admin --no-defaults --socket="$other/my.sock" -u root shutdown >/dev/null 2>&1 || true
@@ -34,7 +34,7 @@ for engine in ${DATABASES:-postgresql mysql}; do
       pg_ctl -D "$other/pg" -l "$other/pg.log" -w -o "-k '$other' -c listen_addresses=127.0.0.1" start >/dev/null || exit 1
       elsewhere=(PGHOST=127.0.0.1 PGPORT=5432 PGUSER="$(id -un)" DATABASE_URL="postgres://127.0.0.1/elsewhere" TEST_DATABASE=elsewhere RAILS_ENV=test)
       other_has() { psql -h 127.0.0.1 -d postgres -tAc "select datname from pg_database where datname like '$project%'"; }
-      box_has_notes() { psql -h "$HOME/.saasdevbox/run" -d "$1" -tAc "select to_regclass('public.notes')"; }
+      box_has_notes() { psql -h "$HOME/.vibedevbox/run" -d "$1" -tAc "select to_regclass('public.notes')"; }
       stop_other() { pg_ctl -D "$other/pg" -m fast -w stop >/dev/null; }
       ;;
     mysql)
@@ -45,18 +45,18 @@ for engine in ${DATABASES:-postgresql mysql}; do
       for _ in $(seq 150); do mariadb-admin --no-defaults --socket="$other/my.sock" -u root ping >/dev/null 2>&1 && break; sleep 0.2; done
       elsewhere=(DB_HOST=127.0.0.1 DB_PASSWORD= MYSQL_HOST=127.0.0.1 MYSQL_TCP_PORT=3306 DATABASE_URL="trilogy://root@127.0.0.1/elsewhere" TEST_DATABASE=elsewhere RAILS_ENV=test)
       other_has() { mariadb --no-defaults --socket="$other/my.sock" -u root -N -e "select schema_name from information_schema.schemata where schema_name like '${project}%'"; }
-      box_has_notes() { mariadb --no-defaults --socket="$HOME/.saasdevbox/run/mysql.sock" -u root -N -e "select table_name from information_schema.tables where table_schema='$1' and table_name='notes'"; }
+      box_has_notes() { mariadb --no-defaults --socket="$HOME/.vibedevbox/run/mysql.sock" -u root -N -e "select table_name from information_schema.tables where table_schema='$1' and table_name='notes'"; }
       stop_other() { mariadb-admin --no-defaults --socket="$other/my.sock" -u root shutdown; }
       ;;
   esac
 
-  env "${elsewhere[@]}" saasdevbox new "$project" --dir "$work" --database "$engine" >"$work/$engine.log" 2>&1
+  env "${elsewhere[@]}" vibedevbox new "$project" --dir "$work" --database "$engine" >"$work/$engine.log" 2>&1
   status=$?
   [ "$status" = 0 ] && ok "$engine: generation succeeded with the environment pointing elsewhere" || { bad "$engine: generation failed ($status)"; tail -30 "$work/$engine.log"; }
 
   for suffix in development test; do
     db=${project}_$suffix
-    saasdevbox-db exists "$engine" "$db" && ok "$engine: $db is on the box's server" || bad "$engine: $db is not on the box's server"
+    vibedevbox-db exists "$engine" "$db" && ok "$engine: $db is on the box's server" || bad "$engine: $db is not on the box's server"
     [ "$(box_has_notes "$db")" = "notes" ] || [ "$(box_has_notes "$db")" = "public.notes" ] \
       && ok "$engine: $db was prepared there (notes table)" || bad "$engine: $db has no notes table on the box's server"
   done

@@ -7,7 +7,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/measure.XXXXXX")
 names=()
 cleanup() {
   for entry in "${names[@]}"; do
-    for suffix in development test; do saasdevbox-db drop "${entry%%:*}" "${entry#*:}_$suffix" || true; done
+    for suffix in development test; do vibedevbox-db drop "${entry%%:*}" "${entry#*:}_$suffix" || true; done
   done
   rm -rf "$work"
 }
@@ -19,7 +19,7 @@ printf '%-11s %8s %9s %9s %9s %9s %9s %9s\n' database gen_s api_chk_s app_chk_s 
 for database in ${DATABASES:-postgresql mysql}; do
   name=measure_${database}_$$
   names+=("$database:$name")
-  gen=$(secs saasdevbox new "$name" --dir "$work" --database "$database")
+  gen=$(secs vibedevbox new "$name" --dir "$work" --database "$database")
   cd "$work/$name"
   api=$(secs bash -c 'cd api && bin/checks')
   app=$(secs bash -c 'cd app && tool/checks')

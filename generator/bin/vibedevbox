@@ -38,7 +38,7 @@ WEB_TOOLS = %w[
 # A gem release younger than this is not picked. `pub` has no such option.
 COOLDOWN_DAYS = 7
 VERSION = "0.1.0"
-USAGE = "Usage: saasdevbox new NAME [options]\n       saasdevbox init [DIR] [--answers FILE] [--no-input]\n       saasdevbox loop|research --agent claude|codex [options] [TEXT]"
+USAGE = "Usage: vibedevbox new NAME [options]\n       vibedevbox init [DIR] [--answers FILE] [--no-input]\n       vibedevbox loop|research --agent claude|codex [options] [TEXT]"
 DESCRIPTION = <<~TEXT
   Creates a Rails API (api/) and a Flutter Linux desktop client (app/) with a
   synthetic "notes" example, in a new directory called NAME. Run inside the box.
@@ -50,19 +50,19 @@ DESCRIPTION = <<~TEXT
   --no-input asks nothing. Without a terminal it never asks.
 
   init adds the agent setup (constitution, skills, subagents, AGENTS.md, and
-  .saasdevbox.yml for `saasdevbox loop`) to an existing Git repository, keeping
+  .vibedevbox.yml for `vibedevbox loop`) to an existing Git repository, keeping
   its architecture, tools and files: nothing is replaced, and an existing
   AGENTS.md or CLAUDE.md gets a section only with your consent.
 
   NAME: a-z, 0-9 and _, starting with a letter, at most 50 characters. Names
   reserved by Dart, Ruby, Rails or the example are refused.
 
-  `saasdevbox loop --help` explains autonomous agent runs in a generated project.
+  `vibedevbox loop --help` explains autonomous agent runs in a generated project.
 
   Examples:
-    saasdevbox new shop --dir ~/Projects
-    saasdevbox new blog --database mysql
-    saasdevbox new shop --web
+    vibedevbox new shop --dir ~/Projects
+    vibedevbox new blog --database mysql
+    vibedevbox new shop --web
 TEXT
 # Dart reserved words, plus names that collide with Dart packages, Rails or the example.
 RESERVED = %w[
@@ -148,7 +148,7 @@ class Reporter
 
   def initialize(name, verbose:)
     @verbose = verbose
-    @log = Tempfile.create(["saasdevbox-#{name}-", ".log"])
+    @log = Tempfile.create(["vibedevbox-#{name}-", ".log"])
     @log.sync = true
     @path = @log.path
   end
@@ -202,7 +202,7 @@ def executable?(tool)
 end
 
 def check_tools(web:)
-  needed = %w[rails flutter dart git saasdevbox-db] + (web ? %w[go mise curl] : [])
+  needed = %w[rails flutter dart git vibedevbox-db] + (web ? %w[go mise curl] : [])
   missing = needed.reject { |tool| executable?(tool) }
   raise Failure, "missing tools: #{missing.join(', ')}. Run this inside the box." unless missing.empty?
 end
@@ -222,7 +222,7 @@ def claim_databases(report, parent, name, database, claimed)
     # An interrupt must not separate creating a database from recording it.
     token = SecureRandom.alphanumeric(24)
     created = Thread.handle_interrupt(Interrupt => :never) do
-      report.run(parent, "saasdevbox-db", "create", database, db, token)
+      report.run(parent, "vibedevbox-db", "create", database, db, token)
       claimed << [db, token]
       true
     rescue Failure
@@ -230,12 +230,12 @@ def claim_databases(report, parent, name, database, claimed)
     end
     next if created
 
-    unless system(SERVER_ENV, "saasdevbox-db", "exists", database, db)
+    unless system(SERVER_ENV, "vibedevbox-db", "exists", database, db)
       raise Failure, "could not create database #{db}"
     end
 
     raise Failure, "database already exists: #{db}. Choose another name, or remove it " \
-                   "with `saasdevbox-db drop #{database} #{db}` if its data is not needed."
+                   "with `vibedevbox-db drop #{database} #{db}` if its data is not needed."
   end
 end
 
@@ -326,7 +326,7 @@ def generate(report, name, project, database, android:, windows:, web:, answers:
   }
   substitutions.merge!(web_snippets(web, substitutions))
   stack = { database: database, android: android, windows: windows, web: web }
-  substitutions.merge!(Saasdevbox::Context.substitutions(answers, stack))
+  substitutions.merge!(Vibedevbox::Context.substitutions(answers, stack))
   api = File.join(project, "api")
   app = File.join(project, "app")
 
@@ -394,7 +394,7 @@ def create(name, parent, database, android:, windows:, web:, verbose:, answers: 
   made = done = false
   begin
     report.step "Starting #{database} and creating the databases"
-    report.run parent, "saasdevbox-db", "start", database
+    report.run parent, "vibedevbox-db", "start", database
     claim_databases(report, parent, name, database, claimed)
     begin
       Dir.mkdir(project) # Fails if anything is already there, so nothing existing is touched.
@@ -409,7 +409,7 @@ def create(name, parent, database, android:, windows:, web:, verbose:, answers: 
     unless done
       report.dump unless verbose
       claimed.each do |db, token|
-        next if system(SERVER_ENV, "saasdevbox-db", "drop", database, db, token)
+        next if system(SERVER_ENV, "vibedevbox-db", "drop", database, db, token)
 
         warn "Left database #{db} in place: it is not the one this run created, or it could not be dropped."
       end
@@ -427,12 +427,12 @@ end
 # The loop belongs to the box, which has the sandbox it needs. `exec` takes the
 # arguments as they are, without a shell.
 if %w[loop research].include?(ARGV.first)
-  program = "saasdevbox-#{ARGV.first}"
+  program = "vibedevbox-#{ARGV.first}"
   begin
     arguments = ARGV.drop(1)
     exec([program, program], *(arguments.empty? ? ["--help"] : arguments))
   rescue SystemCallError
-    warn "saasdevbox: #{program} is not here. Run this inside the box."
+    warn "vibedevbox: #{program} is not here. Run this inside the box."
     exit 1
   end
 end
@@ -449,7 +449,7 @@ parser = OptionParser.new("#{USAGE}\n\n#{DESCRIPTION}\nOptions:") do |options|
   options.version = VERSION
   options.on("--dir PARENT", "Directory that will contain the project (default: current)") { |v| parent = v }
   options.on("--database NAME", "postgresql (default) or mysql (MariaDB)") { |v| database = v }
-  options.on("--android", "Also create the Android app (building it needs saasdevbox-android-setup)") { android = true }
+  options.on("--android", "Also create the Android app (building it needs vibedevbox-android-setup)") { android = true }
   options.on("--windows", "Also create the Windows app; CI builds it (it is not built or run in the box)") { windows = true }
   options.on("--web", "Also create the web client (web/): Go, Templ, htmx, Alpine.js, Tailwind CSS") { web = true }
   options.on("--answers FILE", "Answers to the product questions, as YAML (see docs/product/context.md)") { |v| answers_file = v }
@@ -464,30 +464,30 @@ begin
   arguments = parser.parse(ARGV)
   if arguments.first == "init" && arguments.length <= 2
     interactive = $stdin.tty? && $stdout.tty? && executable?("gum")
-    Saasdevbox::Init.run(arguments[1] || ".", answers_file: answers_file, no_input: no_input, interactive: interactive)
+    Vibedevbox::Init.run(arguments[1] || ".", answers_file: answers_file, no_input: no_input, interactive: interactive)
     exit
   end
-  raise Failure, "#{USAGE} (see saasdevbox --help)" unless arguments.length == 2 && arguments.first == "new"
+  raise Failure, "#{USAGE} (see vibedevbox --help)" unless arguments.length == 2 && arguments.first == "new"
 
   name = arguments.last
   answers = {}
   if answers_file
-    answers = Saasdevbox::Context.from_file(answers_file)
+    answers = Vibedevbox::Context.from_file(answers_file)
   elsif !no_input && $stdin.tty? && $stdout.tty? && executable?("gum")
     # Checked first, so that nobody answers questions for a project that cannot be created.
     check_name(name)
     destination = File.expand_path(name, parent)
     raise Failure, "destination already exists: #{destination}" if File.exist?(destination) || File.symlink?(destination)
 
-    answers, stack = Saasdevbox::Context.ask(name, { database: database, android: android, windows: windows, web: web })
+    answers, stack = Vibedevbox::Context.ask(name, { database: database, android: android, windows: windows, web: web })
     database, android, windows, web = stack.values_at(:database, :android, :windows, :web)
   end
   create(name, parent, database, android: android, windows: windows, web: web, verbose: verbose, answers: answers)
-rescue Saasdevbox::Context::Invalid, Saasdevbox::Init::Invalid => e
-  warn "saasdevbox: #{e.message}"
+rescue Vibedevbox::Context::Invalid, Vibedevbox::Init::Invalid => e
+  warn "vibedevbox: #{e.message}"
   exit 2
 rescue Failure, OptionParser::ParseError, SystemCallError => e
-  warn "saasdevbox: #{e.message}"
+  warn "vibedevbox: #{e.message}"
   exit 1
 rescue Interrupt
   exit 130

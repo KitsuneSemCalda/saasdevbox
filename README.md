@@ -1,6 +1,6 @@
-# SaaSDevBox
+# VibeDevBox
 
-SaaSDevBox helps developers set up a reusable Linux development environment and start Rails and Flutter projects with coding agents. It builds a local development box and generates a project with a working notes example, tests, checks, and instructions for agents.
+VibeDevBox helps developers set up a reusable Linux development environment and start Rails and Flutter projects with coding agents. It builds a local development box and generates a project with a working notes example, tests, checks, and instructions for agents.
 
 **Early prototype:** the generated example uses fictitious data, has no authentication, and is not ready for production. The box and Linux desktop flow have been exercised on one x86_64 host; other environments may behave differently. See the [Distrobox pilot](Docs/evidence/2026-12-05-distrobox.md) and [task list](Docs/todo.md) for results and open work.
 
@@ -12,18 +12,18 @@ From a terminal on the host, clone the repository into your home, check the requ
 
 ```sh
 cd "$HOME"
-git clone https://github.com/KitsuneSemCalda/saasdevbox.git
-cd saasdevbox
-box/saasdevbox-host doctor
-box/saasdevbox-host setup
+git clone https://github.com/KitsuneSemCalda/saasdevbox.git vibedevbox
+cd vibedevbox
+box/vibedevbox-host doctor
+box/vibedevbox-host setup
 ```
 
 Fix any failed checks before running `setup`. The build downloads its tools and packages; no prebuilt image is published. Then create a project and start its Linux app:
 
 ```sh
-box/saasdevbox-host new shop --dir "$HOME" --database postgresql
+box/vibedevbox-host new shop --dir "$HOME" --database postgresql
 cd "$HOME/shop"
-"$HOME/saasdevbox/box/saasdevbox-host" run -- script/dev
+"$HOME/vibedevbox/box/vibedevbox-host" run -- script/dev
 ```
 
 The generator creates `shop/` with a Rails API in `api/`, a Flutter client in `app/`, and an uncommitted Git repository. `script/dev` starts the database and API and opens the app. Add a note and reload the list to try the example. Close the app, press `q`, or use Ctrl+C to stop. The generated `README.md` explains how to run checks, manage the example data, and use the project.
@@ -39,7 +39,7 @@ The box shares your host home and display and runs with host networking and elev
 - Project tests, local checks, a CI workflow, and an `AGENTS.md` that points coding agents to the project's context and verification commands. These help review work; they do not guarantee its correctness.
 - A starting point you own: the generator creates new projects only and cannot reapply updates to existing ones without manual work.
 
-SaaSDevBox is inspired by [WebDevBox](https://github.com/akitaonrails/webdevbox). Its approach to **vibe engineering** is to use agents alongside human review, explicit decisions, and checks backed by evidence.
+VibeDevBox is inspired by [WebDevBox](https://github.com/akitaonrails/webdevbox). Its approach to **vibe engineering** is to use agents alongside human review, explicit decisions, and checks backed by evidence.
 
 ## Learn more
 
@@ -47,8 +47,8 @@ SaaSDevBox is inspired by [WebDevBox](https://github.com/akitaonrails/webdevbox)
 - [Implementation plan](Docs/implementation-plan.md) and [task list](Docs/todo.md) — scope, progress, evidence, and open decisions.
 - [Pilot definition](Docs/decisions/0001-pilot.md) and [container pilot](Docs/evidence/2026-12-05-container-pilot.md) — choices, observations, and limits.
 - [Project foundations](Docs/research/2026-12-05-project-foundations.md) and [security and agent research](Docs/research/2026-12-05-security-agent-ecosystem.md) — alternatives and unvalidated hypotheses.
-- [Agent instructions](AGENTS.md) — guidance for working on SaaSDevBox itself.
+- [Agent instructions](AGENTS.md) — guidance for working on VibeDevBox itself.
 
 ## License
 
-SaaSDevBox is available under the [BSD 3-Clause License](LICENSE).
+VibeDevBox is available under the [BSD 3-Clause License](LICENSE).

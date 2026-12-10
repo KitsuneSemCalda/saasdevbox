@@ -10,8 +10,16 @@ export CHROME_EXECUTABLE=/usr/bin/chromium
 # Emacs in the terminal is the box's editor, for Git and every other tool.
 export EDITOR="emacs -nw" VISUAL="emacs -nw"
 case :$PATH: in *":$HOME/.config/emacs/bin:"*) ;; *) PATH="$PATH:$HOME/.config/emacs/bin" ;; esac
+# The box's own state (databases, agent logins and memory, loop runs). A home from
+# before the rename to VibeDevBox keeps it in ~/.saasdevbox, which stays in use;
+# generated projects read this variable. See Docs/decisions/0024-vibedevbox-rename.md.
+if [ -z "${VIBEDEVBOX_STATE:-}" ]; then
+  VIBEDEVBOX_STATE=$HOME/.vibedevbox
+  [ -e "$VIBEDEVBOX_STATE" ] || [ ! -d "$HOME/.saasdevbox" ] || VIBEDEVBOX_STATE=$HOME/.saasdevbox
+fi
+export VIBEDEVBOX_STATE
 # The box shares /tmp with the host: without its own socket directory, `tmux` here
 # would talk to the host's server and open panes outside the box.
-export TMUX_TMPDIR="$HOME/.saasdevbox/tmux"
+export TMUX_TMPDIR="$VIBEDEVBOX_STATE/tmux"
 mkdir -p -m 700 "$TMUX_TMPDIR" 2>/dev/null
 case ${TMUX:-} in "$TMUX_TMPDIR"/*) ;; *) unset TMUX TMUX_PANE ;; esac

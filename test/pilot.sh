@@ -17,7 +17,7 @@ cleanup() {
   # Databases outlive project directories; drop the ones this run created.
   for entry in "${names[@]}"; do
     for suffix in development test; do
-      saasdevbox-db drop "${entry%%:*}" "${entry#*:}_$suffix" || true
+      vibedevbox-db drop "${entry%%:*}" "${entry#*:}_$suffix" || true
     done
   done
   rm -rf "$work"
@@ -74,7 +74,7 @@ for database in ${DATABASES:-postgresql mysql}; do
   name=shop_${database}_$$ # unique, so an earlier run's databases do not collide
   web=() # one project also gets the web client
   [ "$database" = postgresql ] && web=(--web)
-  saasdevbox new "$name" --dir "$work" --database "$database" "${web[@]}"
+  vibedevbox new "$name" --dir "$work" --database "$database" "${web[@]}"
   names+=("$database:$name")
   cd "$work/$name"
 
@@ -107,15 +107,15 @@ for database in ${DATABASES:-postgresql mysql}; do
   fi
 
   # script/dev stops only a database server that it started.
-  saasdevbox-db stop "$database"
+  vibedevbox-db stop "$database"
   check_dev "$database" "$name"
-  if saasdevbox-db status "$database"; then
+  if vibedevbox-db status "$database"; then
     echo "script/dev left the server it started running" >&2
     exit 1
   fi
-  saasdevbox-db start "$database"
+  vibedevbox-db start "$database"
   check_dev "$database" "$name"
-  saasdevbox-db status "$database"
+  vibedevbox-db status "$database"
 done
 
 # Concurrent generation of one name in two places: at most one may own the databases.
@@ -123,9 +123,9 @@ for database in ${DATABASES:-postgresql mysql}; do
   name=race_${database}_$$
   mkdir -p "$work/race a" "$work/race b"
   names+=("$database:$name")
-  saasdevbox new "$name" --dir "$work/race a" --database "$database" >"$work/race-a.log" 2>&1 &
+  vibedevbox new "$name" --dir "$work/race a" --database "$database" >"$work/race-a.log" 2>&1 &
   first=$!
-  saasdevbox new "$name" --dir "$work/race b" --database "$database" >"$work/race-b.log" 2>&1 &
+  vibedevbox new "$name" --dir "$work/race b" --database "$database" >"$work/race-b.log" 2>&1 &
   second=$!
   winners=0
   wait "$first" && winners=$((winners + 1))
@@ -135,16 +135,16 @@ for database in ${DATABASES:-postgresql mysql}; do
   [ "$winners" -le 1 ] && [ "$projects" = "$winners" ]
   if [ "$winners" = 1 ]; then
     for suffix in development test; do
-      saasdevbox-db exists "$database" "${name}_$suffix"
+      vibedevbox-db exists "$database" "${name}_$suffix"
     done
   fi
 done
 
 # The same name must now be refused, with its data left in place.
 for entry in "${names[@]}"; do
-  if saasdevbox new "${entry#*:}" --dir "$work/.." --database "${entry%%:*}"; then
+  if vibedevbox new "${entry#*:}" --dir "$work/.." --database "${entry%%:*}"; then
     echo "generator adopted existing databases" >&2
     exit 1
   fi
-  saasdevbox-db exists "${entry%%:*}" "${entry#*:}_development"
+  vibedevbox-db exists "${entry%%:*}" "${entry#*:}_development"
 done

@@ -1,7 +1,7 @@
-<!-- saasdevbox:begin (added by `saasdevbox init`; edit or remove it like the rest of this file) -->
-## SaaSDevBox
+<!-- vibedevbox:begin (added by `vibedevbox init`; edit or remove it like the rest of this file) -->
+## VibeDevBox
 
-This repository keeps its own architecture, tools and conventions; the SaaSDevBox method works inside them. Where this section disagrees with the rest of this file or with the project's own documents, the project's instructions come first, then the more protective rule.
+This repository keeps its own architecture, tools and conventions; the VibeDevBox method works inside them. Where this section disagrees with the rest of this file or with the project's own documents, the project's instructions come first, then the more protective rule.
 
 - **Verify** with the project's own commands, listed in `.constitution/VERIFICATION.md`. Run what your change affects and report what failed or could not run.
 - **Organization rules** are in `.constitution/ORGANIZATION.md`: approved AI providers, confidentiality, what may leave this machine. Read it before any task.
@@ -23,6 +23,6 @@ Read a file in `.constitution/` when the task calls for it:
 | Running checks | `.constitution/VERIFICATION.md` |
 | Finding or updating documentation | `.constitution/DOCUMENTS.md` |
 | Before saying it is done | `.constitution/COMPLETION.md` |
-| Started by `saasdevbox loop` | `.constitution/LOOP.md` |
+| Started by `vibedevbox loop` | `.constitution/LOOP.md` |
 | Research, experiments, or relying on a finding in `.knowledge-library/` | `.constitution/RESEARCH.md` |
-<!-- saasdevbox:end -->
+<!-- vibedevbox:end -->

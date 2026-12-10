@@ -1,31 +1,31 @@
 #!/usr/bin/env bash
 # Starts, stops and reports on the Android emulator or, with --ios, the isim
-# simulator. Android comes from `saasdevbox-android-setup --emulator`, isim from
-# `saasdevbox-ios-setup`.
+# simulator. Android comes from `vibedevbox-android-setup --emulator`, isim from
+# `vibedevbox-ios-setup`.
 set -euo pipefail
 
 sdk=${ANDROID_HOME:-$HOME/Android/Sdk}
-# Keep in step with saasdevbox-android-setup.
+# Keep in step with vibedevbox-android-setup.
 image=${ANDROID_SYSTEM_IMAGE:-system-images/android-35/google_apis/x86_64}
 image=${image//;//}   # accept the old ";" form too
-avd=${SAASDEVBOX_AVD:-saasdevbox}
+avd=${VIBEDEVBOX_AVD:-vibedevbox}
 # Software rendering by default: with `auto` the emulator crashed or closed itself on
 # the one machine it was tried on (see Docs/todo.md, Android pilot).
-gpu=${SAASDEVBOX_EMULATOR_GPU:-swiftshader_indirect}
-log=${TMPDIR:-/tmp}/saasdevbox-emulator.log
-boot_timeout=${SAASDEVBOX_EMULATOR_TIMEOUT:-300}
+gpu=${VIBEDEVBOX_EMULATOR_GPU:-${SAASDEVBOX_EMULATOR_GPU:-swiftshader_indirect}} # the second is its name before the rename
+log=${TMPDIR:-/tmp}/vibedevbox-emulator.log
+boot_timeout=${VIBEDEVBOX_EMULATOR_TIMEOUT:-300}
 adb_bin=$sdk/platform-tools/adb
 # Our emulator gets a fixed console port, so its serial is known and every adb
 # call names it: another emulator or a phone on the same adb server is left alone.
-port=${SAASDEVBOX_EMULATOR_PORT:-5554}
+port=${VIBEDEVBOX_EMULATOR_PORT:-5554}
 serial=emulator-$port
 adb() { "$adb_bin" -s "$serial" "$@"; }
 
-die() { echo "saasdevbox-emulator: $*" >&2; exit 1; }
+die() { echo "vibedevbox-emulator: $*" >&2; exit 1; }
 
 usage() {
   cat <<'TEXT'
-Usage: saasdevbox-emulator start|stop|status [--ios] [--headless]
+Usage: vibedevbox-emulator start|stop|status [--ios] [--headless]
 
   start   start the device in a desktop window and wait until it has booted
           --headless: no window, for a session without a display
@@ -34,9 +34,9 @@ Usage: saasdevbox-emulator start|stop|status [--ios] [--headless]
   --ios   the isim simulator instead of Android. It is not Apple's simulator and
           has not been shown to run a Flutter app.
 
-Setup first, once: saasdevbox-android-setup --emulator, or saasdevbox-ios-setup
+Setup first, once: vibedevbox-android-setup --emulator, or vibedevbox-ios-setup
 The GPU is emulated in software (swiftshader_indirect). To try the host's GPU:
-SAASDEVBOX_EMULATOR_GPU=auto saasdevbox-emulator start
+VIBEDEVBOX_EMULATOR_GPU=auto vibedevbox-emulator start
 TEXT
 }
 
@@ -49,16 +49,16 @@ ours() {
   local name
   name=$(adb emu avd name 2>/dev/null | head -n 1 | tr -d '\r')
   [ "$name" = "$avd" ] ||
-    die "$serial is in use by another device (${name:-unknown}). Set SAASDEVBOX_EMULATOR_PORT to a free even port between 5554 and 5584."
+    die "$serial is in use by another device (${name:-unknown}). Set VIBEDEVBOX_EMULATOR_PORT to a free even port between 5554 and 5584."
 }
 
 preflight() {
   local imgdir="$sdk/$image"
   { [ -x "$sdk/emulator/emulator" ] && [ -d "$imgdir" ]; } ||
-    die "the emulator or system image is not installed. Run: saasdevbox-android-setup --emulator"
-  local kvm=${SAASDEVBOX_KVM:-/dev/kvm}
+    die "the emulator or system image is not installed. Run: vibedevbox-android-setup --emulator"
+  local kvm=${VIBEDEVBOX_KVM:-/dev/kvm}
   if [ ! -r "$kvm" ] || [ ! -w "$kvm" ]; then
-    die "/dev/kvm is not accessible. On the host, add your user to the kvm group (sudo usermod -aG kvm \$USER) and log in again; check with 'saasdevbox-host doctor'."
+    die "/dev/kvm is not accessible. On the host, add your user to the kvm group (sudo usermod -aG kvm \$USER) and log in again; check with 'vibedevbox-host doctor'."
   fi
   local missing
   # The emulator ships most of its libraries; its launcher adds these paths.
@@ -77,17 +77,17 @@ ios_pid() {
 }
 
 ios_start() { # [--headless]
-  local isim=$HOME/.local/lib/saasdevbox/isim/bin/isim ioslog=${TMPDIR:-/tmp}/saasdevbox-isim.log pid shot
-  [ -x "$isim" ] || die "isim is not installed. Run: saasdevbox-ios-setup"
+  local isim=$HOME/.local/lib/vibedevbox/isim/bin/isim ioslog=${TMPDIR:-/tmp}/vibedevbox-isim.log pid shot
+  [ -x "$isim" ] || die "isim is not installed. Run: vibedevbox-ios-setup"
   if pid=$(ios_pid); then echo "The iOS simulator is already running (pid $pid)."; return 0; fi
   if [ $# = 0 ] && [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
-    die "the simulator window needs a display (DISPLAY or WAYLAND_DISPLAY is not set). Run it from the desktop session, or use: saasdevbox-emulator start --ios --headless"
+    die "the simulator window needs a display (DISPLAY or WAYLAND_DISPLAY is not set). Run it from the desktop session, or use: vibedevbox-emulator start --ios --headless"
   fi
   echo "Starting isim (log: $ioslog). It is not Apple's simulator and has not run a Flutter app here."
   nohup "$isim" boot "$@" >"$ioslog" 2>&1 &
   pid=$!
   # Booted means it can draw its screen: ask for a screenshot until one appears.
-  shot=$(mktemp -u "${TMPDIR:-/tmp}/saasdevbox-isim-XXXXXX.png")
+  shot=$(mktemp -u "${TMPDIR:-/tmp}/vibedevbox-isim-XXXXXX.png")
   for _ in $(seq "$boot_timeout"); do
     if ! kill -0 "$pid" 2>/dev/null; then
       tail -n 15 "$ioslog" >&2
@@ -137,7 +137,7 @@ case $action in
     preflight
     if ours && booted; then echo "The emulator is already running as $serial."; exit 0; fi
     if [ ${#headless[@]} -eq 0 ] && [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
-      die "the emulator window needs a display (DISPLAY or WAYLAND_DISPLAY is not set). Run it from the desktop session, or use: saasdevbox-emulator start --headless"
+      die "the emulator window needs a display (DISPLAY or WAYLAND_DISPLAY is not set). Run it from the desktop session, or use: vibedevbox-emulator start --headless"
     fi
     if ! "$sdk/cmdline-tools/latest/bin/avdmanager" list avd -c | grep -qx "$avd"; then
       echo "Creating the virtual device '$avd'..."
@@ -163,5 +163,5 @@ case $action in
     ;;
   stop)
     if ours; then adb emu kill >/dev/null 2>&1 && echo "Stopped $serial." || die "could not stop $serial"; else echo "No emulator is running on $serial."; fi ;;
-  status) "$adb_bin" devices; echo "saasdevbox emulator: $serial" ;;
+  status) "$adb_bin" devices; echo "vibedevbox emulator: $serial" ;;
 esac

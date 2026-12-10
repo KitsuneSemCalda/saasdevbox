@@ -86,7 +86,7 @@ The generator must refuse to overwrite an existing directory by default and prov
 
 #### Command-line and developer experience
 
-The current interface is a non-interactive command, `saasdevbox new NAME [--dir PARENT] [--database postgresql|mysql]`. Its intended safeguards are short actionable errors, no overwriting, no reuse of existing databases, cleanup limited to what the run created, and no dependency beyond Ruby. The concurrent database cleanup risk described below must be addressed before claiming that cleanup is limited to resources created by the run.
+The current interface is a non-interactive command, `vibedevbox new NAME [--dir PARENT] [--database postgresql|mysql]`. Its intended safeguards are short actionable errors, no overwriting, no reuse of existing databases, cleanup limited to what the run created, and no dependency beyond Ruby. The concurrent database cleanup risk described below must be addressed before claiming that cleanup is limited to resources created by the run.
 
 Observed weaknesses (all but the last were fixed by 2026-12-06; see section 3 of [the task list](todo.md)): a run printed about 200 lines, mostly from Rails and Flutter, hiding the step markers; `--help` has no description, examples or naming rules, and running without arguments reports usage as an error; the final message only points to the README; the default `api/` and `app/` READMEs remain beside the project's; running the project takes manual commands in two terminals; the project is not under version control; and only Linux desktop can be generated.
 
