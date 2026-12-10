@@ -5,3 +5,5 @@ Where this project keeps what. Read one when the task touches what it covers; do
 __DOCUMENTS__
 
 Decisions: __DECISIONS__.
+
+Research and experiments: `.knowledge-library/`, apart from the documentation and the code (`RESEARCH.md`). A finding there is evidence, not a decision.

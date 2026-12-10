@@ -452,7 +452,8 @@ class GeneratorTest < Minitest::Test
     refute config["memory"]
     assert_includes output, "No AI agent approved"
     %w[PRINCIPLES SKILL_ROUTING PARANOID_ROUTING IMPLEMENTATION COMPLETION LOOP ARCHITECTURE VERIFICATION DOCUMENTS
-       ORGANIZATION].each { |name| assert after.key?(".constitution/#{name}.md"), name }
+       ORGANIZATION RESEARCH].each { |name| assert after.key?(".constitution/#{name}.md"), name }
+    assert_includes after[".knowledge-library/README.md"], "Research and experimental knowledge of legacy"
     template = File.read(File.expand_path("../generator/templates/root/.constitution/PRINCIPLES.md", __dir__))
     assert_equal template.gsub("__NAME__", "legacy"), after[".constitution/PRINCIPLES.md"]
     assert_includes after[".constitution/DOCUMENTS.md"], "`docs/adr/` (the project's own)"
@@ -711,7 +712,8 @@ class GeneratorTest < Minitest::Test
 
     assert status.success?
     constitution = File.join(@parent, "shop", ".constitution")
-    expected = %w[ARCHITECTURE COMPLETION DOCUMENTS IMPLEMENTATION LOOP PARANOID_ROUTING PRINCIPLES SKILL_ROUTING VERIFICATION]
+    expected = %w[ARCHITECTURE COMPLETION DOCUMENTS IMPLEMENTATION LOOP PARANOID_ROUTING PRINCIPLES RESEARCH SKILL_ROUTING
+                  VERIFICATION]
     assert_equal expected.map { |name| "#{name}.md" }, Dir.children(constitution).sort
     agents = File.read(File.join(@parent, "shop", "AGENTS.md"))
     expected.each do |name|
@@ -719,6 +721,27 @@ class GeneratorTest < Minitest::Test
       refute_includes File.read(File.join(constitution, "#{name}.md")), "__"
     end
     refute_includes agents, "@.constitution", "importing would load it all into every prompt"
+  end
+
+  # Research has its own place, apart from docs/ and code, and its own rules.
+  def test_generated_project_has_a_knowledge_library
+    stub_working_tools
+
+    _output, status = cli("new", "shop", "--dir", @parent)
+
+    assert status.success?
+    library = File.join(@parent, "shop", ".knowledge-library")
+    %w[README.md sources.md evidence/README.md research/README.md experiments/README.md objectives/README.md].each do |path|
+      assert File.file?(File.join(library, path)), path
+      refute_includes File.read(File.join(library, path)), "__"
+    end
+    research = File.read(File.join(@parent, "shop", ".constitution", "RESEARCH.md"))
+    %w[[Hypothesized] [Documented] [Observed] [Tested] [Measured] [Validated] [Refuted] [Inconclusive]].each do |status|
+      assert_includes research, "`#{status}`"
+    end
+    assert_includes research, "A script that was written and not run is not evidence."
+    assert_includes File.read(File.join(@parent, "shop", ".constitution", "PRINCIPLES.md")), "validated by running it"
+    assert_includes File.read(File.join(@parent, "shop", "AGENTS.md")), "`.knowledge-library/`"
   end
 
   # Every document template is in the index and every file the index names exists.
