@@ -18,6 +18,7 @@ A document that is still a template (`[FILL IN]`) is unwritten, not decided: do 
 
 | File | Document | Update when | Owner |
 | --- | --- | --- | --- |
+| `docs/product/context.md` | Project context: product, customers, business model, places, personal data (answers given at generation) | Any of those changes | Person |
 | `docs/product/prd.md` | Product requirements (PRD) | Scope or users change | Person |
 | `docs/product/trd.md` | Technical requirements (TRD) | A requirement, the stack or a limit changes | Person |
 | `docs/product/user-flows.md` | User flows | A screen, state or step changes | Person |

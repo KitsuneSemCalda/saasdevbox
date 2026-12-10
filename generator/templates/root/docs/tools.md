@@ -108,6 +108,7 @@ Useful by hand: `flutter pub outdated`, `flutter pub deps`, `flutter build linux
 | json_serializable, build_runner, swagger_dart_code_generator, openapi_generator | They would replace the hand-written client, which already checks every field and says which one is wrong. Generated code is also more to review |
 | slang, slang_build_runner, flutter gen-l10n | Translations change how the app is built (ARB files, generated code). Add one when the product needs a second language |
 | coverage, benchmark_harness, vm_service, flutter_driver, leak_tracker | `flutter test --coverage` and the leak tooling cover what the app needs; there is nothing yet worth benchmarking; `flutter_driver` is legacy |
+__WEB_TOOLS__
 
 ## Known exceptions
 

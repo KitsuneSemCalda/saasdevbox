@@ -1,0 +1,9 @@
+# Tools of the web client. mise.lock holds a checksum for each; CI sets MISE_LOCKED.
+# Keep Go in step with the box used to generate this project.
+[settings]
+lockfile = true
+
+[tools]
+go = "1.27.5"
+golangci-lint = "2.16.0"
+"github:tailwindlabs/tailwindcss" = "4.3.5"

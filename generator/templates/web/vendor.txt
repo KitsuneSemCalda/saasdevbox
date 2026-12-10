@@ -1,0 +1,7 @@
+# Scripts served or used in tests without npm: one per line, read by tool/vendor.
+# name version path url sha256. To update one, change its version, url and sha256
+# here (from the publisher's release), run tool/vendor and review the diff.
+# Review again by: __REVIEW_DATE__
+htmx.org 4.0.2 static/htmx.min.js https://cdn.jsdelivr.net/npm/htmx.org@4.0.2/dist/htmx.min.js fd25ba3fe5e44768756f23862a6daa4f928192199a121e825e882e719bc8aabd
+alpinejs 3.17.6 static/alpine.min.js https://cdn.jsdelivr.net/npm/alpinejs@3.17.6/dist/cdn.min.js ec12bbfe1107631b4947819a300ba3a10d648ce440902b66e791f97c044c23fe
+axe-core 4.14.1 testdata/axe.min.js https://cdn.jsdelivr.net/npm/axe-core@4.14.1/axe.min.js 29348999450cdf2849a8e70b7912fc2da85a849da39c0d0d5394f51d4a9ed95c

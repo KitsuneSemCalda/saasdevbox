@@ -2,6 +2,8 @@
 
 __NAME__ is a Rails API in `api/` and a Flutter Linux desktop client in `app/`. The "notes" feature is a synthetic example without authentication. The database is `__DATABASE__`; start it with `saasdevbox-db start __DATABASE__`. `script/dev` starts everything; see `README.md`.
 
+__PRODUCT_SUMMARY__
+
 ## How to work
 
 1. Read this file, then only the code, tests and documents the task touches. Stay within the request.
@@ -16,6 +18,7 @@ __NAME__ is a Rails API in `api/` and a Flutter Linux desktop client in `app/`. 
 - API: `cd api && bin/checks` (RSpec, RuboCop, Brakeman, bundler-audit and more; stops at the first failure). One spec file: `MIN_COVERAGE=0 bundle exec rspec spec/models/note_spec.rb`
 - Client: `cd app && tool/checks` (format, analyzer, lints, licenses, tests, coverage, goldens; `--docs` adds the documentation, as in CI). One test file: `MIN_COVERAGE=0 flutter test test/notes_page_test.dart`
 - Client to live API (needs a display): `script/e2e`
+__WEB_AGENTS__
 
 Run what your change affects and report what failed or could not run. `docs/checks.md` says what blocks and how to record an exception.
 

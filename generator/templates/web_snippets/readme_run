@@ -1,0 +1,10 @@
+
+## Web client
+
+Only if the project was generated with `--web`. `web/` is a Go server that renders HTML with Templ, in front of the API: the browser talks to it, and it talks to the API at `API_URL`. htmx swaps the fragments it returns and Alpine.js keeps the form's state. Run it with the API running:
+
+```sh
+(cd web && mise exec -- go run .)   # http://127.0.0.1:8080; WEB_ADDR and API_URL change the addresses
+```
+
+After changing a `.templ` file or the classes it uses, run `web/tool/build` and commit what it regenerates (`*_templ.go`, `static/app.css`). The scripts it serves are in `web/vendor.txt`, each with a checksum; `web/tool/vendor` downloads and checks them. `script/dev` does not start it.

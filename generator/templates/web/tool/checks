@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Runs every check of the web client in order and stops at the first failure.
+# A check that cannot run counts as a failure, not as a pass.
+# MIN_COVERAGE=0 lets you run part of the tests without failing on coverage.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+# Go, golangci-lint and Tailwind come from mise.toml and mise.lock, checksums included.
+if [ -z "${SAASDEVBOX_MISE:-}" ]; then
+  SAASDEVBOX_MISE=1 exec mise exec -- "$0" "$@"
+fi
+
+step() { printf '\n==> %s\n' "$*"; }
+fail() { echo "checks: $*" >&2; exit 1; }
+
+step "Modules: go.sum verified, go.mod tidy"
+go mod verify
+go mod tidy -diff || fail "go.mod or go.sum is not tidy: run go mod tidy"
+
+step "Vendored scripts: checksums, CycloneDX file, review date"
+tool/vendor --check
+
+step "Generated code and CSS are current (templ generate, tailwindcss)"
+before=$(sha256sum ./*_templ.go static/app.css)
+tool/build
+[ "$before" = "$(sha256sum ./*_templ.go static/app.css)" ] || fail "they were stale: tool/build updated them; review and commit"
+
+step "Format (templ fmt, gofumpt, goimports)"
+go tool templ fmt -fail . >/dev/null || fail "run go tool templ fmt ."
+golangci-lint fmt --diff ./...
+
+step "Lint (golangci-lint: the linters in .golangci.yml, every finding blocks)"
+golangci-lint run ./...
+
+step "Unreachable code (deadcode)"
+unused=$(go tool deadcode -test ./...)
+[ -z "$unused" ] || { echo "$unused"; fail "unreachable functions"; }
+
+step "Tests: handlers, API client, browser and accessibility (axe-core), race detector"
+rm -f cover.out
+go test -race -tags browser -count=1 -coverprofile=cover.out ./...
+
+step "Statement coverage of hand-written code (generated *_templ.go and main.go excluded)"
+grep -vE '_templ\.go:|/main\.go:' cover.out > cover.hand.out
+minimum=${MIN_COVERAGE:-100}
+go tool cover -func=cover.hand.out | awk -v min="$minimum" '
+  /^total:/ { sub("%", "", $3); total = $3 }
+  !/^total:/ && $3 != "100.0%" { print }
+  END { printf "total %s%%, minimum %s%%\n", total, min; exit (total + 1e-9 < min) }' \
+  || fail "coverage is below $minimum%"
+
+step "Go advisories for code that is called (govulncheck)"
+go tool govulncheck ./...
+
+step "Licenses of the modules that ship (go-licenses, allowlist)"
+module=$(go list -m)
+go tool go-licenses check ./... --ignore "$module" --allowed_licenses=MIT,BSD-2-Clause,BSD-3-Clause,Apache-2.0 \
+  || fail "a module has a license that is not allowed, or the license check could not run"
+
+echo
+echo "All web checks passed."

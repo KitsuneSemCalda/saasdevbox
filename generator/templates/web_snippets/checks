@@ -1,0 +1,19 @@
+
+## Web client
+
+Only with `--web`. `web/tool/checks` runs these in order and stops at the first failure. Its tools come from `web/mise.toml` and `web/mise.lock` (Go, golangci-lint, Tailwind) and from the `tool` lines of `web/go.mod` (templ, deadcode, govulncheck, go-licenses, gremlins).
+
+| Check | Command | Blocks on | Does not cover |
+| --- | --- | --- | --- |
+| Modules | `go mod verify`, `go mod tidy -diff` | A module that differs from `go.sum`; a `go.mod` that is not tidy | |
+| Vendored scripts | `tool/vendor --check` | A script that differs from its checksum in `vendor.txt`; a stale `static/vendor.cdx.json`; a review date that has passed | |
+| Generated files | `tool/build`, compared before and after | `*_templ.go` or `static/app.css` that does not match its source | |
+| Format | `templ fmt -fail`, `golangci-lint fmt --diff` | Unformatted Templ or Go (gofumpt, goimports) | |
+| Lint | `golangci-lint run` | Any finding of the linters in `.golangci.yml` | Generated code |
+| Unreachable code | `deadcode -test` | A function nothing reaches, tests included | |
+| Tests | `go test -race -tags browser` | A failure; a data race; an accessibility violation found by axe-core in headless Chromium | Anything untested; browsers other than Chromium |
+| Coverage | `go tool cover` | Statement coverage under 100% (`MIN_COVERAGE`) of hand-written code | `*_templ.go`, `main.go`; branches |
+| Go advisories | `govulncheck` | A known vulnerability in code the client calls | Code that is not called (OSV-Scanner covers it in CI) |
+| Licenses | `go-licenses check` | A module whose license is not MIT, BSD or Apache-2.0, or that it cannot identify | Test-only modules and tools |
+
+In CI, OSV-Scanner also checks every module in `web/go.mod` by version and the vendored scripts through `web/static/vendor.cdx.json`, and pull requests run mutation tests (gremlins, at least 80% of mutants killed).

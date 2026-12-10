@@ -83,6 +83,7 @@ jobs:
         working-directory: app
         run: dart run mutation_test mutation-test.xml
 
+__WEB_CI__
       - name: SBOM
         run: syft scan dir:. -o cyclonedx-json=sbom.cdx.json
 
