@@ -1,0 +1,1 @@
+(cd web && tool/checks)          # every web check, in order (needs Chromium for the browser tests)

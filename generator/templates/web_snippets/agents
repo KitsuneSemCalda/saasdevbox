@@ -1,0 +1,1 @@
+- Web client: `cd web && tool/checks` (modules, vendored scripts, generated code, format, golangci-lint, deadcode, tests with a headless browser and axe-core, coverage, govulncheck, licenses). One test: `MIN_COVERAGE=0 go test -run TestAddShowsTheAPIsReasons .`; after changing a `.templ` file or its classes, `tool/build`

@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Downloads the scripts listed in vendor.txt, checks each against its sha256, and
+# writes static/vendor.cdx.json so that OSV-Scanner can check them for advisories
+# (no lockfile names them). --check changes nothing: it fails when a file differs
+# from its checksum, the CycloneDX file is stale, or the review date has passed.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+fail() { echo "vendor: $*" >&2; exit 1; }
+
+check=0
+case ${1:-} in
+  --check) check=1 ;;
+  "") ;;
+  *) echo "usage: tool/vendor [--check]" >&2; exit 2 ;;
+esac
+
+entries=$(grep -v '^#' vendor.txt | grep -v '^$') || fail "vendor.txt lists nothing"
+
+sbom() {
+  printf '{\n  "bomFormat": "CycloneDX",\n  "specVersion": "1.6",\n  "version": 1,\n  "components": ['
+  local sep=""
+  while read -r name version _ _ _; do
+    printf '%s\n    {"type": "library", "name": "%s", "version": "%s", "purl": "pkg:npm/%s@%s"}' \
+      "$sep" "$name" "$version" "$name" "$version"
+    sep=","
+  done <<<"$entries"
+  printf '\n  ]\n}\n'
+}
+
+if [ "$check" = 1 ]; then
+  review=$(sed -n 's/^# Review again by: \([0-9-]*\)$/\1/p' vendor.txt)
+  [ -n "$review" ] || fail "vendor.txt has no review date"
+  today=${CHECK_TODAY:-$(date +%F)}
+  [[ ! "$today" > "$review" ]] || fail "the review date $review has passed: check each script for a newer release with skeptical-research, then set a new date"
+fi
+
+while read -r name version path url sum; do
+  [ -n "$sum" ] || fail "malformed line for $name"
+  if [ -f "$path" ] && echo "$sum  $path" | sha256sum --quiet -c - 2>/dev/null; then
+    continue
+  fi
+  [ "$check" = 0 ] || fail "$path does not match its checksum in vendor.txt: run tool/vendor"
+  tmp=$(mktemp)
+  curl -fsSL --retry 3 -o "$tmp" "$url" || { rm -f "$tmp"; fail "could not download $name $version"; }
+  echo "$sum  $tmp" | sha256sum --quiet -c - || { rm -f "$tmp"; fail "$name $version does not match its checksum"; }
+  mkdir -p "$(dirname "$path")"
+  mv "$tmp" "$path"
+  chmod 644 "$path"
+  echo "vendor: $name $version -> $path"
+done <<<"$entries"
+
+if [ "$check" = 1 ]; then
+  cmp -s <(sbom) static/vendor.cdx.json || fail "static/vendor.cdx.json does not match vendor.txt: run tool/vendor"
+else
+  sbom > static/vendor.cdx.json
+fi

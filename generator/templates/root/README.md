@@ -35,6 +35,7 @@ The database is `__DATABASE__`, served inside the box over a Unix socket (`mysql
 To use another address, for example when a second project holds port 3000, start the API with another `-p` and the client with `--dart-define=API_URL=http://127.0.0.1:3001`.
 
 Try it: add a note, stop the API, press Reload (an error appears), start the API again and press Reload (the note is back).
+__WEB_README_RUN__
 
 ## Windows
 
@@ -70,6 +71,7 @@ It is built against the box's Arch Linux libraries, so expect it to **fail on di
 (cd api && bin/checks)           # every API check, in order
 (cd app && tool/checks && flutter build linux)   # every app check (add --docs for dart doc), then the build
 script/e2e                       # client to live API; needs a display
+__WEB_README__
 ```
 
 CI runs the same checks and a secret scan (`.github/workflows/ci.yml`); to make it block merges, see `docs/branch-rules.md`. What blocks, and how to record an exception, is in `docs/checks.md`.

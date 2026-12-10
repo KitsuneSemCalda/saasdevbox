@@ -46,10 +46,35 @@ check_dev() {
     return 1
   fi
 }
+# The web client against the live API: the page lists a note the API holds,
+# and a note added through the web client reaches the API.
+check_web() {
+  local log="$work/web.log" api web status=0
+  (cd api && bin/rails runner 'Note.create!(title: "from the api")')
+  # Each in its own process group, so that stopping it also stops what it started.
+  (cd api && exec setsid bin/rails server -p 3988 >"$log" 2>&1) &
+  api=$!
+  (cd web && API_URL=http://127.0.0.1:3988 WEB_ADDR=127.0.0.1:8988 exec setsid mise exec -- go run . >>"$log" 2>&1) &
+  web=$!
+  for _ in $(seq 240); do
+    curl -sf -o /dev/null http://127.0.0.1:3988/up && curl -sf -o /dev/null http://127.0.0.1:8988/ && break
+    sleep 0.5
+  done
+  curl -sf http://127.0.0.1:8988/ | grep -q 'from the api' &&
+    curl -sf -d title=from+the+web http://127.0.0.1:8988/notes | grep -q 'from the web' &&
+    curl -sf http://127.0.0.1:3988/notes | grep -q 'from the web' || status=1
+  kill -- -"$web" -"$api" 2>/dev/null || true
+  wait "$web" "$api" 2>/dev/null || true
+  [ "$status" = 0 ] || { echo "the web client did not work against the live API" >&2; cat "$log" >&2; }
+  return "$status"
+}
+
 for database in ${DATABASES:-postgresql mysql}; do
   echo "=== $database"
   name=shop_${database}_$$ # unique, so an earlier run's databases do not collide
-  saasdevbox new "$name" --dir "$work" --database "$database"
+  web=() # one project also gets the web client
+  [ "$database" = postgresql ] && web=(--web)
+  saasdevbox new "$name" --dir "$work" --database "$database" "${web[@]}"
   names+=("$database:$name")
   cd "$work/$name"
 
@@ -60,6 +85,10 @@ for database in ${DATABASES:-postgresql mysql}; do
   # CI=true, as on GitHub: it changes what the specs refuse (coverage may not drop).
   (cd api && CI=true bin/checks)
   (cd app && CI=true tool/checks && flutter build linux --analyze-size)
+  if [ -d web ]; then
+    (cd web && tool/checks)
+    check_web
+  fi
   /src/test/e2e_sentinel_test.sh "$PWD" "$database" # a pre-existing database is refused and kept
   /src/test/e2e_concurrent_test.sh "$PWD" "$database" # two copies run script/e2e at once
   /src/test/e2e_interrupt_test.sh "$PWD" "$database" # INT and TERM drop only what the run created

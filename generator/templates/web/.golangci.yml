@@ -1,0 +1,50 @@
+# Every finding blocks. The list is explicit so that a new golangci-lint release
+# does not change what blocks; docs/tools.md says why each linter is here. An
+# exception is one line, `//nolint:name // reason`, which nolintlint enforces.
+version: "2"
+run:
+  build-tags: [browser]
+linters:
+  default: standard # errcheck, govet, ineffassign, staticcheck, unused
+  enable:
+    - bodyclose
+    - canonicalheader
+    - copyloopvar
+    - cyclop
+    - dupl
+    - errorlint
+    - exhaustive
+    - forcetypeassert
+    - funlen
+    - gocognit
+    - goconst
+    - gocritic
+    - gosec
+    - intrange
+    - misspell
+    - nestif
+    - nilerr
+    - nilnil
+    - noctx
+    - nolintlint
+    - perfsprint
+    - revive
+    - thelper
+    - unconvert
+    - unparam
+    - usestdlibvars
+    - wrapcheck
+  settings:
+    cyclop: {max-complexity: 10}
+    funlen: {lines: 50, statements: 40}
+    gocognit: {min-complexity: 15}
+    nestif: {min-complexity: 4}
+    nolintlint: {require-explanation: true, require-specific: true}
+    revive:
+      rules:
+        - name: context-as-argument
+          arguments: [{allowTypesBefore: "*testing.T"}]
+  exclusions:
+    generated: strict
+formatters:
+  enable: [gofumpt, goimports]

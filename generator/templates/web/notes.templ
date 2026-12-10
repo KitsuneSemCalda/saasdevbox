@@ -1,0 +1,58 @@
+package main
+
+import "strconv"
+
+templ Item(n Note) {
+	<li id={ "note-" + strconv.Itoa(n.ID) } class="rounded border border-gray-300 p-2">{ n.Title }</li>
+}
+
+// Problems explains why a note was not saved, in the form's live region.
+templ Problems(messages []string) {
+	for _, m := range messages {
+		<p>{ m }</p>
+	}
+}
+
+// Added is the new note for the list, and clears earlier problems out of band.
+templ Added(n Note) {
+	@Item(n)
+	<div id="problems" hx-swap-oob="true" role="alert" class="text-red-700"></div>
+}
+
+templ Page(notes []Note) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<title>Notes</title>
+			<link rel="stylesheet" href="/static/app.css"/>
+			<script src="/static/htmx.min.js" defer></script>
+			<script src="/static/alpine.min.js" defer></script>
+		</head>
+		<body class="mx-auto max-w-md p-4">
+			<main x-data="{ title: '' }" class="space-y-3">
+				<h1 class="text-xl font-bold">Notes</h1>
+				<form
+					hx-post="/notes"
+					hx-target="#notes"
+					hx-swap="beforeend"
+					hx-status:4xx="target:#problems swap:innerHTML"
+					hx-status:5xx="target:#problems swap:innerHTML"
+					x-on:htmx:after:request="if ($event.detail.ctx.response?.status < 400) title = ''"
+					class="flex gap-2"
+				>
+					<label for="title" class="sr-only">Title</label>
+					<input id="title" name="title" x-model="title" maxlength="200" required class="grow rounded border border-gray-400 p-1"/>
+					<button type="submit" x-bind:disabled="title.trim().length === 0" class="rounded border border-gray-600 px-3">Add</button>
+				</form>
+				<div id="problems" role="alert" class="text-red-700"></div>
+				<ul id="notes" class="space-y-1" aria-live="polite">
+					for _, n := range notes {
+						@Item(n)
+					}
+				</ul>
+			</main>
+		</body>
+	</html>
+}

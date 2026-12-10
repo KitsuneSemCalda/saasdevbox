@@ -40,6 +40,7 @@ Every check below blocks on any finding. A check that was skipped, could not sta
 | API contract | `oasdiff breaking BASE NEW --fail-on ERR` | A change to `api/openapi/v1.yml` that breaks existing clients (pull requests in CI only) | |
 | SBOM | `syft scan dir:.` | A failure to write it (CI keeps `sbom.cdx.json`, Ruby and Dart together) | It is generated, not judged |
 | Secret scan | `gitleaks git` | Known secret patterns in commits | Uncommitted files and unknown patterns |
+__WEB_CHECKS__
 
 ## Exceptions
 

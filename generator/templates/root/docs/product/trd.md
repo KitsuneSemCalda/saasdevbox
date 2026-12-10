@@ -8,7 +8,7 @@ Update when: a requirement, the stack or a limit changes.
 
 ## Constraints (performance, availability, cost, platforms)
 
-[FILL IN]
+__TRD_PLATFORMS__
 
 ## Components and data flow (see `.constitution/ARCHITECTURE.md`)
 

@@ -7,6 +7,8 @@ require "securerandom"
 require "optparse"
 require "shellwords"
 require "tempfile"
+require_relative "../lib/context"
+require_relative "../lib/init"
 
 TEMPLATES = File.expand_path("../templates", __dir__)
 # Libraries the official tools add to a new project, which also pick the versions.
@@ -26,13 +28,31 @@ DART_PACKAGES = %w[
   alchemist api_validator dart_code_linter dependency_validator kiri_check leak_tracker_flutter_testing
   mocktail mutation_test very_good_analysis
 ].freeze
+# Go modules of the web client, added with `go get`; the tools with `go get -tool`,
+# so that go.mod pins them and go.sum checks them. `go` has no cooldown either.
+WEB_MODULES = %w[github.com/a-h/templ github.com/chromedp/chromedp].freeze
+WEB_TOOLS = %w[
+  github.com/a-h/templ/cmd/templ golang.org/x/vuln/cmd/govulncheck golang.org/x/tools/cmd/deadcode
+  github.com/google/go-licenses/v2 github.com/go-gremlins/gremlins/cmd/gremlins
+].freeze
 # A gem release younger than this is not picked. `pub` has no such option.
 COOLDOWN_DAYS = 7
 VERSION = "0.1.0"
-USAGE = "Usage: saasdevbox new NAME [options]"
+USAGE = "Usage: saasdevbox new NAME [options]\n       saasdevbox init [DIR] [--answers FILE] [--no-input]"
 DESCRIPTION = <<~TEXT
   Creates a Rails API (api/) and a Flutter Linux desktop client (app/) with a
   synthetic "notes" example, in a new directory called NAME. Run inside the box.
+  --web adds a web client (web/): Go, Templ, htmx, Alpine.js and Tailwind CSS.
+
+  In a terminal with gum, it first asks about the product (purpose, customers,
+  business model, places, personal data) and the platforms, and records the
+  answers in docs/product/context.md. --answers FILE gives them as YAML instead;
+  --no-input asks nothing. Without a terminal it never asks.
+
+  init adds the agent setup (constitution, skills, subagents, AGENTS.md, and
+  .saasdevbox.yml for `saasdevbox loop`) to an existing Git repository, keeping
+  its architecture, tools and files: nothing is replaced, and an existing
+  AGENTS.md or CLAUDE.md gets a section only with your consent.
 
   NAME: a-z, 0-9 and _, starting with a letter, at most 50 characters. Names
   reserved by Dart, Ruby, Rails or the example are refused.
@@ -42,6 +62,7 @@ DESCRIPTION = <<~TEXT
   Examples:
     saasdevbox new shop --dir ~/Projects
     saasdevbox new blog --database mysql
+    saasdevbox new shop --web
 TEXT
 # Dart reserved words, plus names that collide with Dart packages, Rails or the example.
 RESERVED = %w[
@@ -176,9 +197,13 @@ def check_name(name)
   raise Failure, "invalid name #{name.inspect}: reserved by Dart, Ruby, Rails or the example"
 end
 
-def check_tools
-  paths = ENV.fetch("PATH", "").split(File::PATH_SEPARATOR)
-  missing = %w[rails flutter dart git saasdevbox-db].reject { |tool| paths.any? { |dir| File.executable?(File.join(dir, tool)) } }
+def executable?(tool)
+  ENV.fetch("PATH", "").split(File::PATH_SEPARATOR).any? { |dir| File.executable?(File.join(dir, tool)) }
+end
+
+def check_tools(web:)
+  needed = %w[rails flutter dart git saasdevbox-db] + (web ? %w[go mise curl] : [])
+  missing = needed.reject { |tool| executable?(tool) }
   raise Failure, "missing tools: #{missing.join(', ')}. Run this inside the box." unless missing.empty?
 end
 
@@ -269,7 +294,29 @@ def link_skills(project)
   end
 end
 
-def generate(report, name, project, database, android:, windows:)
+# Text that a project with web/ adds to the root templates: each file in
+# templates/web_snippets replaces the line __WEB_<FILE NAME>__, or is dropped.
+def web_snippets(web, substitutions)
+  Dir.glob(File.join(TEMPLATES, "web_snippets", "*")).to_h do |path|
+    text = web ? File.read(path).gsub(Regexp.union(substitutions.keys), substitutions) : ""
+    ["__WEB_#{File.basename(path).upcase}__\n", text]
+  end
+end
+
+def generate_web(report, name, project, substitutions)
+  web = File.join(project, "web")
+  report.step "Creating the web client (downloads Go modules, tools and scripts)"
+  Dir.mkdir(web)
+  overlay "web", web, substitutions
+  report.run web, "go", "mod", "init", name
+  report.run web, "go", "get", *WEB_MODULES.map { |path| "#{path}@latest" }
+  report.run web, "go", "get", "-tool", *WEB_TOOLS.map { |path| "#{path}@latest" }
+  report.run web, "tool/vendor" # htmx, Alpine and axe-core, checked against vendor.txt
+  report.run web, "tool/build" # templ generate and Tailwind, from mise.toml and mise.lock
+  report.run web, "go", "mod", "tidy"
+end
+
+def generate(report, name, project, database, android:, windows:, web:, answers: {})
   substitutions = {
     "__NAME__" => name,
     "__DATABASE__" => database,
@@ -277,6 +324,9 @@ def generate(report, name, project, database, android:, windows:)
     "    __CI_DATABASE__\n" => CI_DATABASES.fetch(database).gsub(/^/, "    "),
     "\n__CI_WINDOWS__\n" => windows ? CI_WINDOWS : ""
   }
+  substitutions.merge!(web_snippets(web, substitutions))
+  stack = { database: database, android: android, windows: windows, web: web }
+  substitutions.merge!(Saasdevbox::Context.substitutions(answers, stack))
   api = File.join(project, "api")
   app = File.join(project, "app")
 
@@ -308,6 +358,8 @@ def generate(report, name, project, database, android:, windows:)
   report.run app, "dart", "format", "."
   report.run app, "flutter", "test", "--update-goldens"
 
+  generate_web(report, name, project, substitutions) if web
+
   report.step "Adding project files and initializing git"
   # The framework READMEs are placeholders; the project's README is at the root.
   FileUtils.rm_f([File.join(api, "README.md"), File.join(app, "README.md")])
@@ -327,11 +379,11 @@ def next_steps(project)
   TEXT
 end
 
-def create(name, parent, database, android:, windows:, verbose:)
+def create(name, parent, database, android:, windows:, web:, verbose:, answers: {})
   check_name(name)
   raise Failure, "unknown database #{database.inspect}: use #{DATABASES.keys.join(' or ')}" unless DATABASES.key?(database)
 
-  check_tools
+  check_tools(web: web)
   raise Failure, "parent directory does not exist: #{parent}" unless File.directory?(parent)
 
   project = File.expand_path(name, parent)
@@ -350,7 +402,7 @@ def create(name, parent, database, android:, windows:, verbose:)
       raise Failure, "destination already exists: #{project}"
     end
     made = true
-    generate(report, name, project, database, android: android, windows: windows)
+    generate(report, name, project, database, android: android, windows: windows, web: web, answers: answers)
     done = true
   ensure
     # Only removes what this run created: its databases and its directory.
@@ -389,12 +441,18 @@ database = "postgresql"
 verbose = false
 android = false
 windows = false
+web = false
+answers_file = nil
+no_input = false
 parser = OptionParser.new("#{USAGE}\n\n#{DESCRIPTION}\nOptions:") do |options|
   options.version = VERSION
   options.on("--dir PARENT", "Directory that will contain the project (default: current)") { |v| parent = v }
   options.on("--database NAME", "postgresql (default) or mysql (MariaDB)") { |v| database = v }
   options.on("--android", "Also create the Android app (building it needs saasdevbox-android-setup)") { android = true }
   options.on("--windows", "Also create the Windows app; CI builds it (it is not built or run in the box)") { windows = true }
+  options.on("--web", "Also create the web client (web/): Go, Templ, htmx, Alpine.js, Tailwind CSS") { web = true }
+  options.on("--answers FILE", "Answers to the product questions, as YAML (see docs/product/context.md)") { |v| answers_file = v }
+  options.on("--no-input", "Ask nothing, even in a terminal") { no_input = true }
   options.on("--verbose", "Show the output of every command") { verbose = true }
 end
 begin
@@ -403,9 +461,30 @@ begin
     exit
   end
   arguments = parser.parse(ARGV)
+  if arguments.first == "init" && arguments.length <= 2
+    interactive = $stdin.tty? && $stdout.tty? && executable?("gum")
+    Saasdevbox::Init.run(arguments[1] || ".", answers_file: answers_file, no_input: no_input, interactive: interactive)
+    exit
+  end
   raise Failure, "#{USAGE} (see saasdevbox --help)" unless arguments.length == 2 && arguments.first == "new"
 
-  create(arguments.last, parent, database, android: android, windows: windows, verbose: verbose)
+  name = arguments.last
+  answers = {}
+  if answers_file
+    answers = Saasdevbox::Context.from_file(answers_file)
+  elsif !no_input && $stdin.tty? && $stdout.tty? && executable?("gum")
+    # Checked first, so that nobody answers questions for a project that cannot be created.
+    check_name(name)
+    destination = File.expand_path(name, parent)
+    raise Failure, "destination already exists: #{destination}" if File.exist?(destination) || File.symlink?(destination)
+
+    answers, stack = Saasdevbox::Context.ask(name, { database: database, android: android, windows: windows, web: web })
+    database, android, windows, web = stack.values_at(:database, :android, :windows, :web)
+  end
+  create(name, parent, database, android: android, windows: windows, web: web, verbose: verbose, answers: answers)
+rescue Saasdevbox::Context::Invalid, Saasdevbox::Init::Invalid => e
+  warn "saasdevbox: #{e.message}"
+  exit 2
 rescue Failure, OptionParser::ParseError, SystemCallError => e
   warn "saasdevbox: #{e.message}"
   exit 1
