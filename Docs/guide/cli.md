@@ -9,7 +9,7 @@ Source: `box/vibedevbox-host`. Run it from a clone, or install it with the Arch 
 | Command | What it does |
 | --- | --- |
 | `doctor` | Checks the host against the requirements; changes nothing |
-| `setup` | Builds the image and creates the box |
+| `setup` | Builds the image and creates the box, with the host's Git, SSH, netrc and gh logins read-only in its home |
 | `up` | `doctor`, `setup`, then `android`; does not start the emulator |
 | `enter` | Opens a Fish shell in the box |
 | `run -- CMD...` | Runs a command in the box, in the current directory |
@@ -90,6 +90,8 @@ Research instead of implementation, with the same runner, login, jail, memory an
 | `gum` | Prompts used by `init` and the loop's and research's questions |
 | `go` | Go 1.27.5 for `web/` (`GOTOOLCHAIN=local`: it never downloads another toolchain) |
 | `vibedevbox-prompt` | Prompt segments for the project (Rails version, database, API state) |
+| `ssh`, `gh` | Git over SSH and the GitHub CLI with the host's logins, mounted read-only ([box guide](../../box/README.md#git-ssh-and-github-logins)) |
+| `gh-cleaner [--dry-run] [--forks]` | Review and delete your GitHub repositories; reads `~/.netrc`; deleting asks twice |
 
 Interactive shell tools: `starship`, `zoxide` (`z`), `fzf` (Ctrl+R, Ctrl+T, Alt+C), `rg`, `fd`, `bat`, `eza`, `jq`, `yq`, `delta`, `lazygit`, `tmux`, `mise`.
 

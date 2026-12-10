@@ -112,6 +112,8 @@ Fish is the login shell of your user inside the box (Distrobox runs `chsh -s /bi
 | `mise` | Toolchain manager, activated in Fish |
 | `gum` | Prompts: the questions of `vibedevbox init`, research and the loop |
 | `go` | Go for `web/`, from go.dev with a pinned checksum; `GOTOOLCHAIN=local`, so it never downloads another toolchain |
+| `ssh`, `gh` | Git over SSH and the GitHub CLI, with your host's logins ([below](#git-ssh-and-github-logins)) |
+| `gh-cleaner` | Review and delete your GitHub repositories, with a classifier of your earlier choices ([gh-cleaner](https://github.com/KitsuneSemCalda/gh-cleaner)); start with `gh-cleaner --dry-run` |
 
 Abbreviations, for a generated project's root: `api-check`, `app-check`, `dev`, `e2e` and `db` (`vibedevbox-db`).
 
@@ -121,7 +123,18 @@ In a generated project the prompt shows the Rails version in `api/Gemfile.lock`,
 - Your `~/.config/fish`, `~/.config/starship.toml` and `~/.tmux.conf` in the box home override the box defaults. A file in `~/.config/fish/conf.d/` named like one of the box's (`vibedevbox.fish`, `vibedevbox-abbr.fish`, `vibedevbox-keys.fish`) replaces it. The box's tmux files are in `/etc/vibedevbox/tmux/`.
 - `tmux` in the box uses its own socket in `~/.vibedevbox/tmux`, so it does not join the host's server.
 - Tools mise installs for a project come before the box's Ruby and Flutter; until you install one, the box's are used. A generated project has a `mise.toml` for CI, and mise warns about it until you run `mise trust` there.
-- To make `git` page through delta: `git config --global core.pager delta`.
+- To make `git` page through delta: `git config --global core.pager delta` (it goes to the box's own Git settings).
+
+## Git, SSH and GitHub logins
+
+`setup` and `update` mount your host's `~/.gitconfig`, `~/.config/git/`, `~/.netrc`, `~/.ssh/` and `~/.config/gh/`, those that exist, **read-only** at the same places in the box home. So `git` commits as you, pushes over SSH or HTTPS, and `gh` and `gh-cleaner` are logged in, without a second login in the box. A box created earlier needs `vibedevbox-host update`. See [decision 0027](../Docs/decisions/0027-host-git-logins.md).
+
+- Change them on the host. `git config --global` in the box writes to the box's own `~/.config/vibedevbox/gitconfig`, which reads the host's files first.
+- `gh auth login` fails in the box: log in on the host. A token kept in the host's keyring rather than `~/.config/gh/hosts.yml` is not seen; set `GH_TOKEN`.
+- An edit to `~/.netrc` or `~/.gitconfig` that replaces the file reaches the box at the next `vibedevbox-host update`.
+- SSH cannot remember a new host in the read-only `known_hosts`: connect to it once on the host.
+- If the box home already has one of these with content of its own, it is kept and the host's is not mounted over it; `setup` says which.
+- The agents of `vibedevbox loop` and `research` never see these files: their jail has its own home, no SSH and no network. Anything you run yourself in the box can use them, as on the host. The host's home stays reachable read-write at `$DISTROBOX_HOST_HOME`, as Distrobox always does.
 
 ## Editor
 
