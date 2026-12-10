@@ -500,7 +500,7 @@ def run_init(path, options)
     if choice.nil? && options[:interactive] && !options[:no_input]
       labels = state.choices.to_h { |name| [name.to_s, Vibedevbox::Classify::OPERATIONS.fetch(name)] }
       puts "#{path}:", state.evidence.map { |line| "  #{line}" }
-      choice = Vibedevbox::Context.gum_choose("What should init do here?", labels).first.to_sym
+      choice = Vibedevbox::Context.gum_choose("What should init do here?", labels).first&.to_sym
     end
     unless state.choices.include?(choice)
       raise Vibedevbox::Init::Invalid, "#{path} needs a decision:\n#{state.evidence.map { |l| "  #{l}" }.join("\n")}\n" \
