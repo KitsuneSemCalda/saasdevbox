@@ -91,7 +91,7 @@ box_exists() { podman container exists "$name"; }
 
 # Identifies the files the image is built from, so an old box can be told apart.
 source_id() {
-  (cd "$root" && find box/Containerfile box/profile.sh box/bin box/shell generator -type f -print0 |
+  (cd "$root" && find box/Containerfile box/profile.sh box/bin box/shell box/doom generator -type f -print0 |
     LC_ALL=C sort -z | xargs -0 sha256sum) | sha256sum | cut -c1-16
 }
 
@@ -127,8 +127,9 @@ manifest() {
   local file
   file=$(mktemp "${TMPDIR:-/tmp}/saasdevbox-XXXXXX.ini")
   printf '[%s]\nimage=localhost/%s:latest\npull=false\nhome=%s\n' "$name" "$name" "$home" >"$file"
-  # Distrobox gives the box user the host's shell; this later --env wins, inside the box only.
-  printf 'additional_flags="--env SHELL=fish"\n' >>"$file"
+  # Distrobox gives the box user the host's shell; this later --env wins, inside the box only,
+  # and the hook makes Fish the user's login shell in the box's own /etc/passwd.
+  printf 'additional_flags="--env SHELL=/bin/fish"\ninit_hooks="chsh -s /bin/fish %s"\n' "$(id -un)" >>"$file"
   echo "$file"
 }
 
