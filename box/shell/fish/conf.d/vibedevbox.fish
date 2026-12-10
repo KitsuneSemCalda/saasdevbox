@@ -15,12 +15,11 @@ if status is-login
     set -gx GOTOOLCHAIN local
     set -gx EDITOR "emacs -nw"
     set -gx VISUAL "emacs -nw"
-    # The box's state; a home from before the rename keeps ~/.saasdevbox (see profile.sh).
-    if not set -q VIBEDEVBOX_STATE
-        set -gx VIBEDEVBOX_STATE $HOME/.vibedevbox
-        if not test -e $VIBEDEVBOX_STATE; and test -d $HOME/.saasdevbox
-            set -gx VIBEDEVBOX_STATE $HOME/.saasdevbox
-        end
+    # The box's state, always from this HOME; a home from before the rename keeps
+    # ~/.saasdevbox (see profile.sh).
+    set -gx VIBEDEVBOX_STATE $HOME/.vibedevbox
+    if not test -e $VIBEDEVBOX_STATE; and test -d $HOME/.saasdevbox
+        set -gx VIBEDEVBOX_STATE $HOME/.saasdevbox
     end
     set -gx TMUX_TMPDIR $VIBEDEVBOX_STATE/tmux
     mkdir -p -m 700 $TMUX_TMPDIR
