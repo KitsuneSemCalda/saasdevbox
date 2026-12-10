@@ -48,6 +48,22 @@ RUN curl -fsSL -o /tmp/go.tar.gz "https://go.dev/dl/go${GO_VERSION}.linux-amd64.
     && echo "${GO_SHA256}  /tmp/go.tar.gz" | sha256sum -c - \
     && tar -xzf /tmp/go.tar.gz -C /usr/local && rm /tmp/go.tar.gz
 
+# Git over SSH and the GitHub CLI, from the same Archive snapshot. The logins they
+# use are the host's, mounted read-only by vibedevbox-host (decision 0027).
+RUN pacman -Sy --noconfirm --needed openssh github-cli && pacman -Scc --noconfirm
+
+# gh-cleaner, the maintainer's tool for reviewing and deleting GitHub repositories,
+# built from a reviewed commit (newer than v0.1.0: it adds the No default on the
+# deletion prompt). Its module path is not its URL, so `go install` cannot fetch it;
+# go.sum checks every dependency, and the build cache goes with the layer.
+ARG GH_CLEANER_COMMIT=355073094eae58f74568504607c6866f004ffeb6
+RUN git init -q /tmp/gh-cleaner && cd /tmp/gh-cleaner \
+    && git fetch -q --depth 1 https://github.com/KitsuneSemCalda/gh-cleaner "${GH_CLEANER_COMMIT}" \
+    && git checkout -q FETCH_HEAD && test "$(git rev-parse HEAD)" = "${GH_CLEANER_COMMIT}" \
+    && GOPATH=/tmp/gopath GOCACHE=/tmp/gocache GOFLAGS=-mod=readonly GOTOOLCHAIN=local \
+       /usr/local/go/bin/go build -trimpath -o /usr/local/bin/gh-cleaner ./cmd/gh-cleaner \
+    && rm -rf /tmp/gh-cleaner /tmp/gopath /tmp/gocache
+
 # Android (build tools only: the SDK and its licenses are left to the user,
 # see vibedevbox-android-setup, which asks first), AppImage packaging and Proton-GE.
 ARG ANDROID_TOOLS=17093898
