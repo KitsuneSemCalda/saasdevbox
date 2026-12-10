@@ -57,6 +57,8 @@ The note lists about 150 tools across Rails, Flutter and shared categories: stat
 
 **What has been done.** A throwaway prototype of the notes screen and a server-side load test ([evidence](../evidence/2026-12-09-web-load.md)). On one busy machine, Go and Templ with notes in memory served thousands of full pages per second, and in front of the real Rails API (development mode) Rails set the limit at roughly 65 to 90 requests per second. Browser cost, HTMX swaps, Alpine and Tailwind were **not** measured, and no alternative stack was measured. The result supports "the web layer is cheap", not "this stack is better".
 
+**Checks.** [Decision 0016](../decisions/0016-web-quality-tools.md) (proposed) sets out a `web/tool/checks` as strict as the API's and the app's, without npm: golangci-lint with an explicit list of linters, templ and Tailwind output kept current, race-enabled tests, chromedp with axe-core in the box's Chromium, 100% coverage of hand-written code, govulncheck, go-licenses, and in CI osv-scanner (by module version and for the vendored scripts), gremlins mutation tests and an SBOM. A trial outside the box caught 20 of 20 injected defects ([evidence](../evidence/2026-12-09-web-checks-trial.md)).
+
 **Still to do before it ships** ([task list](../todo.md)): compare the stack with one real alternative, add the Go toolchain to the box with pinned checksums, give `web/` its own checks like `api/` and `app/`, and extend the generated `AGENTS.md`, CI and tests.
 
 ## Database
