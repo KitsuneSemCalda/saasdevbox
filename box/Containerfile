@@ -101,6 +101,23 @@ RUN pacman -S --noconfirm --needed \
 # Gum asks the product questions of `saasdevbox new` in a terminal; without it,
 # or without a terminal, the generator asks nothing.
 RUN pacman -S --noconfirm --needed gum && pacman -Scc --noconfirm
+# Emacs for the terminal, language servers for it and the clipboard tools it
+# uses on the shared display: from the snapshot, except
+# gopls (built with the box's Go; checked against the Go checksum database) and
+# ruby-lsp (a gem for the box's Ruby). The Arch packages of those two would bring
+# a second Go and a second Ruby. Doom Emacs goes in the box home, through
+# saasdevbox-emacs-setup.
+RUN pacman -S --noconfirm --needed emacs-nox \
+      vscode-html-languageserver vscode-css-languageserver vscode-json-languageserver \
+      yaml-language-server typescript-language-server taplo-cli xclip wl-clipboard \
+    && pacman -Scc --noconfirm
+ARG GOPLS_VERSION=v0.24.0
+RUN GOBIN=/usr/local/bin GOPATH=/tmp/gopath GOCACHE=/tmp/gocache GOTOOLCHAIN=local \
+      /usr/local/go/bin/go install "golang.org/x/tools/gopls@${GOPLS_VERSION}" \
+    && rm -rf /tmp/gopath /tmp/gocache
+ARG RUBY_LSP_VERSION=0.26.11
+RUN gem install ruby-lsp -v "${RUBY_LSP_VERSION}" --no-document
+COPY box/doom/ /etc/saasdevbox/doom/
 COPY box/shell/fish/conf.d/ /etc/fish/conf.d/
 COPY box/shell/fish/functions/ /usr/share/fish/vendor_functions.d/
 COPY box/shell/completions/ /usr/share/fish/vendor_completions.d/
