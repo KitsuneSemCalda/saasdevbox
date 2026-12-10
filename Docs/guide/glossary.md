@@ -5,9 +5,16 @@
 | Term | Meaning |
 | --- | --- |
 | Box | The Arch Linux Distrobox container built from `box/Containerfile` |
-| Generator | `vibedevbox new`, which creates a project |
+| Init | `vibedevbox init`: inspects a path, classifies it from its files and runs one operation (creation, initialization, migration, update, recovery or verification) after showing the plan |
+| Generator | The part of `init` that creates a project from the templates; `vibedevbox new` before the rename |
+| Migration | `init` on a repository that already has agent instructions: keeps them, links its skills for both agents, and reports possible conflicts |
+| Baseline report | `.knowledge-library/research/DATE-baseline.md`, written by init: what the repository had at setup; nothing in it was run |
+| Research | `vibedevbox research`: an agent investigates in the sandbox and writes only `.knowledge-library/` |
 | Loop | `vibedevbox loop`, the unattended, sandboxed agent run |
-| Constitution | `.constitution/` plus `AGENTS.md`: the rules agents follow in a generated project |
+| Knowledge library | `.knowledge-library/`: research, sources, experiments, runner-written evidence and approved objectives |
+| SaaSDevBox | The project's name until 2026-12-10; its paths and commands still work (decision 0024) |
+| `VIBEDEVBOX_STATE` | The box's state directory: databases, agent logins, memory, loop runs (`~/.vibedevbox`, or `~/.saasdevbox` in an older box home) |
+| Constitution | `.constitution/` plus `AGENTS.md`: the rules agents follow in a project set up by init |
 | Skill | A written method an agent loads when its description matches the work |
 | Subagent | An agent with its own context and model, started by the main agent (`reviewer`, `researcher`, `verifier`) |
 | Notes example | The synthetic feature (create and list notes) that exercises client, API and database |
@@ -19,7 +26,7 @@
 
 ## Shell abbreviations (Fish, in the box)
 
-`api-check`, `app-check`, `dev`, `e2e`, `db`, `clprompt`, `coprompt`: see [cli.md](cli.md#fish-abbreviations).
+`api-check`, `app-check`, `dev`, `e2e`, `db`, `vi-init`, `vi-plan`, `clprompt`, `coprompt`, `clr-prompt`, `cor-prompt`: see [cli.md](cli.md#fish-abbreviations).
 
 ## Technical abbreviations
 

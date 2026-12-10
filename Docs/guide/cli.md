@@ -1,6 +1,6 @@
 # CLI and abbreviations
 
-Three command groups exist: the host script, the generator and in-box tools.
+Three command groups exist: the host script, `vibedevbox` and the in-box tools.
 
 ## `vibedevbox-host` (on the host)
 
@@ -13,7 +13,8 @@ Source: `box/vibedevbox-host`. Run it from a clone, or install it with the Arch 
 | `up` | `doctor`, `setup`, then `android`; does not start the emulator |
 | `enter` | Opens a Fish shell in the box |
 | `run -- CMD...` | Runs a command in the box, in the current directory |
-| `new NAME [options]` | Creates a project; same options as `vibedevbox new` |
+| `init [PATH] [options]` | Runs `vibedevbox init` in the box, in the current directory |
+| `new NAME [options]` | Creates `NAME` in your projects directory (`projects=` setting), with the `database=` setting; kept from before `init` created projects |
 | `android` | Installs the Android SDK, emulator and system image; asks you to accept Google's terms |
 | `ios` | Installs isim, a third-party iOS simulator |
 | `xcross` | Unpacks xcross, a third-party physical-iPhone tool |
@@ -21,39 +22,47 @@ Source: `box/vibedevbox-host`. Run it from a clone, or install it with the Arch 
 | `update` | Rebuilds and recreates the box, keeping `vibedevbox:previous` |
 | `remove` | Deletes the box and images, keeping the box home and databases |
 
-## `vibedevbox` (generator, inside the box)
+## `vibedevbox` (inside the box)
 
-Source: `generator/bin/vibedevbox`.
+Source: `generator/bin/vibedevbox`. Three commands are the public interface: `init` prepares a project, `research` produces verifiable knowledge, `loop` implements an approved objective.
 
 ```sh
 vibedevbox --version
-vibedevbox new NAME [--dir PARENT] [--database postgresql|mysql] [--android] [--windows] [--web]
-                    [--answers FILE] [--no-input] [--verbose]
-vibedevbox init [DIR] [--answers FILE] [--no-input]
-vibedevbox loop [options] "objective"
+vibedevbox init [PATH] [--dry-run] [--answers FILE] [--no-input] [--as create|initialize]
+                [--database postgresql|mysql] [--android] [--windows] [--web] [--verbose]
 vibedevbox research --agent claude|codex [--allow-host HOST]... "question"
+vibedevbox loop --agent claude|codex [options] "objective"
+vibedevbox new NAME [--dir PARENT] [creation options]     # kept: the same as init PARENT/NAME
 ```
-
-| Option | Meaning |
-| --- | --- |
-| `--dir PARENT` | Directory that will contain the project (default: current) |
-| `--database NAME` | `postgresql` (default) or `mysql` (MariaDB) |
-| `--android` | Also create the Android app |
-| `--windows` | Also create the Windows app; CI builds it |
-| `--web` | Also create the web client in `web/` (Go, Templ, htmx, Alpine.js, Tailwind CSS) with its checks and CI steps ([decision 0016](../decisions/0016-web-quality-tools.md)) |
-| `--answers FILE` | Answers to the product questions as YAML, instead of asking (keys: `product`, `purpose`, `audience`, `customers`, `business_model`, `jurisdictions`, `other_jurisdictions`, `data`, `requirements`) |
-| `--no-input` | Ask nothing, even in a terminal |
-| `--verbose` | Show the output of every command |
-
-Names: `a-z`, `0-9` and `_`, starting with a letter, at most 50 characters. Names reserved by Dart, Ruby, Rails or the example are refused. Output is one line per step; the full log is a file whose path is printed and which is shown on failure.
-
-In a terminal with `gum`, `new` asks about the product before creating anything (Ctrl+C cancels, leaving nothing). The answers fill `docs/product/context.md`; see [decision 0018](../decisions/0018-project-questionnaire.md) for the questions, the allowed values and what each one fills.
-
-What `new` runs, in order: `rails new api --api` (many Rails parts skipped), `rails generate model Note`, the pinned quality gems added with a 7-day release cooldown, `flutter create`, the Dart packages, then the templates are copied in and `git init` runs without committing.
 
 ### `vibedevbox init`
 
-Brings the method to an existing Git repository, at its root, without replacing anything: the constitution, `CLAUDE.md`, agent settings, subagents and the skills that fit, plus `.vibedevbox.yml`, the loop's configuration (checks, protected paths, approved agents, allowed logins, memory, hosts the checks may reach). It detects the build files and proposes their usual checks; in a terminal it asks with `gum`, and it shows the plan before writing. An existing `AGENTS.md` or `CLAUDE.md` gets a marked section appended only with consent (`modify_existing: true` in an answers file). By default no agent is approved, the personal host login is not allowed and memory is off. Answers file keys: `project`, `description`, `kind`, `architecture`, `checks`, `protected`, `confidentiality`, `agents`, `auth`, `memory`, `check_hosts`, `personal_data`, `constraints`, `modify_existing`. See [decision 0019](../decisions/0019-init-existing-projects.md).
+Inspects PATH (default: the current directory), classifies it from the files there, and prints the operation and its evidence before anything else ([decision 0025](../decisions/0025-one-init-command.md)):
+
+| State, from files | Operation | Writes |
+| --- | --- | --- |
+| PATH missing, or an empty directory | Creation | The whole project |
+| Files, no agent instructions | Initialization | Constitution, skills, subagents, knowledge library, `AGENTS.md`, `CLAUDE.md`, agent settings, `.vibedevbox.yml`, a baseline report |
+| `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.cursorrules`, `.cursor/`, `.claude/`, `.codex/`, `.agents/`, `.github/copilot-instructions.md` and others | Migration | The same, keeping the project's files; links its skills for the other agent; the report lists possible conflicts ([decision 0026](../decisions/0026-migrating-agent-projects.md)) |
+| `.saasdevbox.yml` | Update | What is missing; the rename to `.vibedevbox.yml` with consent |
+| `.vibedevbox.yml`, or VibeDevBox files without it | Recovery, or Verification when nothing is missing | What is missing |
+| `.constitution/`, `api/` and `app/`, no `.vibedevbox.yml` | Verification of a generated project | Nothing |
+| Only `.git` | Needs a decision: `--as create` or `--as initialize` (Gum asks in a terminal) | |
+| Both configuration files; `.vibedevbox-incomplete` (a killed creation) | Stops with the evidence | Nothing |
+
+| Option | Meaning |
+| --- | --- |
+| `--dry-run` | Print the state, the evidence and the plan; write nothing, touch no database |
+| `--answers FILE` | YAML answers. Creation: the product questions (`product`, `purpose`, `audience`, `customers`, `business_model`, `jurisdictions`, `other_jurisdictions`, `data`, `requirements`). Otherwise: `project`, `description`, `kind`, `architecture`, `checks`, `protected`, `confidentiality`, `agents`, `auth`, `memory`, `check_hosts`, `personal_data`, `constraints`, `modify_existing` |
+| `--no-input` | Ask nothing, even in a terminal |
+| `--as OPERATION` | Only where init needs a decision |
+| `--database`, `--android`, `--windows`, `--web`, `--verbose` | Creation only; refused for any other operation. `--web` adds the Go, Templ, htmx, Alpine.js and Tailwind CSS client ([decision 0016](../decisions/0016-web-quality-tools.md)) |
+
+Rules that hold for every operation: no file is replaced; an existing file is changed (a marked section appended to `AGENTS.md` or `CLAUDE.md`, the rename) only with `modify_existing: true`; nothing is written outside the repository, even through a link; in a terminal the plan is approved before it is applied, and Ctrl+C leaves nothing; `.vibedevbox.yml` is written last, so a stopped run is finished by running again, and a run with nothing to do changes nothing. By default no agent is approved, the personal host login is not allowed and memory is off.
+
+Creation: the name is the directory's name (`a-z`, `0-9` and `_`, starting with a letter, at most 50 characters; names reserved by Dart, Ruby, Rails or the example are refused). In a terminal with `gum` it asks about the product first ([decision 0018](../decisions/0018-project-questionnaire.md)). It runs, in order: `rails new api --api` (many Rails parts skipped), `rails generate model Note`, the pinned quality gems added with a 7-day release cooldown, `flutter create`, the Dart packages, optionally the web client, then the templates and `git init` without committing. Output is one line per step; the full log is a file whose path is printed and which is shown on failure. At the end it checks that the result is a complete generated project.
+
+Initialization and migration detect the build files and propose their usual checks; init does not run them. See [decision 0019](../decisions/0019-init-existing-projects.md) for the questions and `.vibedevbox.yml`.
 
 ### `vibedevbox loop`
 
@@ -71,14 +80,14 @@ Research instead of implementation, with the same runner, login, jail, memory an
 
 | Tool | Use |
 | --- | --- |
-| `vibedevbox-db start\|stop\|status postgresql\|mysql` | Database servers on Unix sockets in `~/.vibedevbox/run` |
+| `vibedevbox-db start\|stop\|status postgresql\|mysql` | Database servers on Unix sockets in `$VIBEDEVBOX_STATE/run` (`~/.vibedevbox`, or `~/.saasdevbox` in a box home from before the rename) |
 | `vibedevbox-db create\|drop DB NAME` | Create or delete one database (`drop` deletes data) |
 | `vibedevbox-emacs-setup` | Installs Doom Emacs in the box home at a pinned commit, with the box's configuration unless you have one |
 | `vibedevbox-agents-setup` | Installs Claude Code, Codex, ai-jail, ai-memory |
 | `vibedevbox-android-setup`, `vibedevbox-emulator` | Android SDK and emulator |
 | `vibedevbox-ios-setup`, `isim`, `vibedevbox-xcross-setup` | Third-party iOS options |
 | `vibedevbox-wine program.exe` | Runs Windows programs with Proton-GE |
-| `gum` | Prompts used by `new`, `init` and the loop's questions |
+| `gum` | Prompts used by `init` and the loop's and research's questions |
 | `go` | Go 1.27.5 for `web/` (`GOTOOLCHAIN=local`: it never downloads another toolchain) |
 | `vibedevbox-prompt` | Prompt segments for the project (Rails version, database, API state) |
 
@@ -96,6 +105,8 @@ Defined in `box/shell/fish/conf.d/vibedevbox-abbr.fish`; interactive Fish only. 
 | `dev` | `script/dev` | Start database, API and app |
 | `e2e` | `script/e2e` | Client against the live API |
 | `db` | `vibedevbox-db` | Database helper |
+| `vi-init` | `vibedevbox init` | Prepare the project in this directory |
+| `vi-plan` | `vibedevbox init --dry-run` | What init would do here, without doing it |
 | `clprompt` | `vibedevbox loop --agent claude` | Unattended Claude implementation run |
 | `coprompt` | `vibedevbox loop --agent codex` | Unattended Codex implementation run |
 | `clr-prompt` | `vibedevbox research --agent claude` | Claude research run |

@@ -40,7 +40,8 @@ Without the package, run the same script from a clone: `box/vibedevbox-host setu
 | `setup` | Builds the image and creates the box |
 | `enter` | Opens a shell in the box: [Fish](#interactive-shell) |
 | `run -- CMD...` | Runs a command in the box, in the current directory |
-| `new NAME [options]` | Creates a project from the host; same options as `vibedevbox new` |
+| `init [PATH] [options]` | Runs `vibedevbox init` in the box, in the current directory |
+| `new NAME [options]` | Creates `NAME` in your projects directory with the configured database; kept from before `init` created projects |
 | `android` | Installs the Android SDK, emulator and system image in the box; asks you to accept Google's terms first |
 | `ios` | Installs [isim](#ios-simulator-isim), a third-party iOS simulator |
 | `xcross` | Unpacks [xcross](#xcross-physical-iphone), a third-party tool for a physical iPhone |
@@ -109,7 +110,7 @@ Fish is the login shell of your user inside the box (Distrobox runs `chsh -s /bi
 | `delta` | Diff viewer: `git diff \| delta`. `git` is not configured to use it |
 | `lazygit`, `tmux` | Git interface and sessions |
 | `mise` | Toolchain manager, activated in Fish |
-| `gum` | Prompts: the questions of `vibedevbox new`, `init` and the loop |
+| `gum` | Prompts: the questions of `vibedevbox init`, research and the loop |
 | `go` | Go for `web/`, from go.dev with a pinned checksum; `GOTOOLCHAIN=local`, so it never downloads another toolchain |
 
 Abbreviations, for a generated project's root: `api-check`, `app-check`, `dev`, `e2e` and `db` (`vibedevbox-db`).
@@ -133,21 +134,25 @@ emacs                    # SPC h d h is Doom's help; SPC g g is Magit
 
 The configuration (`~/.config/doom`, copied from `/etc/vibedevbox/doom` only when you have none) covers Ruby and Rails, Go and Templ, HTML, CSS and JavaScript, Dart and Flutter, Elixir, Markdown, YAML, JSON, TOML and Org, with Magit and language servers through Eglot. The servers for Go, Ruby, Templ, Dart, HTML, CSS, JavaScript, JSON, YAML and TOML are in the box; Elixir's is not. Doom lives in the box home and survives `vibedevbox-host update`; run `vibedevbox-emacs-setup` again after an update that changes its pinned commit, and `doom sync` after changing `~/.config/doom/init.el`. Your host's Emacs configuration is not used or touched. See [decision 0022](../Docs/decisions/0022-terminal-emacs.md).
 
-## Create a project
+## Prepare a project
 
 ```sh
 vibedevbox --version
-vibedevbox new shop --dir ~/Projects                    # PostgreSQL
-vibedevbox new blog --dir ~/Projects --database mysql   # MariaDB
+vibedevbox init ~/Projects/shop --dry-run               # what it would do
+vibedevbox init ~/Projects/shop                         # PostgreSQL
+vibedevbox init ~/Projects/blog --database mysql        # MariaDB
+cd ~/Projects/my-service && vibedevbox init             # an existing repository
 ```
 
-Add `--web` for a web client in `web/` (Go, Templ, htmx, Alpine.js, Tailwind CSS). In a terminal, `new` first asks about the product with `gum`; the answers go to `docs/product/context.md`. `--answers FILE` gives them as YAML, `--no-input` skips them.
+In the box, `~` is the box's own home; use your host's paths (`$DISTROBOX_HOST_HOME/Projects/...`) or run `vibedevbox-host init` from the host directory.
 
-For a project that already exists, `vibedevbox init` at its Git root adds the constitution, agent settings and skills without replacing any file, and writes `.vibedevbox.yml` with the checks, approved agents, logins and memory the loop may use ([decision 0019](../Docs/decisions/0019-init-existing-projects.md)).
+`init` first says what it found and what it will do. For a missing or empty directory it creates a project; add `--web` for a web client in `web/` (Go, Templ, htmx, Alpine.js, Tailwind CSS). In a terminal it first asks about the product with `gum`; the answers go to `docs/product/context.md`. `--answers FILE` gives them as YAML, `--no-input` skips them.
 
-The generator runs `rails new` and `flutter create`, which need network access, adds the example and runs `git init` without committing. It prints one line per step and keeps the full command output in a log under the temporary directory, whose path it prints; `--verbose` shows the output as it happens, and `vibedevbox --help` lists the naming rules.
+For a repository that already exists, at its Git root, it adds the constitution, agent settings, skills and knowledge library without replacing any file, keeps any agent setup it finds, and writes `.vibedevbox.yml` with the checks, approved agents, logins and memory the loop may use. On a repository set up earlier it adds what is missing, or only verifies ([decisions 0019](../Docs/decisions/0019-init-existing-projects.md), [0025](../Docs/decisions/0025-one-init-command.md), [0026](../Docs/decisions/0026-migrating-agent-projects.md)).
 
-It refuses a destination or a database name that already exists. It claims a project's two databases (`_development` and `_test`) by creating them, so two concurrent runs cannot share one. If a step fails or you interrupt it, it prints the log and removes the directory and the databases it created, and nothing else; fix the cause and run it again. If it is killed outright, or a database was created but the result never reached the generator, delete the incomplete directory and databases yourself (`vibedevbox-db drop postgresql NAME_development`, and `_test`). Gems already downloaded stay in your `GEM_HOME`.
+When it creates a project, it runs `rails new` and `flutter create`, which need network access, adds the example and runs `git init` without committing. It prints one line per step and keeps the full command output in a log under the temporary directory, whose path it prints; `--verbose` shows the output as it happens, and `vibedevbox --help` lists the naming rules.
+
+It refuses a destination or a database name that already exists. It claims a project's two databases (`_development` and `_test`) by creating them, so two concurrent runs cannot share one. If a step fails or you interrupt it, it prints the log and removes the files and the databases it created, and nothing else (an empty directory you gave it stays); fix the cause and run it again. If it is killed outright, the next `init` there finds the `.vibedevbox-incomplete` it left and stops instead of building on it. Then, or if a database was created but the result never reached the generator, delete the incomplete directory and databases yourself (`vibedevbox-db drop postgresql NAME_development`, and `_test`). Gems already downloaded stay in your `GEM_HOME`.
 
 Then start the project:
 
@@ -169,7 +174,7 @@ Servers listen on Unix sockets in `~/.vibedevbox/run` only, without passwords. T
 ## Other targets
 
 - **AppImage:** `script/appimage` in a generated project. Expect it not to run on distributions older than the box's libraries.
-- **Android:** Generate a project with `vibedevbox new NAME --android`. Run `vibedevbox-host android` on the host to review Google's terms and install the SDK and emulator, then start the emulator with `vibedevbox-host emulator start`. See the generated project's README for the API and Flutter commands; `script/dev` runs the Linux client only. The [Android pilot](../Docs/todo.md#2-build-and-recreate-the-box) exercised a debug build and notes flow on one emulator, both headless and windowed. A physical device, release build and signing have not been tested.
+- **Android:** Create a project with `vibedevbox init PATH --android`. Run `vibedevbox-host android` on the host to review Google's terms and install the SDK and emulator, then start the emulator with `vibedevbox-host emulator start`. See the generated project's README for the API and Flutter commands; `script/dev` runs the Linux client only. The [Android pilot](../Docs/todo.md#2-build-and-recreate-the-box) exercised a debug build and notes flow on one emulator, both headless and windowed. A physical device, release build and signing have not been tested.
 - **iOS:** see [isim](#ios-simulator-isim) below.
 - **Windows:** `vibedevbox-wine program.exe` runs Windows programs with Proton-GE. Building a Flutter Windows app here does not work and is not set up.
 
@@ -218,7 +223,7 @@ Your gems go to `$HOME/.gems/ruby-4.0`, which persists with the box's home. The 
 
 ## Update or recreate
 
-The image records a hash of the files it is built from (`box/Containerfile`, `box/bin`, `box/shell`, `box/profile.sh` and `generator/`). `enter`, `run`, `new`, `android`, `emulator` and `doctor` warn when the box does not match your checkout, including a box built before this was recorded; run `update` then. It is a warning, not a block, and it says nothing about newer commits you have not pulled or about packages changed by hand inside the box.
+The image records a hash of the files it is built from (`box/Containerfile`, `box/bin`, `box/legacy`, `box/shell`, `box/doom`, `box/profile.sh` and `generator/`). `enter`, `run`, `init`, `new`, `android`, `emulator` and `doctor` warn when the box does not match your checkout, including a box built before this was recorded; run `update` then. It is a warning, not a block, and it says nothing about newer commits you have not pulled or about packages changed by hand inside the box.
 
 The box is Arch Linux, with packages taken from one dated Arch Linux Archive snapshot. To update system packages, change `ARCH_SNAPSHOT` and the base image digest together; to update a tool, change its version and checksum; generator changes only need a rebuild. Running `pacman -Syu` inside the box has no effect beyond the snapshot. Then:
 

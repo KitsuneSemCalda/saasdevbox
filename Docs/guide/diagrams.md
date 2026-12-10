@@ -17,24 +17,26 @@ How VibeDevBox fits together, how a generated project's agents decide what to do
 ```mermaid
 flowchart LR
     subgraph Host["Host: x86_64 Linux"]
-        H["vibedevbox-host<br/>doctor · setup · update · new · run"]
+        H["vibedevbox-host<br/>doctor · setup · update · init · run"]
         P["Rootless Podman<br/>+ Distrobox"]
         HOME[("Your home<br/>shared with the box")]
     end
 
     subgraph Box["The box: Arch Linux, dated snapshot"]
         TOOLS["Ruby · Rails · Flutter<br/>PostgreSQL · MariaDB<br/>JDK · Android SDK (optional)"]
-        GEN["vibedevbox new"]
-        DB[("vibedevbox-db<br/>Unix sockets, ~/.vibedevbox")]
+        GEN["vibedevbox init"]
+        RES["vibedevbox research"]
+        DB[("vibedevbox-db<br/>Unix sockets, $VIBEDEVBOX_STATE")]
         AG["Claude Code · Codex<br/>ai-jail · ai-memory"]
         LOOP["vibedevbox loop"]
     end
 
-    subgraph Project["Generated project"]
+    subgraph Project["Project: created by init, or yours set up by it"]
         API["api/ Rails"]
         APP["app/ Flutter"]
         WEB["web/ Go + Templ"]
         RULES["AGENTS.md · .constitution/<br/>.agents/skills/ · subagents"]
+        LIB[".knowledge-library/"]
         CI["CI workflow"]
     end
 
@@ -43,8 +45,9 @@ flowchart LR
     Project -. lives in .-> HOME
     DB --- API
     AG -- reads --> RULES
-    LOOP -- jailed clone of api/ or app/ --> AG
-    WEB -.planned.-> API
+    LOOP -- jailed clone of api/, app/ or the repository --> AG
+    RES -- jailed clone, writes only --> LIB
+    WEB --> API
 ```
 
 The box is built on your machine from `box/Containerfile`; no image is published. It shares your home, display and network, so it is **not** a security boundary.
@@ -57,7 +60,7 @@ Source: `box/vibedevbox-host`, `box/Containerfile`, `generator/bin/vibedevbox`.
 stateDiagram-v2
     [*] --> Checked: doctor
     Checked --> Built: setup (podman build + distrobox create)
-    Built --> InUse: enter / run / new
+    Built --> InUse: enter / run / init
     InUse --> Built: exit
     InUse --> Stale: checkout changed (hash of box/ and generator/)
     Stale --> Built: update (keeps vibedevbox:previous)
@@ -71,15 +74,46 @@ stateDiagram-v2
 
 Source: `box/vibedevbox-host`.
 
-## 3. Generating a project
+## 3. What `init` does with a path
 
 ```mermaid
 flowchart TD
-    A["vibedevbox new NAME --database ..."] --> B{"Name valid?<br/>a-z 0-9 _, ≤50, not reserved"}
+    A["vibedevbox init PATH"] --> I["Inspect: files only<br/>(generator/lib/classify.rb)"]
+    I --> S{"State"}
+    S -- "missing or empty" --> CR["Creation<br/>(section 4)"]
+    S -- "files, no agent setup" --> IN["Initialization"]
+    S -- "AGENTS.md, .claude/, .cursor/ ..." --> MI["Migration"]
+    S -- ".saasdevbox.yml" --> UP["Update"]
+    S -- ".vibedevbox.yml or our files" --> RV["Recovery, or Verification<br/>when nothing is missing"]
+    S -- "generated project" --> VG["Verification, no changes"]
+    S -- "only .git" --> Q{"--as, or Gum choice"}
+    Q --> CR
+    Q --> IN
+    S -- "both configs · killed creation ·<br/>no parent · not a directory" --> STOP["Stop with the evidence"]
+    IN & MI & UP & RV --> CTX["Context: Gum, --answers, or defaults<br/>(existing .vibedevbox.yml wins)"]
+    CTX --> PL["Plan: create missing · append or rename<br/>only with consent · link skills · baseline report"]
+    PL --> DR{"--dry-run?"}
+    DR -- yes --> OUT["Print the plan; write nothing"]
+    DR -- no --> AP{"Approved?<br/>(Gum in a terminal)"}
+    AP -- no --> NONE["Exit 130; nothing written"]
+    AP -- yes --> W["Apply inside the repository only;<br/>.vibedevbox.yml last"]
+    W --> V["Verify: plan again, nothing missing"]
+    V --> R["Report: what was kept and why, what to commit"]
+```
+
+A run that stops halfway is finished by running init again: it adds only what is missing. See [decision 0025](../decisions/0025-one-init-command.md) and, for migration, [0026](../decisions/0026-migrating-agent-projects.md).
+
+Source: `generator/bin/vibedevbox` (`run_init`), `generator/lib/classify.rb`, `generator/lib/init.rb`, `generator/lib/baseline.rb`.
+
+## 4. Creating a project
+
+```mermaid
+flowchart TD
+    A["vibedevbox init PATH --database ...<br/>(PATH missing or empty)"] --> B{"Name (directory) valid?<br/>a-z 0-9 _, ≤50, not reserved"}
     B -- no --> X1["Refuse"]
     B -- yes --> C{"Tools present?<br/>rails flutter dart git vibedevbox-db"}
     C -- no --> X2["Refuse: run inside the box"]
-    C -- yes --> D{"Destination exists?"}
+    C -- yes --> D{"Destination exists<br/>and is not empty?"}
     D -- yes --> X3["Refuse"]
     D -- no --> E["Start the database server<br/>claim NAME_development and NAME_test<br/>by creating them, with a run token"]
     E --> F["rails new api --api<br/>(mailer, jobs, storage, cable... skipped)"]
@@ -89,17 +123,18 @@ flowchart TD
     I --> J["flutter pub add the Dart packages"]
     J --> K["dart fix, format,<br/>record golden images"]
     K --> L["Copy templates: AGENTS.md, .constitution/,<br/>skills, subagents, docs/, script/, CI"]
-    L --> M["git init, no commit"]
-    M --> N["Print the next steps"]
+    L --> M["git init, no commit<br/>remove .vibedevbox-incomplete"]
+    M --> V["Verify: classifies as a<br/>complete generated project"]
+    V --> N["Print the next steps"]
 
-    E & F & G & H & I & J & K & L -. "failure or Ctrl+C" .-> Z["Print the log<br/>remove only the directory and<br/>databases this run created"]
+    E & F & G & H & I & J & K & L -. "failure or Ctrl+C" .-> Z["Print the log<br/>remove only the databases and files<br/>this run created"]
 ```
 
 Libraries are added with each ecosystem's own CLI, never by editing `Gemfile` or `pubspec.yaml` by hand ([decision 0010](../decisions/0010-dependencies-by-official-cli.md)).
 
-Source: `generator/bin/vibedevbox` (`create`, `generate`, `claim_databases`).
+Source: `generator/bin/vibedevbox` (`create`, `generate`, `claim_databases`, `verify_created`).
 
-## 4. A generated project at run time
+## 5. A generated project at run time
 
 ```mermaid
 flowchart LR
@@ -113,18 +148,18 @@ flowchart LR
     OAS[["api/openapi/v1.yml<br/>the contract"]]
 
     APP -- "HTTP JSON" --> API
-    BR -.-> WEB
-    WEB -. "HTTP JSON" .-> API
+    BR --> WEB
+    WEB -- "HTTP JSON" --> API
     API --> DB
     API -. "generated from request specs" .-> OAS
     APP -. "fake API checked against" .-> OAS
 ```
 
-`script/dev` starts the database server and the API and then opens the app. On exit it stops only what it started. `script/e2e` runs the client against the live API. The web client is planned ([stack.md](stack.md#web-go-templ-htmx-alpine-tailwind-planned)).
+`script/dev` starts the database server and the API and then opens the app. On exit it stops only what it started. `script/e2e` runs the client against the live API. The web client exists when the project was created with `--web`; the pilot runs it against the live API ([stack.md](stack.md#web-go-templ-htmx-alpine-tailwind)).
 
 Source: `generator/templates/root/script/dev`, `generator/templates/root/.constitution/ARCHITECTURE.md`.
 
-## 5. How an agent thinks
+## 6. How an agent thinks
 
 This is the path the constitution lays out for every task in a generated project. The agent reads a file only when the task needs it.
 
@@ -157,7 +192,7 @@ flowchart TD
 
 Two layers do the deciding. **Skill routing** picks the method, and **paranoid routing** sets how much proof the work needs ([constitution.md](constitution.md)). Whether models actually follow this has been tried only in a small trial ([evidence](../evidence/2026-12-09-skill-routing-trial.md)).
 
-## 6. Paranoid routing
+## 7. Paranoid routing
 
 ```mermaid
 flowchart TD
@@ -181,7 +216,7 @@ flowchart TD
 
 Source: `generator/templates/root/.constitution/PARANOID_ROUTING.md`.
 
-## 7. The autonomous loop
+## 8. The autonomous loop
 
 `vibedevbox loop --agent claude|codex "objective"`, run from a generated project.
 
@@ -224,7 +259,7 @@ sequenceDiagram
 
 Source: `box/bin/vibedevbox-loop` (`iterate`, `stage`, `commit`, `PROTECTED`), [decision 0011](../decisions/0011-agent-environment.md).
 
-## 8. Repository CI and release
+## 9. Repository CI and release
 
 CI of this repository (`.github/workflows/ci.yml`), on pull requests and pushes to `master`:
 
@@ -251,7 +286,7 @@ flowchart LR
 
 No image is built or published. The workflows have **not run on GitHub yet**, so runner limits and the branch gate are unmeasured ([decision 0005](../decisions/0005-ci-graph.md)).
 
-## 9. A generated project's CI
+## 10. A generated project's CI
 
 A single job, `ci`, in the generated `.github/workflows/ci.yml`, on GitHub's `ubuntu-24.04` with a PostgreSQL or MariaDB service:
 

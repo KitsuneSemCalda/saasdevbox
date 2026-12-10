@@ -26,15 +26,34 @@ box/vibedevbox-host setup      # builds the image locally and creates the box
 
 The build downloads tools and packages and takes a while. Tools and the Arch snapshot are pinned by version and checksum in `box/Containerfile`.
 
-## 2. Create a project
+## 2. Prepare a project: `init`
+
+`init` takes a path (default: the current directory), looks at what is there and says which operation it will run and why, before anything is written ([decision 0025](../decisions/0025-one-init-command.md)):
+
+| It finds | It does |
+| --- | --- |
+| Nothing, or an empty directory | **Creation**: a Rails API, a Flutter client, optionally a web client, with the notes example |
+| A Git repository without agent instructions | **Initialization**: the method around your code, with a baseline report |
+| A repository with `AGENTS.md`, `CLAUDE.md`, `.cursor/`, `.claude/` and so on | **Migration**: the same, keeping your instructions, skills and subagents, and listing possible conflicts ([decision 0026](../decisions/0026-migrating-agent-projects.md)) |
+| `.saasdevbox.yml` (set up before the rename) | **Update**: adds what is missing; renames it to `.vibedevbox.yml` only with consent |
+| `.vibedevbox.yml` | **Verification**, or **recovery** of the files that are missing |
+| A project it generated | **Verification**, without changes |
+| An empty repository, both configuration files, or a creation that was killed | Stops, shows the evidence and asks you to decide |
 
 ```sh
-box/vibedevbox-host new shop --dir "$HOME/Projects" --database postgresql
+cd ~/Projects/my-service
+vibedevbox-host init --dry-run        # the plan only
+vibedevbox-host init                  # in a terminal: questions, the plan, then your approval
+
+cd ~/Projects
+vibedevbox-host init shop --database postgresql --web
 ```
 
-In a terminal it first asks, with Gum, about the product: what it does, for whom, customers, business model, where it will operate, the personal data it expects, other requirements, then the database and the optional platforms. The answers go to `docs/product/context.md` and prefill parts of the PRD and TRD; `AGENTS.md` points to them without changing its rules ([decision 0018](../decisions/0018-project-questionnaire.md)). `--answers FILE` gives them as YAML, `--no-input` skips them, and without a terminal nothing is asked.
+`vibedevbox-host init` runs `vibedevbox init` in the box in the current directory; in the box, run `vibedevbox init` itself. When it creates a project, it first asks about the product with Gum (what it does, for whom, customers, business model, where it operates, the personal data it expects, other requirements, then the database and the optional platforms). The answers go to `docs/product/context.md` ([decision 0018](../decisions/0018-project-questionnaire.md)). For an existing repository it asks about the project instead: description, kind, architecture, the checks that verify a change, the files agents must not change, confidentiality, approved agents and logins ([decision 0019](../decisions/0019-init-existing-projects.md)). `--answers FILE` gives the answers as YAML, `--no-input` skips them, and without a terminal nothing is asked.
 
-Options: `--database postgresql|mysql` (mysql is MariaDB), `--android`, `--windows`, `--web`, `--answers FILE`, `--no-input`, `--verbose`. The generator runs `rails new` and `flutter create`, adds the notes example, and runs `git init` without committing. It refuses names that already exist as a directory or a database, and on failure removes only what it created.
+It never replaces a file. Changing one that exists (a section appended to `AGENTS.md` or `CLAUDE.md`, the rename) needs `modify_existing: true` in the answers file; without it, init keeps the file and says so. It does not run your checks (that would execute the project's code outside a sandbox); `vibedevbox loop` runs them in its jail before an agent starts. If init stops halfway, run it again: it adds only what is missing, and it writes `.vibedevbox.yml` last. For an existing repository, review what it wrote, including the baseline report in `.knowledge-library/research/`, and commit it: agents see only committed files.
+
+Creation options: `--database postgresql|mysql` (mysql is MariaDB), `--android`, `--windows`, `--web`, `--verbose`. The project name is the directory's name. Creation runs `rails new` and `flutter create`, adds the notes example and runs `git init` without committing. It refuses a name whose databases exist, and on failure removes only what it created. `vibedevbox new NAME --dir DIR` and `vibedevbox-host new NAME` still work and create `DIR/NAME`.
 
 ## 3. Run it
 
@@ -70,7 +89,7 @@ Two ways:
 | --- | --- | --- |
 | Linux desktop | default | Exercised on one host |
 | AppImage | `script/appimage` | May not run on distributions older than the box |
-| Android | `vibedevbox new NAME --android`, then `vibedevbox-host android` (you accept Google's terms) and `vibedevbox-host emulator start` | Debug build and notes flow on one emulator; no device, release or signing |
+| Android | `vibedevbox init PATH --android`, then `vibedevbox-host android` (you accept Google's terms) and `vibedevbox-host emulator start` | Debug build and notes flow on one emulator; no device, release or signing |
 | Windows | `--windows` adds a CI job that builds it on a GitHub runner | The box cannot build it; not run |
 | iOS | `vibedevbox-host ios` (isim) or `xcross` | Third-party; neither has been shown to run the generated app |
 
@@ -80,9 +99,11 @@ Two ways:
 | --- | --- |
 | Rebuild and recreate, keeping `vibedevbox:previous` | `vibedevbox-host update` |
 | Delete the box and images, keeping databases | `vibedevbox-host remove` |
-| Delete everything including databases | `rm -r ~/.local/share/vibedevbox/home` |
+| Delete everything including databases | `rm -r ~/.local/share/vibedevbox/home` (`saasdevbox` for a box made before the rename) |
 
-`enter`, `run`, `new` and `doctor` warn when the box does not match your checkout; run `update` then. Settings live in `~/.config/vibedevbox/config`; extra packages go in `~/.config/vibedevbox/extra.Containerfile`. Details: [box/README.md](../../box/README.md).
+`enter`, `run`, `init`, `new` and `doctor` warn when the box does not match your checkout; run `update` then. Settings live in `~/.config/vibedevbox/config`; extra packages go in `~/.config/vibedevbox/extra.Containerfile`. Details: [box/README.md](../../box/README.md).
+
+A box set up as **SaaSDevBox** keeps its names: `vibedevbox-host` finds `~/.config/saasdevbox` and `~/.local/share/saasdevbox/home`, uses the box `saasdevbox` and its home as they are, and `doctor` reports it as `legacy`. `update` rebuilds that box with the new commands; the old command names still work and print a notice. Nothing is moved; [decision 0024](../decisions/0024-vibedevbox-rename.md) shows how to move it by hand if you want the new names.
 
 ## Safety notes
 
