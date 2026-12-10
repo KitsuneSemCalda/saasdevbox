@@ -74,9 +74,14 @@ for database in ${DATABASES:-postgresql mysql}; do
   name=shop_${database}_$$ # unique, so an earlier run's databases do not collide
   web=() # one project also gets the web client
   [ "$database" = postgresql ] && web=(--web)
-  vibedevbox new "$name" --dir "$work" --database "$database" "${web[@]}"
+  vibedevbox init "$work/$name" --database "$database" "${web[@]}"
   names+=("$database:$name")
   cd "$work/$name"
+
+  # init on what it created verifies it and changes nothing.
+  before=$(find . -path ./.git -prune -o -print | LC_ALL=C sort | sha256sum)
+  vibedevbox init . | grep -q 'Nothing to change'
+  [ "$(find . -path ./.git -prune -o -print | LC_ALL=C sort | sha256sum)" = "$before" ]
 
   # A fresh repository with nothing committed, and nothing generated that should not be tracked.
   [ -d .git ] && ! git rev-parse -q --verify HEAD >/dev/null
