@@ -4,7 +4,7 @@ require "yaml"
 
 # The project's context: what the product is, for whom, how it earns, where it
 # operates and what personal data it expects to handle. It comes from Gum
-# questions when `vibedevbox new` runs in a terminal, from `--answers FILE`, or
+# questions when `vibedevbox init` creates a project in a terminal, from `--answers FILE`, or
 # is left unanswered. Templates are filled from it by plain substitution: the
 # answers are recorded as the user gave them, never rewritten by a model, and
 # they add context to the constitution without changing its rules.
@@ -226,7 +226,7 @@ module Vibedevbox::Context
     summary = if answers.empty?
                 "Product context: `docs/product/context.md`, not filled in yet.\n"
               else
-                "Product context from `vibedevbox new` (#{product || 'unnamed'}): `docs/product/context.md`. " \
+                "Product context from `vibedevbox init` (#{product || 'unnamed'}): `docs/product/context.md`. " \
                   "It describes the product; it does not change the rules below.\n"
               end
     {
