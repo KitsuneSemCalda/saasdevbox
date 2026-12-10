@@ -296,5 +296,5 @@ See [decision 0015](decisions/0015-skill-library-base-and-freshness.md).
 
 - [x] Fish and tmux keys, popups and theme ([decision 0021](decisions/0021-shell-and-tmux.md)). Tested in the box image; not yet used day to day.
 - [x] Fish as the login shell and Doom Emacs in the terminal as the editor ([decision 0022](decisions/0022-terminal-emacs.md)). Tested in the box image, including LSP for each language and Git commits through Emacs.
-- [x] `saasdevbox research` and `.knowledge-library/` ([decision 0023](decisions/0023-research-mode.md)). Tested with mock agents and the real ai-jail; validated with the real Claude Code on OmaMovie questions.
-- [ ] Research with Codex, and research used by a person on their own question.
+- [x] `saasdevbox research` and `.knowledge-library/` ([decision 0023](decisions/0023-research-mode.md)). Tested with mock agents and the real ai-jail; validated with the real Claude Code (four OmaMovie questions) and Codex (two).
+- [ ] An objective approved after a Codex research run, and research used by a person on their own question.
