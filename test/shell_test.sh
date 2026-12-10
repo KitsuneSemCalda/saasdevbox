@@ -66,4 +66,41 @@ bash -lc 'tmux new-session -d -s shelltest'
 check "tmux socket is in the box home" "$HOME/.saasdevbox/tmux" "$(bash -lc 'tmux display -p "#{socket_path}"' | sed 's|/tmux-[0-9]*/default$||')"
 check "tmux panes run fish" /usr/bin/fish "$(bash -lc 'tmux show -gv default-shell')"
 bash -lc 'tmux kill-server'
+
+# Fish: abbreviations, keys and the user's own files.
+check "git and file abbreviations" "git status -sb|eza -l --git --group-directories-first" "$(interactive 'abbr --show | string match -rq "abbr -a -- gs .git status -sb." ; and echo -n "git status -sb|"; abbr --show | string match -rq "abbr -a -- ll .eza -l"; and echo eza -l --git --group-directories-first')"
+check "... expands to cd ../../" "cd ../../" "$(interactive 'saasdevbox_dotdot ...')"
+check "Ctrl+G picks a project" "bind ctrl-g saasdevbox_project" "$(interactive 'echo (bind ctrl-g)[1]')"
+check "Ctrl+F still accepts the suggestion" "bind --preset ctrl-f forward-char" "$(interactive 'bind ctrl-f')"
+check "fzf follows the terminal's colors" yes "$(interactive 'string match -q "*prompt:cyan*" -- $FZF_DEFAULT_OPTS; and echo yes')"
+check "your FZF_DEFAULT_OPTS wins" "--height=10" "$(FZF_DEFAULT_OPTS=--height=10 fish -ic 'echo $FZF_DEFAULT_OPTS' </dev/null 2>/dev/null | tail -n 1)"
+mkdir -p "$HOME/.config/fish/conf.d"
+echo 'abbr -a g "echo mine"' >"$HOME/.config/fish/conf.d/saasdevbox-abbr.fish"
+check "a file of the same name in your conf.d replaces the box's" "1 echo mine" \
+  "$(interactive 'abbr --list | string match -q gs; echo -n $status" "; abbr --show | string match -r "echo mine"')"
+rm -r "$HOME/.config/fish"
+
+# Projects and tmux.
+mkdir -p "$work/projects/shop/.git" "$work/projects/deep/x/node_modules/y/.git"
+git init -q "$work/projects/my.lib"
+export SAASDEVBOX_PROJECTS=$work/projects
+check "projects: repositories, not dependencies" "$work/projects/my.lib $work/projects/shop" "$(saasdevbox-projects | paste -sd' ')"
+tm() { bash -lc "tmux $*"; }
+tm new-session -d -s main -x 120 -y 30
+check "tmux loads the box files without errors" "" "$(tm show-messages | grep -i error || true)"
+check "windows count from 1" 1 "$(tm display -p -t main "'#{window_index}'")"
+check "prefix S opens the session picker" yes "$(tm list-keys -T prefix S | grep -q saasdevbox-session && echo yes)"
+check "prefix R reloads" "" "$(tm source-file /etc/tmux.conf 2>&1)"
+script -qfc "bash -lc 'tmux attach -t main'" /dev/null >/dev/null 2>&1 &
+for _ in 1 2 3 4 5 6 7 8 9 10; do [ "$(tm list-clients | wc -l)" = 1 ] && break; sleep 0.5; done
+tm send-keys -t main saasdevbox-session Enter; sleep 2
+tm send-keys -t main my.lib; sleep 1; tm send-keys -t main Enter; sleep 2
+check "a project becomes a session in its directory" "my_lib $work/projects/my.lib" "$(tm list-sessions -F "'#S #{session_path}'" | grep my_lib)"
+check "and the client switches to it" my_lib "$(tm list-clients -F "'#{client_session}'")"
+tm kill-server
+echo 'set -g status-style bg=red' >"$HOME/.tmux.conf"
+tm new-session -d -s mine
+check "your ~/.tmux.conf wins" "bg=red" "$(tm show -gv status-style)"
+tm kill-server
+rm "$HOME/.tmux.conf"
 exit $fail

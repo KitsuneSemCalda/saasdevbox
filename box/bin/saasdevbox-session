@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# tmux's session picker (prefix S): a running session, or a repository from
+# saasdevbox-projects, which gets a session named after it in its directory.
+set -euo pipefail
+[ -n "${TMUX:-}" ] || { echo "saasdevbox-session: run it inside tmux (prefix S)" >&2; exit 2; }
+choice=$({ tmux list-sessions -F 'session  #{session_name}'; saasdevbox-projects 2>/dev/null | sed 's/^/project  /'; } |
+  fzf --prompt 'session> ' --height=100% --border=none) || exit 0
+kind=${choice%%  *} value=${choice#*  }
+if [ "$kind" = project ]; then
+  # tmux does not accept . or : in a session name.
+  name=$(basename "$value" | tr '.:' '__')
+  tmux has-session -t "=$name" 2>/dev/null || tmux new-session -d -s "$name" -c "$value"
+  value=$name
+fi
+tmux switch-client -t "=$value"
