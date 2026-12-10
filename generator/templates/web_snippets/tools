@@ -1,7 +1,7 @@
 
 ## Web client (Go)
 
-Only with `--web`. `vibedevbox new` adds Templ and chromedp with `go get` and the tools with `go get -tool`, so `go.mod` pins each version and `go.sum` checks it. Go, golangci-lint and the Tailwind CSS binary come from `web/mise.toml`, with a checksum each in `web/mise.lock`. There is no npm: htmx, Alpine.js and axe-core are files listed in `web/vendor.txt` with a version, a URL and a sha256, and `tool/vendor` downloads and checks them. Like the gems and packages, nobody reviewed the module versions your project received.
+Only with `--web`. `vibedevbox init` adds Templ and chromedp with `go get` and the tools with `go get -tool`, so `go.mod` pins each version and `go.sum` checks it. Go, golangci-lint and the Tailwind CSS binary come from `web/mise.toml`, with a checksum each in `web/mise.lock`. There is no npm: htmx, Alpine.js and axe-core are files listed in `web/vendor.txt` with a version, a URL and a sha256, and `tool/vendor` downloads and checks them. Like the gems and packages, nobody reviewed the module versions your project received.
 
 To update a module: `go get MODULE@VERSION`, `go mod tidy`, `tool/checks`, then review the `go.sum` diff. To update a script: change its line in `vendor.txt` with the sha256 from its release, run `tool/vendor`, then `tool/checks`. `vendor.txt` carries a review date; `tool/checks` fails after it, so that someone looks for newer releases.
 

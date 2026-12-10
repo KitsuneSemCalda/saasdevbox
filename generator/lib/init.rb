@@ -4,6 +4,8 @@ require "fileutils"
 require "json"
 require "yaml"
 require_relative "context"
+require_relative "classify"
+require_relative "baseline"
 
 # `vibedevbox init`: adds the engineering method (constitution, skills, subagents,
 # agent rules and a loop configuration) to an existing repository, around its own
@@ -134,13 +136,22 @@ module Vibedevbox::Init
 
   # --- Answers ------------------------------------------------------------------
 
+  # An existing configuration wins over what detection suggests: files it recovers
+  # must agree with what the developer already approved.
   def defaults(root, detected)
-    {
+    base = {
       "project" => File.basename(root), "description" => "", "kind" => "other", "architecture" => "",
       "checks" => detected[:checks], "protected" => detected[:protected], "confidentiality" => "proprietary",
       "agents" => [], "auth" => %w[box key], "memory" => false, "check_hosts" => [], "constraints" => "",
       "personal_data" => false, "modify_existing" => false
     }
+    base.merge(existing_config(root).slice(*%w[project checks protected agents auth memory check_hosts]))
+  end
+
+  def existing_config(root)
+    text = read(root, CONFIG) || read(root, LEGACY_CONFIG)
+    data = text && (YAML.safe_load(text) rescue nil)
+    data.is_a?(Hash) ? data : {}
   end
 
   LIST_KEYS = %w[checks protected agents auth check_hosts].freeze
@@ -230,9 +241,12 @@ module Vibedevbox::Init
 
   # --- The plan -------------------------------------------------------------------
 
-  Action = Struct.new(:kind, :path, :content, :reason) # kind: :create, :append, :keep
+  # kind: :create, :append, :rename (content is the old path), :skill, :link
+  # (content is the link's target) or :keep. Only :append and :rename touch an
+  # existing file, and only with the developer's consent.
+  Action = Struct.new(:kind, :path, :content, :reason)
 
-  def plan(root, answers, detected)
+  def plan(root, answers, detected, state = nil)
     actions = []
     create = lambda do |path, content|
       actions << (exists?(root, path) ? Action.new(:keep, path, nil, "exists; left as it is") : Action.new(:create, path, content))
@@ -240,7 +254,12 @@ module Vibedevbox::Init
     subs = substitutions(root, answers, detected)
     render = ->(text) { text.gsub(Regexp.union(subs.keys), subs) }
 
-    create.call(CONFIG, config(answers))
+    if exists?(root, LEGACY_CONFIG) && !exists?(root, CONFIG)
+      actions << consented(answers, Action.new(:rename, CONFIG, LEGACY_CONFIG),
+                           "#{LEGACY_CONFIG} is its name before the rename; the loop still reads it")
+    else
+      create.call(CONFIG, config(answers))
+    end
     GENERIC.each do |name|
       text = File.read(File.join(TEMPLATES, "root", ".constitution", "#{name}.md")).gsub("__NAME__", answers["project"])
       text = only_present_skills(text, skills(answers, detected)) if name == "SKILL_ROUTING"
@@ -279,10 +298,22 @@ module Vibedevbox::Init
     end
     skills(answers, detected).each do |skill|
       actions << (exists?(root, ".agents/skills/#{skill}") ? Action.new(:keep, ".agents/skills/#{skill}/", nil, "a skill of that name exists") : Action.new(:skill, ".agents/skills/#{skill}/", skill))
-      actions << Action.new(:link, ".claude/skills/#{skill}", skill) unless exists?(root, ".claude/skills/#{skill}")
+      actions << Action.new(:link, ".claude/skills/#{skill}", "../../.agents/skills/#{skill}") unless exists?(root, ".claude/skills/#{skill}")
+    end
+    # The project's own skills, made visible to the agent that does not see them yet.
+    Vibedevbox::Baseline.skills(root).each do |skill|
+      other = { ".claude/skills" => ".agents/skills", ".agents/skills" => ".claude/skills" }[File.dirname(skill[:path])]
+      next if other.nil? || exists?(root, "#{other}/#{skill[:name]}")
+
+      actions << Action.new(:link, "#{other}/#{skill[:name]}", "../../#{skill[:path]}")
+    end
+    if state && %i[initialize migrate].include?(state.name)
+      create.call(baseline_path, Vibedevbox::Baseline.report(root, detected, answers, state))
     end
     actions
   end
+
+  def baseline_path = ".knowledge-library/research/#{Date.today.iso8601}-baseline.md"
 
   def consented(answers, action, why)
     answers["modify_existing"] ? action : Action.new(:keep, action.path, nil, "#{why}; not changed (see below)")
@@ -345,10 +376,15 @@ module Vibedevbox::Init
 
   def describe(actions)
     skills = actions.select { |a| a.kind == :skill }.map(&:content)
-    lines = actions.reject { |a| %i[skill link].include?(a.kind) }.map do |a|
+    # Links to the skills init adds are summed up with them; links that make the
+    # project's own skills visible to the other agent are listed.
+    ours = skills.map { |skill| "../../.agents/skills/#{skill}" }
+    lines = actions.reject { |a| a.kind == :skill || (a.kind == :link && ours.include?(a.content)) }.map do |a|
       case a.kind
       when :create then "  create  #{a.path}"
       when :append then "  append  #{a.path} (a marked section at the end)"
+      when :rename then "  rename  #{a.content} to #{a.path} (content unchanged)"
+      when :link then "  link    #{a.path} -> #{a.content}"
       else "  keep    #{a.path}: #{a.reason}"
       end
     end
@@ -356,21 +392,27 @@ module Vibedevbox::Init
     lines.join("\n")
   end
 
+  def changes?(actions) = actions.any? { |a| a.kind != :keep }
+
+  # Creates only what does not exist, appends only behind a marker and renames
+  # only with consent, so a run that stops halfway is finished by running again.
+  # The configuration is written last: the loop refuses a repository without it.
   def apply(root, actions)
-    actions.each do |a|
+    actions.sort_by { |a| [CONFIG].include?(a.path) ? 1 : 0 }.each do |a|
+      next if a.kind == :keep
+
       full = File.join(root, a.path)
+      inside!(root, full)
+      FileUtils.mkdir_p(File.dirname(full))
       case a.kind
-      when :create
-        FileUtils.mkdir_p(File.dirname(full))
-        File.open(full, File::WRONLY | File::CREAT | File::EXCL) { |file| file.write(a.content) }
-      when :append
-        File.open(full, "a") { |file| file.write(a.content) }
-      when :skill
-        FileUtils.mkdir_p(File.dirname(full))
-        FileUtils.cp_r(File.join(TEMPLATES, "root", ".agents", "skills", a.content), full.chomp("/"))
-      when :link
-        FileUtils.mkdir_p(File.dirname(full))
-        File.symlink(File.join("..", "..", ".agents", "skills", a.content), full)
+      when :create then File.open(full, File::WRONLY | File::CREAT | File::EXCL) { |file| file.write(a.content) }
+      when :append then File.open(full, "a") { |file| file.write(a.content) }
+      when :rename
+        raise Invalid, "#{a.path} appeared while init ran; nothing was renamed" if exists?(root, a.path)
+
+        File.rename(File.join(root, a.content), full)
+      when :skill then FileUtils.cp_r(File.join(TEMPLATES, "root", ".agents", "skills", a.content), full.chomp("/"))
+      when :link then File.symlink(a.content, full)
       end
     end
     notice = File.join(TEMPLATES, "root", ".agents", "skills", "NOTICE.md")
@@ -378,40 +420,86 @@ module Vibedevbox::Init
     FileUtils.cp(notice, target) if File.directory?(File.dirname(target)) && !File.exist?(target)
   end
 
-  def run(directory, answers_file:, no_input:, interactive:)
-    root = File.realpath(directory)
-    if %w[.constitution api app].all? { |part| File.directory?(File.join(root, part)) } && !exists?(root, CONFIG)
-      raise Invalid, "#{root} was generated by `vibedevbox new`; it already has all of this"
-    end
+  # A directory of the repository may be a link to somewhere else (.agents to a
+  # shared folder); init writes only inside the repository.
+  def inside!(root, full)
+    dir = File.dirname(full)
+    dir = File.dirname(dir) until File.exist?(dir)
+    return if "#{File.realpath(dir)}/".start_with?("#{File.realpath(root)}/")
+
+    raise Invalid, "#{full.delete_prefix("#{root}/")} would be written outside the repository (through #{dir}); nothing more was written"
+  end
+
+  def git_root!(root)
     git = IO.popen(["git", "-C", root, "rev-parse", "--show-toplevel"], err: File::NULL, &:read).strip
     raise Invalid, "#{root} is not a Git repository: run `git init` first" if git.empty?
     raise Invalid, "run it at the repository's root: #{git}" unless File.realpath(git) == root
+  end
 
+  # Inspect, classify (done by the caller), collect context, plan, approve,
+  # apply, verify, report. +state+ is a Vibedevbox::Classify::State.
+  def run(directory, state, answers_file:, no_input:, interactive:, dry_run: false)
+    root = File.realpath(directory)
+    git_root!(root)
     detected = detect(root)
     base = defaults(root, detected)
+    asking = interactive && !no_input && !answers_file && !dry_run
     answers = if answers_file then from_file(answers_file, base)
-              elsif interactive && !no_input then ask(root, base, detected)
+              elsif asking && %i[initialize migrate].include?(state.name) then ask(root, base, detected)
               else validate({}, base, "defaults")
               end
-    actions = plan(root, answers, detected)
-    puts "Plan for #{root}:", describe(actions)
-    if interactive && !no_input && !answers_file
-      exit(130) unless gum_yes?("Write these files?", true)
+    actions = plan(root, answers, detected, state)
+    operation = state.name == :configured ? (changes?(actions) ? "Recovery" : "Verification") : state.operation
+    puts "#{operation} of #{root}:", describe(actions)
+    return puts("\nDry run: nothing was written.") if dry_run
+    unless changes?(actions)
+      puts "", "Nothing to change: the setup is complete.", report(answers, actions, verify: false)
+      return
     end
+    exit(130) if asking && !gum_yes?("Write these files?", true)
+
     apply(root, actions)
+    left = plan(root, answers, detected).select { |a| %i[create skill link].include?(a.kind) }
+    raise Invalid, "verification failed: still missing #{left.map(&:path).join(', ')}" unless left.empty?
+
     puts "", report(answers, actions)
   end
 
-  def report(answers, actions)
+  # A generated project has its setup from the templates; init does not redo it.
+  # It checks the parts the loop and research rely on and names what is left from
+  # before the rename, without changing anything.
+  GENERATED = %w[AGENTS.md CLAUDE.md .constitution/PRINCIPLES.md .constitution/SKILL_ROUTING.md .constitution/LOOP.md
+                 .constitution/RESEARCH.md .knowledge-library/README.md .agents/skills .claude/agents .codex/agents
+                 api/bin/checks app/tool/checks].freeze
+
+  def verify_generated(root)
+    missing = GENERATED.reject { |path| exists?(root, path) }
+    legacy = %w[AGENTS.md README.md script/dev script/e2e api/config/database.yml].select do |path|
+      (read(root, path) || "").include?("saasdevbox")
+    end
+    puts "Verification of #{root}:"
+    GENERATED.each { |path| puts "  #{missing.include?(path) ? 'missing' : 'ok     '} #{path}" }
+    unless legacy.empty?
+      puts "", "Generated before the rename to VibeDevBox: #{legacy.join(', ')} name saasdevbox. They keep working " \
+               "(the old commands and ~/.saasdevbox remain; decision 0024). Nothing was changed."
+    end
+    return puts("", "Nothing to change: the parts research and the loop use are in place.") if missing.empty?
+
+    raise Invalid, "missing in a generated project: #{missing.join(', ')}. init does not regenerate them: restore " \
+                   "them from Git (git checkout -- PATH) or copy them from a new project"
+  end
+
+  def report(answers, actions, verify: true)
     notes = []
+    notes << "Verified: every planned file is in place." if verify
     kept = actions.select { |a| a.kind == :keep && a.reason.include?("not changed") }
     unless kept.empty?
-      notes << "Not changed without your consent: #{kept.map(&:path).join(', ')}. To add the VibeDevBox section, " \
-               "run again with modify_existing: true in an answers file, or copy it from AGENTS.md of a new project."
+      notes << "Not changed without your consent: #{kept.map(&:path).join(', ')}. To change them, run again with " \
+               "modify_existing: true in an answers file, or make the change by hand."
     end
     notes << "No verification command: add `checks` to #{CONFIG} before using `vibedevbox loop`." if answers["checks"].empty?
     notes << "No AI agent approved: add `agents` to #{CONFIG} before using `vibedevbox loop`." if answers["agents"].empty?
-    notes << "Review the new files and commit them: the loop's agents only see committed files."
+    notes << "Review the new files and commit them: the loop's agents only see committed files." if verify
     notes.join("\n")
   end
 end

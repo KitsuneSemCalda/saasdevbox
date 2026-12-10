@@ -9,6 +9,7 @@ require "shellwords"
 require "tempfile"
 require_relative "../lib/context"
 require_relative "../lib/init"
+require_relative "../lib/classify"
 
 TEMPLATES = File.expand_path("../templates", __dir__)
 # Libraries the official tools add to a new project, which also pick the versions.
@@ -38,31 +39,41 @@ WEB_TOOLS = %w[
 # A gem release younger than this is not picked. `pub` has no such option.
 COOLDOWN_DAYS = 7
 VERSION = "0.1.0"
-USAGE = "Usage: vibedevbox new NAME [options]\n       vibedevbox init [DIR] [--answers FILE] [--no-input]\n       vibedevbox loop|research --agent claude|codex [options] [TEXT]"
+USAGE = "Usage: vibedevbox init [PATH] [options]\n       vibedevbox research --agent claude|codex [options] [QUESTION]\n" \
+        "       vibedevbox loop --agent claude|codex [options] [OBJECTIVE]"
 DESCRIPTION = <<~TEXT
-  Creates a Rails API (api/) and a Flutter Linux desktop client (app/) with a
-  synthetic "notes" example, in a new directory called NAME. Run inside the box.
-  --web adds a web client (web/): Go, Templ, htmx, Alpine.js and Tailwind CSS.
+  VibeDevBox prepares a project for agent-assisted engineering (init), produces
+  verifiable knowledge about it (research) and turns approved objectives into
+  verified changes (loop). Run it inside the box.
 
-  In a terminal with gum, it first asks about the product (purpose, customers,
-  business model, places, personal data) and the platforms, and records the
-  answers in docs/product/context.md. --answers FILE gives them as YAML instead;
-  --no-input asks nothing. Without a terminal it never asks.
+  init looks at PATH (default: the current directory) and says what it found
+  and why before it changes anything:
 
-  init adds the agent setup (constitution, skills, subagents, AGENTS.md, and
-  .vibedevbox.yml for `vibedevbox loop`) to an existing Git repository, keeping
-  its architecture, tools and files: nothing is replaced, and an existing
-  AGENTS.md or CLAUDE.md gets a section only with your consent.
+    does not exist, or empty  creation: a Rails API (api/), a Flutter client (app/)
+                              and optionally a web client (web/), with a notes example
+    a repository of your own  initialization: constitution, skills, subagents,
+                              knowledge library and .vibedevbox.yml around your code
+    one with agent setup      migration: the same, keeping your instructions, skills
+    (AGENTS.md, .claude/...)  and subagents, and a baseline report of what it found
+    set up before the rename  update: .saasdevbox.yml becomes .vibedevbox.yml
+    set up already            verification, or recovery of the files that are missing
 
-  NAME: a-z, 0-9 and _, starting with a letter, at most 50 characters. Names
-  reserved by Dart, Ruby, Rails or the example are refused.
+  It never replaces a file. Changing an existing one (a section in AGENTS.md or
+  CLAUDE.md, the rename) needs modify_existing: true in --answers. In a terminal
+  with gum it asks questions and for your approval; --no-input or no terminal
+  asks nothing and changes no existing file. --dry-run shows the plan only.
 
-  `vibedevbox loop --help` explains autonomous agent runs in a generated project.
+  The project name for creation is the directory's name: a-z, 0-9 and _,
+  starting with a letter, at most 50 characters, and not reserved by Dart, Ruby,
+  Rails or the example.
+
+  `vibedevbox loop --help` explains research and the loop. `new NAME --dir DIR`
+  still works and runs init on DIR/NAME.
 
   Examples:
-    vibedevbox new shop --dir ~/Projects
-    vibedevbox new blog --database mysql
-    vibedevbox new shop --web
+    vibedevbox init ~/Projects/shop --web
+    vibedevbox init --dry-run
+    vibedevbox init ~/Projects/blog --database mysql --answers product.yml
 TEXT
 # Dart reserved words, plus names that collide with Dart packages, Rails or the example.
 RESERVED = %w[
@@ -379,7 +390,13 @@ def next_steps(project)
   TEXT
 end
 
-def create(name, parent, database, android:, windows:, web:, verbose:, answers: {})
+# Entries allowed in a directory that creation fills: none, or the .git of an
+# empty repository when the developer chose creation for it.
+def fillable?(project, keep)
+  !File.symlink?(project) && File.directory?(project) && (Dir.children(project) - keep).empty?
+end
+
+def create(name, parent, database, android:, windows:, web:, verbose:, answers: {}, keep: [])
   check_name(name)
   raise Failure, "unknown database #{database.inspect}: use #{DATABASES.keys.join(' or ')}" unless DATABASES.key?(database)
 
@@ -387,8 +404,11 @@ def create(name, parent, database, android:, windows:, web:, verbose:, answers: 
   raise Failure, "parent directory does not exist: #{parent}" unless File.directory?(parent)
 
   project = File.expand_path(name, parent)
-  raise Failure, "destination already exists: #{project}" if File.exist?(project) || File.symlink?(project)
+  existed = File.exist?(project) || File.symlink?(project)
+  raise Failure, "destination already exists: #{project}" if existed && !fillable?(project, keep)
 
+  before = existed ? Dir.children(project) : []
+  incomplete = File.join(project, Vibedevbox::Classify::INCOMPLETE)
   report = Reporter.new(name, verbose: verbose)
   claimed = []
   made = done = false
@@ -396,16 +416,23 @@ def create(name, parent, database, android:, windows:, web:, verbose:, answers: 
     report.step "Starting #{database} and creating the databases"
     report.run parent, "vibedevbox-db", "start", database
     claim_databases(report, parent, name, database, claimed)
-    begin
-      Dir.mkdir(project) # Fails if anything is already there, so nothing existing is touched.
-    rescue Errno::EEXIST
-      raise Failure, "destination already exists: #{project}"
+    if existed
+      raise Failure, "#{project} changed while init ran; nothing was written" unless fillable?(project, keep)
+    else
+      begin
+        Dir.mkdir(project) # Fails if anything is already there, so nothing existing is touched.
+      rescue Errno::EEXIST
+        raise Failure, "destination already exists: #{project}"
+      end
     end
     made = true
+    # Removed at the end; left only if the run is killed before it can clean up.
+    File.write(incomplete, "vibedevbox init started creating this project on #{Time.now} and did not finish.\n")
     generate(report, name, project, database, android: android, windows: windows, web: web, answers: answers)
+    File.delete(incomplete)
     done = true
   ensure
-    # Only removes what this run created: its databases and its directory.
+    # Only removes what this run created: its databases and its files.
     unless done
       report.dump unless verbose
       claimed.each do |db, token|
@@ -413,15 +440,42 @@ def create(name, parent, database, android:, windows:, web:, verbose:, answers: 
 
         warn "Left database #{db} in place: it is not the one this run created, or it could not be dropped."
       end
-      if made
+      if made && existed
+        (Dir.children(project) - before).each { |entry| FileUtils.rm_rf(File.join(project, entry)) }
+        warn "Removed what this run added to #{project}"
+      elsif made
         FileUtils.rm_rf(project)
         warn "Removed the incomplete project #{project}"
       end
       warn "Full log: #{report.path}"
     end
   end
+  verify_created(project)
   puts next_steps(project)
   puts "\nFull log: #{report.path}"
+end
+
+# The result must classify as a generated project with its setup in place.
+def verify_created(project)
+  state = Vibedevbox::Classify.call(project)
+  missing = %w[AGENTS.md CLAUDE.md .constitution/LOOP.md .constitution/RESEARCH.md .knowledge-library/README.md
+               .agents/skills .claude/agents .git api app].reject { |path| Vibedevbox::Classify.present?(project, path) }
+  return puts("\nVerified: #{project} is a complete generated project.") if state.name == :generated && missing.empty?
+
+  raise Failure, "verification failed for #{project}: #{state.operation}; missing #{missing.join(', ')}"
+end
+
+def describe_create(project, name, database, android:, windows:, web:)
+  platforms = ["linux", ("android" if android), ("windows" if windows)].compact.join(", ")
+  [
+    "Creation of #{project}:",
+    "  start   the #{database} server and create the databases #{database_names(name).join(' and ')}",
+    "  create  #{File.join(project, 'api')}: Rails API with the notes example (rails new, gems pinned)",
+    "  create  #{File.join(project, 'app')}: Flutter client for #{platforms}",
+    ("  create  #{File.join(project, 'web')}: Go, Templ, htmx, Alpine.js and Tailwind CSS client" if web),
+    "  create  AGENTS.md, CLAUDE.md, .constitution/, .agents/skills/, .claude/, .codex/, .knowledge-library/, docs/, script/, CI",
+    "  run     git init (nothing is committed)"
+  ].compact.join("\n")
 end
 
 # The loop belongs to the box, which has the sandbox it needs. `exec` takes the
@@ -437,24 +491,86 @@ if %w[loop research].include?(ARGV.first)
   end
 end
 
-parent = Dir.pwd
-database = "postgresql"
-verbose = false
-android = false
-windows = false
-web = false
-answers_file = nil
-no_input = false
-parser = OptionParser.new("#{USAGE}\n\n#{DESCRIPTION}\nOptions:") do |options|
-  options.version = VERSION
-  options.on("--dir PARENT", "Directory that will contain the project (default: current)") { |v| parent = v }
-  options.on("--database NAME", "postgresql (default) or mysql (MariaDB)") { |v| database = v }
-  options.on("--android", "Also create the Android app (building it needs vibedevbox-android-setup)") { android = true }
-  options.on("--windows", "Also create the Windows app; CI builds it (it is not built or run in the box)") { windows = true }
-  options.on("--web", "Also create the web client (web/): Go, Templ, htmx, Alpine.js, Tailwind CSS") { web = true }
-  options.on("--answers FILE", "Answers to the product questions, as YAML (see docs/product/context.md)") { |v| answers_file = v }
-  options.on("--no-input", "Ask nothing, even in a terminal") { no_input = true }
-  options.on("--verbose", "Show the output of every command") { verbose = true }
+# What init does with the state Classify reports. Anything that needs a decision
+# stops with the evidence, before anything is written.
+def run_init(path, options)
+  state = Vibedevbox::Classify.call(path)
+  if state.ambiguous?
+    choice = options[:as]&.to_sym
+    if choice.nil? && options[:interactive] && !options[:no_input]
+      labels = state.choices.to_h { |name| [name.to_s, Vibedevbox::Classify::OPERATIONS.fetch(name)] }
+      puts "#{path}:", state.evidence.map { |line| "  #{line}" }
+      choice = Vibedevbox::Context.gum_choose("What should init do here?", labels).first.to_sym
+    end
+    unless state.choices.include?(choice)
+      raise Vibedevbox::Init::Invalid, "#{path} needs a decision:\n#{state.evidence.map { |l| "  #{l}" }.join("\n")}\n" \
+                                       "Run again with one of: #{state.choices.map { |c| "--as #{c}" }.join(', ')}"
+    end
+    state = Vibedevbox::Classify.state(choice, state.evidence + ["the developer chose #{choice}"])
+  elsif options[:as]
+    raise Vibedevbox::Init::Invalid, "--as is for a directory that needs a decision; #{path} is clear: #{state.operation} " \
+                                     "(#{state.evidence.first})"
+  end
+  puts "#{state.operation}: #{state.evidence.join('; ')}"
+  stack_given = options.values_at(:database_given, :android, :windows, :web).any?
+  if stack_given && state.name != :create
+    raise Vibedevbox::Init::Invalid, "--database, --android, --windows and --web choose what creation generates; " \
+                                     "#{path} is not created but #{state.operation.downcase}"
+  end
+
+  case state.name
+  # An empty repository the developer chose to fill keeps its .git.
+  when :create then init_create(path, options, keep: File.directory?(path) ? Dir.children(path) & [".git"] : [])
+  when :missing_parent, :not_a_directory, :conflict
+    raise Vibedevbox::Init::Invalid, state.evidence.join("; ")
+  when :interrupted
+    raise Vibedevbox::Init::Invalid, "#{state.evidence.first}. Nothing was changed. If nothing in it is yours, remove the " \
+                                     "directory and its databases (vibedevbox-db drop ENGINE NAME_development, also _test), " \
+                                     "then run init again"
+  when :generated then Vibedevbox::Init.verify_generated(File.realpath(path))
+  else
+    Vibedevbox::Init.run(path, state, answers_file: options[:answers_file], no_input: options[:no_input],
+                                      interactive: options[:interactive], dry_run: options[:dry_run])
+  end
+end
+
+def init_create(path, options, keep: [])
+  name = File.basename(path)
+  parent = File.dirname(path)
+  check_name(name)
+  stack = options.slice(:database, :android, :windows, :web)
+  answers = {}
+  asking = options[:interactive] && !options[:no_input] && !options[:answers_file] && !options[:dry_run]
+  if options[:answers_file]
+    answers = Vibedevbox::Context.from_file(options[:answers_file])
+  elsif asking
+    answers, stack = Vibedevbox::Context.ask(name, stack)
+  end
+  puts describe_create(path, name, stack[:database], android: stack[:android], windows: stack[:windows], web: stack[:web])
+  return puts("\nDry run: nothing was created.") if options[:dry_run]
+  raise Interrupt if asking && !Vibedevbox::Init.gum_yes?("Create it?", true)
+
+  create(name, parent, stack[:database], android: stack[:android], windows: stack[:windows], web: stack[:web],
+                                         verbose: options[:verbose], answers: answers, keep: keep)
+end
+
+options = { database: "postgresql", android: false, windows: false, web: false, verbose: false, no_input: false,
+            dry_run: false }
+parent = nil
+parser = OptionParser.new("#{USAGE}\n\n#{DESCRIPTION}\nOptions:") do |o|
+  o.version = VERSION
+  o.on("--dry-run", "Show what init found and would do; write nothing") { options[:dry_run] = true }
+  o.on("--answers FILE", "Answers as YAML: product questions when creating, project questions otherwise") { |v| options[:answers_file] = v }
+  o.on("--no-input", "Ask nothing, even in a terminal") { options[:no_input] = true }
+  o.on("--as OPERATION", "When the directory needs a decision: create or initialize") { |v| options[:as] = v }
+  o.separator ""
+  o.separator "When init creates a project:"
+  o.on("--database NAME", "postgresql (default) or mysql (MariaDB)") { |v| options[:database] = v; options[:database_given] = true }
+  o.on("--android", "Also create the Android app (building it needs vibedevbox-android-setup)") { options[:android] = true }
+  o.on("--windows", "Also create the Windows app; CI builds it (it is not built or run in the box)") { options[:windows] = true }
+  o.on("--web", "Also create the web client (web/): Go, Templ, htmx, Alpine.js, Tailwind CSS") { options[:web] = true }
+  o.on("--verbose", "Show the output of every command") { options[:verbose] = true }
+  o.on("--dir PARENT", "Only with the old `new NAME`: the directory that will contain it") { |v| parent = v }
 end
 begin
   if ARGV.empty?
@@ -462,27 +578,27 @@ begin
     exit
   end
   arguments = parser.parse(ARGV)
-  if arguments.first == "init" && arguments.length <= 2
-    interactive = $stdin.tty? && $stdout.tty? && executable?("gum")
-    Vibedevbox::Init.run(arguments[1] || ".", answers_file: answers_file, no_input: no_input, interactive: interactive)
-    exit
-  end
-  raise Failure, "#{USAGE} (see vibedevbox --help)" unless arguments.length == 2 && arguments.first == "new"
+  options[:interactive] = $stdin.tty? && $stdout.tty? && executable?("gum")
+  case arguments.first
+  when "init"
+    raise Failure, "#{USAGE} (see vibedevbox --help)" unless arguments.length <= 2
+    raise Failure, "--dir belongs to `new NAME`; give init the path itself: vibedevbox init PATH" if parent
 
-  name = arguments.last
-  answers = {}
-  if answers_file
-    answers = Vibedevbox::Context.from_file(answers_file)
-  elsif !no_input && $stdin.tty? && $stdout.tty? && executable?("gum")
-    # Checked first, so that nobody answers questions for a project that cannot be created.
-    check_name(name)
-    destination = File.expand_path(name, parent)
-    raise Failure, "destination already exists: #{destination}" if File.exist?(destination) || File.symlink?(destination)
+    run_init(File.expand_path(arguments[1] || "."), options)
+  when "new"
+    # Kept from before init created projects (decision 0025): the same refusals as then.
+    raise Failure, "#{USAGE} (see vibedevbox --help)" unless arguments.length == 2
 
-    answers, stack = Vibedevbox::Context.ask(name, { database: database, android: android, windows: windows, web: web })
-    database, android, windows, web = stack.values_at(:database, :android, :windows, :web)
+    warn "vibedevbox: `new NAME` is now `init PATH`; `new` will be removed in a later release."
+    path = File.expand_path(arguments[1], parent || Dir.pwd)
+    check_name(arguments[1])
+    raise Failure, "destination already exists: #{path}" if File.exist?(path) || File.symlink?(path)
+    raise Failure, "parent directory does not exist: #{File.dirname(path)}" unless File.directory?(File.dirname(path))
+
+    run_init(path, options)
+  else
+    raise Failure, "#{USAGE} (see vibedevbox --help)"
   end
-  create(name, parent, database, android: android, windows: windows, web: web, verbose: verbose, answers: answers)
 rescue Vibedevbox::Context::Invalid, Vibedevbox::Init::Invalid => e
   warn "vibedevbox: #{e.message}"
   exit 2

@@ -1,6 +1,6 @@
 # Project context
 
-Status: Draft. Answers given to `vibedevbox new` when __NAME__ was generated, recorded as written and not reviewed. They describe the product; they do not change `AGENTS.md` or `.constitution/`, and they are not requirements until `prd.md` and `trd.md` say so.
+Status: Draft. Answers given to `vibedevbox init` when __NAME__ was generated, recorded as written and not reviewed. They describe the product; they do not change `AGENTS.md` or `.constitution/`, and they are not requirements until `prd.md` and `trd.md` say so.
 
 Update when: the product, its customers, its business model, where it operates or the personal data it handles changes. A `[FILL IN]` is unanswered, not decided.
 

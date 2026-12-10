@@ -82,4 +82,4 @@ The secret scan matches known patterns only. `bundler-audit` covers Ruby gems; D
 
 ## Updating
 
-`vibedevbox new` only creates the initial project. There is no tested way to re-apply newer templates to an existing project without overwriting your changes, so treat the generated files as yours and port template changes by hand.
+`vibedevbox init` only creates the initial project; run on it later, it checks the setup the loop and research use and changes nothing. There is no tested way to re-apply newer templates to an existing project without overwriting your changes, so treat the generated files as yours and port template changes by hand.
