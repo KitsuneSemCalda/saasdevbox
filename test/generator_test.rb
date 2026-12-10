@@ -368,6 +368,7 @@ class GeneratorTest < Minitest::Test
         choose:Which*) printf 'account\ncontent\n' ;;
         choose:Database) echo mysql ;;
         choose:Also*) printf 'android\nweb\n' ;;
+        "choose:What should init do here?") echo initialize ;;
       esac
     SH
   end
@@ -728,15 +729,19 @@ class GeneratorTest < Minitest::Test
   def test_cancelling_init_in_a_terminal_writes_nothing
     repo = legacy_repo
     before = tree(repo)
-    stub_gum(File.join(@root, "gum.log"), exit_on: "Project name")
+    log = File.join(@root, "gum.log")
+    stub_gum(log, exit_on: "Project")
     output, status = cli_in_terminal("init", repo)
     assert_equal 130, status.exitstatus, output
+    assert_includes File.read(log), "Project name", "cancelled somewhere else"
     assert_equal before, tree(repo)
 
     stub_working_tools
-    stub_gum(File.join(@root, "gum.log"), exit_on: "Create it")
+    stub_gum(log, exit_on: "Create")
     output, status = cli_in_terminal("init", File.join(@parent, "shop"))
     assert_equal 130, status.exitstatus, output
+    assert_includes File.read(log), "confirm -- Create it?", "cancelled somewhere else"
+    assert_includes output, "Creation of", "the plan was not shown before the approval"
     refute File.exist?(File.join(@parent, "shop"))
     refute File.exist?(database_log), "a database was touched"
   end
@@ -764,6 +769,18 @@ class GeneratorTest < Minitest::Test
     assert status.success?, output
     assert File.file?(File.join(empty, "AGENTS.md"))
     assert File.directory?(File.join(empty, ".git"))
+  end
+
+  def test_in_a_terminal_init_asks_which_operation_when_the_evidence_fits_two
+    repo = git_repo("emptyrepo", {})
+    log = File.join(@root, "gum.log")
+    stub_gum(log, exit_on: "Project")
+    output, status = cli_in_terminal("init", repo)
+    assert_equal 130, status.exitstatus, output
+    assert_includes File.read(log), "What should init do here?"
+    assert_includes output, "Initialization: only .git is here"
+    assert_includes File.read(log), "Project name", "the chosen operation did not go on to its questions"
+    assert_equal [".git"], Dir.children(repo), "a cancelled run wrote files"
   end
 
   def test_init_stops_with_evidence_on_what_it_must_not_decide
