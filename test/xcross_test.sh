@@ -18,7 +18,7 @@ check() { # description, expected exit, expected output pattern, command...
 setup=$bin/saasdevbox-xcross-setup
 
 check "an argument is refused" 2 "usage:" "$setup" --now
-check "a failed download installs nothing" 37 "Could not open" env SAASDEVBOX_XCROSS_URL="file://$tmp/none.tar.gz" "$setup"
+check "a failed download installs nothing" 37 "curl: (37)" env SAASDEVBOX_XCROSS_URL="file://$tmp/none.tar.gz" "$setup"
 echo "not xcross" >"$tmp/bad.tar.gz"
 check "a download with another checksum is refused" 1 "does not match the pinned checksum" env SAASDEVBOX_XCROSS_URL="file://$tmp/bad.tar.gz" "$setup"
 check "and nothing is left behind" 0 "^$" ls -A "$HOME/.local/lib/saasdevbox"
