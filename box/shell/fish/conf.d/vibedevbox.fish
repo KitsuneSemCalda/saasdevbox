@@ -22,6 +22,12 @@ if status is-login
         set -gx VIBEDEVBOX_STATE $HOME/.saasdevbox
     end
     set -gx TMUX_TMPDIR $VIBEDEVBOX_STATE/tmux
+    # The host's Git settings, read-only, through a file of the box home (see profile.sh).
+    set -gx GIT_CONFIG_GLOBAL $HOME/.config/vibedevbox/gitconfig
+    if not test -e $GIT_CONFIG_GLOBAL
+        mkdir -p (path dirname $GIT_CONFIG_GLOBAL)
+        printf '[include]\n\tpath = ~/.config/git/config\n\tpath = ~/.gitconfig\n' >$GIT_CONFIG_GLOBAL
+    end
     mkdir -p -m 700 $TMUX_TMPDIR
     string match -q -- "$TMUX_TMPDIR/*" "$TMUX"; or set -e TMUX TMUX_PANE
 end

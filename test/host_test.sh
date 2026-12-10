@@ -11,7 +11,7 @@ fakehome="$tmp/home"; mkdir -p "$fakehome/.config/vibedevbox"
 conf="$fakehome/.config/vibedevbox"
 fail=0
 
-for tool in bash env tr sort tail seq uname dirname readlink awk cat mktemp rm mkdir id grep head cp sleep find sha256sum cut xargs; do ln -s "$(command -v "$tool")" "$bin/$tool"; done
+for tool in bash env tr sort tail seq uname dirname readlink awk cat mktemp rm mkdir id grep head cp sleep find sha256sum cut xargs ls; do ln -s "$(command -v "$tool")" "$bin/$tool"; done
 stub() { printf '#!/bin/bash\n%s\n' "$2" >"$bin/$1"; chmod +x "$bin/$1"; }
 stub df 'printf "Filesystem 1K-blocks Used Available Use%% Mounted\nx 1 1 ${FREE_KB:-99999999} 1%% /\n"'
 stub podman 'echo "podman $*" >>"$CALLS"
@@ -112,6 +112,24 @@ done
 check "setup gives the box user fish" 0 "Done" bash "$script" setup
 grep -qx 'additional_flags="--env SHELL=/bin/fish"' "$log.manifest" || { echo "FAIL the manifest does not set the box shell"; fail=1; }
 grep -qx "init_hooks=\"chsh -s /bin/fish $(id -un)\"" "$log.manifest" || { echo "FAIL the manifest does not make fish the login shell"; fail=1; }
+
+# The host's Git, SSH, netrc and gh logins: read-only into the box home, never over the box's own.
+boxhome=$fakehome/.local/share/vibedevbox/home
+mkdir -p "$fakehome/.ssh" "$fakehome/.config/gh" "$fakehome/.config/git" "$boxhome/.ssh" "$boxhome/.config"
+echo key >"$fakehome/.ssh/id_ed25519"; echo hosts >"$fakehome/.config/gh/hosts.yml"
+echo "machine github.com login me password secret-canary" >"$fakehome/.netrc"; echo "[user]" >"$fakehome/.config/git/config"
+echo "the box's own" >"$boxhome/.netrc"
+check "setup notes a box login it does not cover" 0 "box home has its own ~/.netrc" bash "$script" setup
+for path in .ssh .config/gh .config/git; do
+  grep -qx "volume=\"$fakehome/$path:$boxhome/$path:ro\"" "$log.manifest" || { echo "FAIL ~/$path is not mounted read-only"; cat "$log.manifest"; fail=1; }
+done
+grep -q '\.netrc' "$log.manifest" && { echo "FAIL the host's .netrc covers the box's own"; fail=1; }
+grep -q '\.gitconfig' "$log.manifest" && { echo "FAIL a .gitconfig the host lacks is mounted"; fail=1; }
+grep -q secret-canary "$log.manifest" && { echo "FAIL a login's content reached the manifest"; fail=1; }
+: >"$boxhome/.netrc"
+check "an empty mount point left by an earlier box is mounted again" 0 "Done" bash "$script" setup
+grep -qx "volume=\"$fakehome/.netrc:$boxhome/.netrc:ro\"" "$log.manifest" || { echo "FAIL .netrc after an earlier box"; fail=1; }
+rm -rf "$fakehome/.ssh" "$fakehome/.config/gh" "$fakehome/.config/git" "$fakehome/.netrc" "$boxhome"
 check "xcross is unpacked in the box" 0 "distrobox enter vibedevbox -- bash -lc .* vibedevbox-xcross-setup" env BOX_EXISTS=1 bash "$script" xcross
 check "ios installs isim in the box" 0 "distrobox enter vibedevbox -- bash -lc .* vibedevbox-ios-setup" env BOX_EXISTS=1 bash "$script" ios
 check "emulator passes --ios on" 0 "vibedevbox-emulator start --ios" env BOX_EXISTS=1 bash "$script" emulator start --ios
