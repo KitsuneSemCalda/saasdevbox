@@ -10,6 +10,7 @@ if status is-login
     set -gx GEM_HOME $HOME/.gems/ruby-4.0
     set -gx PATH (bash -lc 'printf %s "$PATH"' | string split :)
     set -gx CHROME_EXECUTABLE /usr/bin/chromium
+    set -gx GOTOOLCHAIN local
     set -gx TMUX_TMPDIR $HOME/.saasdevbox/tmux
     mkdir -p -m 700 $TMUX_TMPDIR
     string match -q -- "$TMUX_TMPDIR/*" "$TMUX"; or set -e TMUX TMUX_PANE
