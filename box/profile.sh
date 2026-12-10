@@ -4,7 +4,8 @@ unset GEM_HOME GEM_PATH RUBYLIB RUBYOPT BUNDLE_GEMFILE BUNDLE_PATH BUNDLE_APP_CO
 # Same for database settings: the box uses its own servers.
 unset PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE DATABASE_URL DB_HOST DB_PASSWORD TEST_DATABASE
 export GEM_HOME="$HOME/.gems/ruby-4.0"
-export PATH="$GEM_HOME/bin:/opt/flutter/bin:/usr/local/bin:$PATH"
+export PATH="$GEM_HOME/bin:/opt/flutter/bin:/usr/local/go/bin:$HOME/go/bin:/usr/local/bin:$PATH"
+export GOTOOLCHAIN=local
 export CHROME_EXECUTABLE=/usr/bin/chromium
 # The box shares /tmp with the host: without its own socket directory, `tmux` here
 # would talk to the host's server and open panes outside the box.

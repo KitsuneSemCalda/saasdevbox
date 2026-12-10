@@ -16,10 +16,10 @@ for tool in fish starship zoxide fzf rg fd bat eza jq yq delta lazygit tmux mise
 done
 
 # A login fish gets the same environment as a login bash, and drops host settings.
-vars='printf "%s\n" "$GEM_HOME" "$CHROME_EXECUTABLE" "$TMUX_TMPDIR" "${DATABASE_URL-}"'
+vars='printf "%s\n" "$GEM_HOME" "$CHROME_EXECUTABLE" "$TMUX_TMPDIR" "$GOTOOLCHAIN" "${DATABASE_URL-}"'
 check "fish and bash login environments match" \
   "$(DATABASE_URL=host bash -lc "$vars")" \
-  "$(DATABASE_URL=host fish -lc 'printf "%s\n" "$GEM_HOME" "$CHROME_EXECUTABLE" "$TMUX_TMPDIR" "$DATABASE_URL"')"
+  "$(DATABASE_URL=host fish -lc 'printf "%s\n" "$GEM_HOME" "$CHROME_EXECUTABLE" "$TMUX_TMPDIR" "$GOTOOLCHAIN" "$DATABASE_URL"')"
 check "gems come first in fish's PATH" "$HOME/.gems/ruby-4.0/bin" "$(fish -lc 'echo $PATH[1]')"
 
 # fish prints its own terminal queries; keep the last line.

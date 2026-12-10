@@ -7,6 +7,8 @@ ARG RUBY_SHA256=1537f7a6003c436546ecab6b48b6e7725a9af2328f45a8af7f42f41c5df90ab8
 ARG RAILS_VERSION=8.1.4.1
 ARG FLUTTER_VERSION=3.50.2
 ARG FLUTTER_SHA256=7a625ddf6a3370342e36e9a8b81092150f02455457ba81a17286e1ad0fd71462
+ARG GO_VERSION=1.27.5
+ARG GO_SHA256=174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91
 
 # Arch is a rolling release: packages come from one dated Arch Linux Archive
 # snapshot. Move the date and the base image digest together.
@@ -39,6 +41,12 @@ RUN curl -fsSL -o /tmp/flutter.tar.xz "https://storage.googleapis.com/flutter_in
     && git config --system --add safe.directory /opt/flutter \
     && /opt/flutter/bin/flutter precache --linux \
     && chmod -R a+rwX /opt/flutter
+
+# Go for web/ (`saasdevbox new --web`), from the official release. GOTOOLCHAIN=local
+# keeps `go` from downloading another toolchain when a go.mod asks for one.
+RUN curl -fsSL -o /tmp/go.tar.gz "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz" \
+    && echo "${GO_SHA256}  /tmp/go.tar.gz" | sha256sum -c - \
+    && tar -xzf /tmp/go.tar.gz -C /usr/local && rm /tmp/go.tar.gz
 
 # Android (build tools only: the SDK and its licenses are left to the user,
 # see saasdevbox-android-setup, which asks first), AppImage packaging and Proton-GE.
@@ -90,6 +98,9 @@ RUN pacman -S --noconfirm --needed libxkbfile libbsd && pacman -Scc --noconfirm
 RUN pacman -S --noconfirm --needed \
       fish starship zoxide fzf ripgrep fd bat eza jq go-yq git-delta lazygit tmux mise \
     && pacman -Scc --noconfirm
+# Gum asks the product questions of `saasdevbox new` in a terminal; without it,
+# or without a terminal, the generator asks nothing.
+RUN pacman -S --noconfirm --needed gum && pacman -Scc --noconfirm
 COPY box/shell/saasdevbox.fish /etc/fish/conf.d/saasdevbox.fish
 COPY box/shell/completions/ /usr/share/fish/vendor_completions.d/
 COPY box/shell/starship.toml /etc/saasdevbox/starship.toml
@@ -97,7 +108,7 @@ COPY box/shell/tmux.conf /etc/tmux.conf
 
 COPY box/bin/ /usr/local/bin/
 COPY box/profile.sh /etc/profile.d/saasdevbox.sh
-ENV PATH=/opt/flutter/bin:$PATH
+ENV PATH=/opt/flutter/bin:/usr/local/go/bin:$PATH GOTOOLCHAIN=local
 
 # Kept last so that generator changes do not rebuild the toolchain.
 COPY generator /opt/saasdevbox
