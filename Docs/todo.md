@@ -291,3 +291,10 @@ See [decision 0015](decisions/0015-skill-library-base-and-freshness.md).
 - [x] Questions from the agent to the developer in the loop ([decision 0020](decisions/0020-loop-questions.md)). Validated with the real Claude Code; Codex hit the account's usage limit.
 - [ ] Codex question round with a real login, and a decision with options from a real agent.
 - [ ] `init` on Python, Rust or Node repositories (toolchains not in the box), on a monorepo, and by a person on their own project.
+
+## Terminal environment and research mode (requested 2026-12-10)
+
+- [x] Fish and tmux keys, popups and theme ([decision 0021](decisions/0021-shell-and-tmux.md)). Tested in the box image; not yet used day to day.
+- [x] Fish as the login shell and Doom Emacs in the terminal as the editor ([decision 0022](decisions/0022-terminal-emacs.md)). Tested in the box image, including LSP for each language and Git commits through Emacs.
+- [x] `saasdevbox research` and `.knowledge-library/` ([decision 0023](decisions/0023-research-mode.md)). Tested with mock agents and the real ai-jail; validated with the real Claude Code on OmaMovie questions.
+- [ ] Research with Codex, and research used by a person on their own question.
