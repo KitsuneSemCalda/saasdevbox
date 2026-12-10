@@ -1,0 +1,5 @@
+notes_templ.go
+static/*.js
+static/app.css
+testdata/axe.min.js
+cover*.out

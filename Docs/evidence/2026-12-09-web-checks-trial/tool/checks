@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Every check of web/, in order; stops at the first failure. MIN_COVERAGE=0 skips the gate.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+step() { printf '==> %s\n' "$*"; }
+
+step "Modules: go.sum matches and nothing is missing or unused"
+go mod verify
+go mod tidy -diff
+
+step "Vendored scripts match their checksums"
+(cd static && sha256sum --quiet -c SHA256SUMS)
+(cd testdata && sha256sum --quiet -c SHA256SUMS)
+
+step "Generated files are current (templ generate, tailwindcss)"
+before=$(sha256sum ./*_templ.go static/app.css)
+templ generate >/dev/null
+tailwindcss -i input.css -o static/app.css --minify 2>/dev/null
+[ "$before" = "$(sha256sum ./*_templ.go static/app.css)" ] || { echo "run templ generate and tailwindcss, then check again"; exit 1; }
+
+step "Format (templ fmt, gofumpt, goimports)"
+templ fmt -fail . >/dev/null
+golangci-lint fmt --diff ./...
+
+step "Lint (golangci-lint)"
+golangci-lint run ./...
+
+step "Unused code (deadcode)"
+out=$(deadcode -test ./...)
+[ -z "$out" ] || { echo "$out"; exit 1; }
+
+step "Tests with the race detector, browser and accessibility (axe-core) included"
+go test -race -tags browser -count=1 -coverprofile=cover.out ./...
+
+step "Coverage of hand-written code (generated *_templ.go and main.go excluded)"
+grep -vE '_templ\.go:|/main\.go:' cover.out > cover.hand.out
+total=$(go tool cover -func=cover.hand.out | awk '/^total:/ {sub("%","",$3); print $3}')
+min=${MIN_COVERAGE:-100}
+awk -v t="$total" -v m="$min" 'BEGIN { exit !(t >= m) }' || { echo "coverage $total% < $min%"; go tool cover -func=cover.hand.out | grep -v '100.0%'; exit 1; }
+
+step "Go advisories (govulncheck)"
+govulncheck ./...
+
+step "Licenses of shipped modules"
+go-licenses check ./... --ignore notesweb --allowed_licenses=MIT,BSD-2-Clause,BSD-3-Clause,Apache-2.0 2>&1
