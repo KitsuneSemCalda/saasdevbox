@@ -109,6 +109,8 @@ Fish is the shell of your user inside the box, so `saasdevbox-host enter` and `d
 | `delta` | Diff viewer: `git diff \| delta`. `git` is not configured to use it |
 | `lazygit`, `tmux` | Git interface and sessions |
 | `mise` | Toolchain manager, activated in Fish |
+| `gum` | Prompts: the questions of `saasdevbox new`, `init` and the loop |
+| `go` | Go for `web/`, from go.dev with a pinned checksum; `GOTOOLCHAIN=local`, so it never downloads another toolchain |
 
 Abbreviations, for a generated project's root: `api-check`, `app-check`, `dev`, `e2e` and `db` (`saasdevbox-db`).
 
@@ -126,6 +128,10 @@ saasdevbox --version
 saasdevbox new shop --dir ~/Projects                    # PostgreSQL
 saasdevbox new blog --dir ~/Projects --database mysql   # MariaDB
 ```
+
+Add `--web` for a web client in `web/` (Go, Templ, htmx, Alpine.js, Tailwind CSS). In a terminal, `new` first asks about the product with `gum`; the answers go to `docs/product/context.md`. `--answers FILE` gives them as YAML, `--no-input` skips them.
+
+For a project that already exists, `saasdevbox init` at its Git root adds the constitution, agent settings and skills without replacing any file, and writes `.saasdevbox.yml` with the checks, approved agents, logins and memory the loop may use ([decision 0019](../Docs/decisions/0019-init-existing-projects.md)).
 
 The generator runs `rails new` and `flutter create`, which need network access, adds the example and runs `git init` without committing. It prints one line per step and keeps the full command output in a log under the temporary directory, whose path it prints; `--verbose` shows the output as it happens, and `saasdevbox --help` lists the naming rules.
 
@@ -159,12 +165,15 @@ Servers listen on Unix sockets in `~/.saasdevbox/run` only, without passwords. T
 
 ```sh
 saasdevbox-agents-setup          # once, in the box: mise installs Claude Code, Codex, ai-jail and ai-memory
-saasdevbox loop login claude     # or codex; uses your own account
 cd shop/api
 saasdevbox loop --agent claude "Add pagination to the notes index"
 ```
 
-`claude` and `codex` are then on `PATH` in Fish for ordinary sessions. `saasdevbox loop` (abbreviations `clprompt` and `coprompt`) is the unattended mode: no permission prompts, inside ai-jail, on a clone of `api/` or `app/`, with commits only after the checks pass and nothing pushed. **ai-jail protects against an agent's mistakes, not against hostile code** ([decision 0011](../Docs/decisions/0011-agent-environment.md)). No authenticated run has been tried yet.
+`claude` and `codex` are then on `PATH` in Fish for ordinary sessions. `saasdevbox loop` (abbreviations `clprompt` and `coprompt`) is the unattended mode: no permission prompts, inside ai-jail, on a clone of `api/` or `app/`, with commits only after the checks pass and nothing pushed. **ai-jail protects against an agent's mistakes, not against hostile code** ([decision 0011](../Docs/decisions/0011-agent-environment.md)). One authenticated run with Claude Code and the host's login passed on 2026-12-09; Codex reached the API and hit the account's usage limit.
+
+**Questions.** An agent that needs you stops an iteration with questions; the loop shows them with `gum`, with the agent's reasons, options, recommendation and evidence, and resumes with your answers. Decisions are recorded in `docs/decisions/`. Answers never loosen the jail, protected files or checks. Without a terminal the loop prints the questions and stops ([decision 0020](../Docs/decisions/0020-loop-questions.md)).
+
+**Login.** If you are logged in to Claude Code or Codex on the host, the loop uses that login: the box sees your home through Distrobox. It takes only the agent's own login from `~/.claude/.credentials.json` (not the MCP tokens kept in the same file) or `~/.codex/auth.json`, gives it to the agent in a private home for the project, and writes a renewed token back to that file. Both agents' refresh tokens work once, so a copy left behind would log the other side out ([decision 0017](../Docs/decisions/0017-host-login-reuse.md)). Without a host login it uses the box's own (`saasdevbox loop login claude` or `codex`), then an API key from the environment (`ANTHROPIC_API_KEY`; `CODEX_API_KEY` or `OPENAI_API_KEY`). `--auth host|box|key` picks one. Not found: a login in the OS keyring or under a non-default `CLAUDE_CONFIG_DIR` or `CODEX_HOME`.
 
 A generated project carries its own skills in `.agents/skills/` (Claude Code sees the same files through `.claude/skills/`) and three subagents, `reviewer`, `researcher` and `verifier` (the last runs on a small model; [decision 0014](../Docs/decisions/0014-verifier-subagent.md)). The agents choose skills themselves; which ones they pick has not been measured yet ([decision 0012](../Docs/decisions/0012-skill-library.md)).
 

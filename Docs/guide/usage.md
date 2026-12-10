@@ -32,7 +32,9 @@ The build downloads tools and packages and takes a while. Tools and the Arch sna
 box/saasdevbox-host new shop --dir "$HOME/Projects" --database postgresql
 ```
 
-Options: `--database postgresql|mysql` (mysql is MariaDB), `--android`, `--windows`, `--verbose`. The generator runs `rails new` and `flutter create`, adds the notes example, and runs `git init` without committing. It refuses names that already exist as a directory or a database, and on failure removes only what it created.
+In a terminal it first asks, with Gum, about the product: what it does, for whom, customers, business model, where it will operate, the personal data it expects, other requirements, then the database and the optional platforms. The answers go to `docs/product/context.md` and prefill parts of the PRD and TRD; `AGENTS.md` points to them without changing its rules ([decision 0018](../decisions/0018-project-questionnaire.md)). `--answers FILE` gives them as YAML, `--no-input` skips them, and without a terminal nothing is asked.
+
+Options: `--database postgresql|mysql` (mysql is MariaDB), `--android`, `--windows`, `--web`, `--answers FILE`, `--no-input`, `--verbose`. The generator runs `rails new` and `flutter create`, adds the notes example, and runs `git init` without committing. It refuses names that already exist as a directory or a database, and on failure removes only what it created.
 
 ## 3. Run it
 
