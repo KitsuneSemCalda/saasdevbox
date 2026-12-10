@@ -25,6 +25,9 @@ check "gems come first in fish's PATH" "$HOME/.gems/ruby-4.0/bin" "$(fish -lc 'e
 # fish prints its own terminal queries; keep the last line.
 interactive() { fish -ic "$1" </dev/null 2>"$work/err" | tail -n 1; }
 check "abbreviations are defined" "5" "$(interactive 'count (abbr --list | string match -r "^(?:api-check|app-check|dev|e2e|db)\$")')"
+check "init abbreviations" "vibedevbox init --dry-run" "$(interactive 'abbr --show | string match -r "vi-plan .*" | string replace -r "^.*vi-plan .(.*).\$" "\$1"')"
+check "completions: init options" "--as --dry-run" "$(fish -c 'complete -C "vibedevbox init --"' | cut -f1 | grep -E '^--(as|dry-run)$' | sort | paste -sd' ')"
+check "the state directory is the new one in a new home" "$HOME/.vibedevbox" "$(bash -lc 'echo $VIBEDEVBOX_STATE')"
 check "interactive start writes no error" "" "$(cat "$work/err")"
 check "the box prompt is the default" /etc/vibedevbox/starship.toml "$(interactive 'echo $STARSHIP_CONFIG')"
 check "mise is activated" fish "$(interactive 'echo $MISE_SHELL')"

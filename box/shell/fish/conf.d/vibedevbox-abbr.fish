@@ -9,6 +9,9 @@ abbr -a web-check 'cd web; and tool/checks'
 abbr -a dev script/dev
 abbr -a e2e script/e2e
 abbr -a db vibedevbox-db
+# The three steps: set a project up, research it, implement in it.
+abbr -a vi-init 'vibedevbox init'
+abbr -a vi-plan 'vibedevbox init --dry-run'
 # Autonomous agents, only through the sandboxed runner: implementation and research.
 abbr -a coprompt 'vibedevbox loop --agent codex'
 abbr -a clprompt 'vibedevbox loop --agent claude'

@@ -56,7 +56,8 @@ Usage: vibedevbox-host COMMAND
   setup             check the host, build the image (about 8.6 GB) and create the box
   enter             open a shell (Fish) in the box
   run -- CMD...     run a command in the box, in the current directory
-  new NAME [opts]   create a project from the host (same options as `vibedevbox new`)
+  init [PATH] [opts] run `vibedevbox init` in the box, in the current directory (see `vibedevbox --help`)
+  new NAME [opts]   create a project in your projects directory (kept from before `init` created projects)
   android           install the Android SDK, emulator and system image in the box (asks first)
   ios               install isim, a third-party iOS simulator (not shown to run Flutter apps)
   xcross            unpack xcross, a third-party tool for a physical iPhone (never run here; AGPL-3.0)
@@ -71,7 +72,7 @@ Settings: ~/.config/vibedevbox/config, one key=value per line, "#" for comments.
   name=vibedevbox          box and image name
   home=~/.local/share/vibedevbox/home   the box's $HOME (caches, databases)
   projects=~/Projects      where `new` puts projects unless you pass --dir
-  database=postgresql      or mysql: the default for `new`
+  database=postgresql      or mysql: the default for `new` (init takes --database)
 
 Extra packages: put a Containerfile at ~/.config/vibedevbox/extra.Containerfile
 that starts with the two lines below; it is built on top of the base image.
@@ -266,6 +267,12 @@ case "${1:-}" in
     require_host
     require_box
     in_box "$@"
+    ;;
+  init)
+    shift
+    require_host
+    require_box
+    in_box vibedevbox init "$@"
     ;;
   new)
     shift

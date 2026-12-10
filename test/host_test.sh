@@ -54,6 +54,7 @@ check "run passes the command through" 0 "distrobox enter vibedevbox -- bash -lc
 check "run without a command" 1 "usage:" env BOX_EXISTS=1 bash "$script" run
 check "run without a box" 1 "setup' first" bash "$script" run -- ls
 
+check "init runs in the box with its arguments" 0 "distrobox enter vibedevbox -- bash -lc exec \"\$@\" bash vibedevbox init shop --dry-run" env BOX_EXISTS=1 bash "$script" init shop --dry-run
 check "new adds default dir and database" 0 "bash vibedevbox new shop --dir $fakehome/Projects --database postgresql" env BOX_EXISTS=1 bash "$script" new shop
 [ -d "$fakehome/Projects" ] || { echo "FAIL projects dir not created"; fail=1; }
 check "new keeps explicit options" 0 "bash vibedevbox new shop --database mysql --dir /x$" env BOX_EXISTS=1 bash "$script" new shop --database mysql --dir /x
