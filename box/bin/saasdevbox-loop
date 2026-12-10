@@ -6,6 +6,7 @@
 # run in a second jail; commits are made here, outside, and nothing is pushed.
 # See Docs/decisions/0011-agent-environment.md.
 require "digest"
+require "etc"
 require "fileutils"
 require "json"
 require "optparse"
@@ -20,7 +21,10 @@ SCOPES = %w[api app].freeze
 # configured by this file. Its rules are always protected from the agent.
 CONFIG = ".saasdevbox.yml"
 REPO = "repo"
-RULES = [CONFIG, "AGENTS.md", "CLAUDE.md", ".constitution", ".agents", ".claude", ".codex"].freeze
+RESEARCH = "research"
+LIBRARY = ".knowledge-library"
+EVIDENCE = "#{LIBRARY}/evidence".freeze
+RULES = [CONFIG, "AGENTS.md", "CLAUDE.md", ".constitution", ".agents", ".claude", ".codex", EVIDENCE].freeze
 MAX_OBJECTIVE = 100_000
 
 # +entry+ is the part of the credential file that is the agent's login: Claude
@@ -76,6 +80,23 @@ SCHEMA = JSON.generate(
   properties: { status: { type: "string", enum: %w[completed continue needs_input needs_authorization blocked] },
                 summary: { type: "string" }, questions: { type: "array", items: QUESTION_SCHEMA } }
 )
+# Research adds a conclusion, experiments for the runner to execute, and proposed
+# implementation objectives.
+CONCLUSIONS = %w[supported refuted inconclusive no_implementation objective].freeze
+RESEARCH_SCHEMA = JSON.generate(
+  type: "object", additionalProperties: false,
+  required: %w[status summary questions conclusion experiments objectives],
+  properties: {
+    status: { type: "string", enum: %w[completed continue needs_input needs_authorization blocked] },
+    summary: { type: "string" }, questions: { type: "array", items: QUESTION_SCHEMA },
+    conclusion: { type: "string", enum: [""] + CONCLUSIONS },
+    experiments: { type: "array", items: { type: "object", additionalProperties: false, required: %w[name command purpose],
+                                           properties: { name: { type: "string" }, command: { type: "string" },
+                                                         purpose: { type: "string" } } } },
+    objectives: { type: "array", items: { type: "string" } }
+  }
+)
+EXPERIMENT_LIMITS = { experiments: 5, minutes: 30, output: 1_000_000, command: 4000 }.freeze
 # Limits on what an agent can put in front of the developer.
 QUESTION_LIMITS = { questions: 5, options: 8, text: 4000, label: 120, evidence: 10 }.freeze
 
@@ -83,6 +104,7 @@ EXITS = { completed: 0, usage: 2, authorization: 3, blocked: 4, no_progress: 5, 
 
 USAGE = <<~TEXT
   Usage: saasdevbox loop --agent claude|codex [options] [OBJECTIVE]
+         saasdevbox research --agent claude|codex [--allow-host HOST]... [QUESTION]
          saasdevbox loop login claude|codex
 
   Login (--auth, default auto: the first that works, in this order):
@@ -95,6 +117,13 @@ USAGE = <<~TEXT
   Runs the agent with no permission prompts inside ai-jail, on a separate clone of
   the committed state of api/ or app/. Without OBJECTIVE, reads it from stdin.
   Verified changes are committed to that clone; nothing is pushed or merged.
+
+  Research (saasdevbox research, .constitution/RESEARCH.md) works on the whole
+  repository and writes only .knowledge-library/: the agent's other changes are
+  discarded. Experiments the agent lists run on a throwaway copy, in the checks'
+  jail, and the runner writes their evidence. --allow-host lets the agent and the
+  experiments reach a host. It ends with your review: conclude, investigate more,
+  or approve an implementation objective for `saasdevbox loop`.
 
   ai-jail protects against an agent's mistakes. It is NOT a boundary against
   hostile code.
@@ -144,7 +173,7 @@ end
 def ancestor?(dir, older, newer) = git(dir, "merge-base", "--is-ancestor", older, newer, check: false).last
 
 # Returns [project root, subsystem]. Never guesses a subsystem.
-def locate(directory, scope)
+def locate(directory, scope, research: false)
   here = File.realpath(directory)
   stop!(:usage, "this is a loop's own clone; run it from your project") if here.start_with?("#{STATE}/")
 
@@ -152,10 +181,14 @@ def locate(directory, scope)
   until %w[.constitution api app].all? { |part| File.directory?(File.join(root, part)) }
     if File.file?(File.join(root, CONFIG))
       stop!(:usage, "a repository set up with `saasdevbox init` has one scope, the whole repository") unless [nil, REPO].include?(scope)
-      return [root, REPO]
+      return [root, research ? RESEARCH : REPO]
     end
     stop!(:usage, "no project here: a generated one (.constitution/, api/ and app/) or one set up with `saasdevbox init`") if root == "/"
     root = File.dirname(root)
+  end
+  if research
+    stop!(:usage, "research covers the whole project; --scope is for the implementation loop") if scope
+    return [root, RESEARCH]
   end
   scope ||= here.delete_prefix("#{root}/").split("/").first
   stop!(:usage, "which subsystem? Run it inside api/ or app/, or pass --scope api|app") unless SCOPES.include?(scope)
@@ -170,7 +203,8 @@ def load_config(root)
   data = YAML.safe_load(text)
   lists = %w[checks protected agents auth check_hosts]
   valid = data.is_a?(Hash) && data["version"] == 1 && lists.all? { |k| data[k].is_a?(Array) && data[k].all?(String) } &&
-          [true, false].include?(data["memory"])
+          [true, false].include?(data["memory"]) &&
+          (data["research_hosts"].nil? || (data["research_hosts"].is_a?(Array) && data["research_hosts"].all?(String)))
   stop!(:usage, "#{CONFIG} is not valid; run `saasdevbox init` again or fix it") unless valid
   stop!(:usage, "#{CONFIG} lists no checks: add the commands that verify a change") if data["checks"].empty?
   data
@@ -280,13 +314,15 @@ end
 
 class Run
   attr_reader :work, :scope, :dir, :scratch, :config
+  attr_accessor :hosts
 
   def initialize(work, scope, scratch, config = nil)
     @work = work
     @scope = scope
-    @dir = scope == REPO ? work : File.join(work, scope)
+    @dir = [REPO, RESEARCH].include?(scope) ? work : File.join(work, scope)
     @scratch = scratch
     @config = config
+    @hosts = []
     @gems = File.join(Dir.home, ".gems")
     @pub = File.join(Dir.home, ".pub-cache")
   end
@@ -310,6 +346,10 @@ class Run
   end
 
   def repo? = scope == REPO
+  def research? = scope == RESEARCH
+  # The whole repository rather than one subsystem.
+  def whole? = repo? || research?
+  def config_of(name) = config && config[name]
 
   def environment
     path = ["#{@gems}/ruby-4.0/bin", "/opt/flutter/bin", *tool_paths, "/usr/local/go/bin", "/usr/local/bin", "/usr/bin"].join(":")
@@ -319,7 +359,7 @@ class Run
   # The tools a repository pins with mise (its mise.toml), already installed:
   # their directories are mapped read-only. Nothing is installed here.
   def tool_paths
-    return [] unless repo? && File.file?(File.join(work, "mise.toml"))
+    return [] unless whole? && File.file?(File.join(work, "mise.toml"))
 
     @tool_paths ||= IO.popen(%w[mise bin-paths], chdir: work, err: File::NULL, &:read).split("\n")
                       .select { |dir| dir.start_with?("#{Dir.home}/") && File.directory?(dir) }
@@ -331,9 +371,9 @@ class Run
   # In a whole repository, its rules are mapped read-only over the writable clone
   # and its .git is hidden behind an empty directory.
   def mounts
-    return repo_mounts + environment if repo?
+    return repo_mounts + environment if whole?
 
-    shared = %w[.constitution .agents .claude .codex AGENTS.md CLAUDE.md README.md docs]
+    shared = %w[.constitution .agents .claude .codex AGENTS.md CLAUDE.md README.md docs .knowledge-library]
     shared << "api/openapi" if scope == "app"
     maps = shared.map { |path| File.join(work, path) }.select { |path| File.exist?(path) }
     maps << @gems if File.directory?(@gems)
@@ -348,6 +388,8 @@ class Run
   def repo_mounts
     empty = File.join(scratch, "empty")
     FileUtils.mkdir_p(empty)
+    # The evidence directory is the runner's: read-only, so it must exist to be mapped.
+    FileUtils.mkdir_p(File.join(work, EVIDENCE))
     rules = RULES.map { |path| File.join(work, path) }.select { |path| File.exist?(path) }
     rules.flat_map { |path| ["--map", path] } + ["--map", "#{empty}:#{File.join(work, '.git')}"] +
       tool_paths.flat_map { |dir| ["--map", dir] } + (File.directory?(@gems) ? ["--map", @gems] : [])
@@ -380,7 +422,7 @@ def baseline(run, log)
 
   puts "==> The project's checks, before any change"
   checks = File.join(run.scratch, "baseline.log")
-  passed = supervise(run.jail(check_hosts(run), check_command(run)), dir: run.dir, env: {}, out: checks, err: checks,
+  passed = supervise(run.jail(check_hosts(run), check_command(run)), dir: run.dir, env: {}, out: checks, err: %i[child out],
                      deadline: Process.clock_gettime(Process::CLOCK_MONOTONIC) + 1800).zero?
   File.open(log, "a") { |file| file.write("baseline checks:\n", File.read(checks)) }
   # What the checks wrote is not the agent's work: the agent starts from the commit.
@@ -395,11 +437,32 @@ end
 
 def check_hosts(run)
   # Brakeman asks RubyGems for its latest release; bundler-audit fetches advisories.
-  hosts = if run.repo? then run.config["check_hosts"]
+  hosts = if run.research? then run.hosts
+          elsif run.repo? then run.config["check_hosts"]
           elsif run.scope == "api" then %w[rubygems.org github.com]
           else []
           end
   hosts.flat_map { |host| ["--allow-host", host] }
+end
+
+def research_prompt(question, failure, answers, notes)
+  text = <<~TEXT
+    You are doing research on the repository, your current directory, as `.constitution/RESEARCH.md` says.
+    Read AGENTS.md and then .constitution/RESEARCH.md before acting; .constitution/LOOP.md says how to ask the developer.
+    Read anything in the repository. Write only in #{LIBRARY}/: the runner discards your other changes, and
+    #{EVIDENCE}/ is the runner's, read-only for you. Do not commit: the runner commits the library.
+    To run an experiment, list it in `experiments`; the runner executes it after this step on a throwaway copy, in
+    a jail, and writes its evidence for your next step. Never report a result you did not see.
+    Finish with the structured status (completed needs a `conclusion`), a short summary, questions ([] unless
+    needs_input), experiments ([] if none) and objectives (implementation objectives you propose; [] if none).
+
+    Research question:
+    #{question}
+  TEXT
+  text += "\nThe research check failed after your last step:\n#{failure}\n" if failure
+  text += "\n#{notes.join("\n")}\n" unless notes.empty?
+  text += "\n#{answers}" if answers
+  text
 end
 
 def prompt(run, objective, failure, answers = nil)
@@ -421,13 +484,15 @@ def prompt(run, objective, failure, answers = nil)
   text
 end
 
+def schema(run) = run.research? ? RESEARCH_SCHEMA : SCHEMA
+
 # Memory is on for generated projects; a repository set up with `init` says.
 def memory?(run) = run.config.nil? || run.config["memory"]
 
 def agent_command(agent, key, run, text, answer)
   unless memory?(run)
     # Without ai-memory, which otherwise adds it, the agent's own flag for running without prompts.
-    return [tool(agent), "--dangerously-skip-permissions", "-p", text, "--output-format", "json", "--json-schema", SCHEMA] if agent == "claude"
+    return [tool(agent), "--dangerously-skip-permissions", "-p", text, "--output-format", "json", "--json-schema", schema(run)] if agent == "claude"
 
     return [tool(agent), "exec", "--dangerously-bypass-approvals-and-sandbox", "--skip-git-repo-check",
             "--dangerously-bypass-hook-trust", "-c", 'project_root_markers=[".constitution"]',
@@ -439,7 +504,7 @@ def agent_command(agent, key, run, text, answer)
   memory = [tool("ai-memory"), "run", "--no-jail", "--yolo", "--require-server", "--no-exit-prompt", "--force-unlock",
             "--workspace", "saasdevbox", "--project", key, "--workstream", run.scope, "--or-new",
             "--executable", tool(agent), agent]
-  return memory + ["-p", text, "--output-format", "json", "--json-schema", SCHEMA] if agent == "claude"
+  return memory + ["-p", text, "--output-format", "json", "--json-schema", schema(run)] if agent == "claude"
 
   # No `--` before the prompt: ai-memory appends its yolo flag at the end, which
   # Codex would then read as a second prompt. The text never starts with a dash.
@@ -487,6 +552,211 @@ def stage(run)
                           "Review them in #{run.work}")
   end
   git(run.work, "write-tree").first
+end
+
+# Research keeps only the library. Whatever else the agent changed is written to
+# the log and undone, and the agent is told.
+def research_stage(run, log)
+  nested = Dir.glob("**/.git", File::FNM_DOTMATCH, base: run.work) - [".git"]
+  stop!(:authorization, "the agent created a Git repository: #{nested.join(', ')}") unless nested.empty?
+
+  outside = ["--", ".", ":(exclude)#{LIBRARY}"]
+  changed = git(run.work, "status", "--porcelain", "-z", "--untracked-files=all", *outside).first.split("\0")
+                                                                                       .map { |line| line[3..] }
+  notes = []
+  unless changed.empty?
+    File.open(log, "a") do |file|
+      file.puts("changes outside #{LIBRARY}, discarded:", changed.join("\n"), git(run.work, "diff", *outside).first)
+    end
+    git(run.work, "checkout", "-q", *outside)
+    git(run.work, "clean", "-q", "-f", "-d", *outside)
+    notes << "Your changes outside #{LIBRARY}/ were discarded: #{changed.first(20).join(', ')}. Keep changes to " \
+             "production code as patches in #{LIBRARY}/experiments/ and apply them in an experiment's command."
+  end
+  git(run.work, "add", "-A", "--", LIBRARY)
+  touched = changed_paths(run.work).select { |path| path.start_with?("#{EVIDENCE}/") }
+  stop!(:authorization, "the agent changed the runner's evidence: #{touched.join(', ')}") unless touched.empty?
+  [git(run.work, "write-tree").first, notes]
+end
+
+def slug(text, fallback) = text.downcase.gsub(/[^a-z0-9]+/, "-")[0, 50].gsub(/\A-+|-+\z/, "").then { |s| s.empty? ? fallback : s }
+
+def machine
+  cpu = File.readlines("/proc/cpuinfo").find { |l| l.start_with?("model name") }.to_s.split(":", 2).last.to_s.strip
+  memory = File.readlines("/proc/meminfo").first.to_s.split(":", 2).last.to_s.strip
+  "#{IO.popen(%w[uname -srm], &:read).strip}; CPU: #{cpu.empty? ? 'unknown' : cpu}, #{Etc.nprocessors} logical; " \
+    "memory: #{memory}; load: #{File.read('/proc/loadavg').split.first(3).join(' ')}"
+end
+
+# Runs what the agent listed, each on a throwaway copy of the clone, in the
+# checks' jail; the runner writes the evidence, so it shows what really ran.
+def run_experiments(run, list, deadline, log)
+  list = Array(list).select { |item| item.is_a?(Hash) && !item["command"].to_s.strip.empty? }
+  if list.size > EXPERIMENT_LIMITS[:experiments]
+    stop!(:authorization, "the agent listed #{list.size} experiments at once, more than #{EXPERIMENT_LIMITS[:experiments]}")
+  end
+  head = git(run.work, "rev-parse", "HEAD").first.strip
+  library = git(run.work, "write-tree").first.strip
+  list.map do |item|
+    name = one_line(item["name"], 80)
+    command = item["command"].to_s[0, EXPERIMENT_LIMITS[:command]]
+    puts "==> Experiment: #{name.empty? ? command.lines.first.strip[0, 60] : name}"
+    copy = File.join(run.scratch, "experiment")
+    FileUtils.rm_rf(copy)
+    system("cp", "-a", "--reflink=auto", run.work, copy) or stop!(:infrastructure, "could not copy the clone")
+    FileUtils.rm_rf(File.join(copy, ".git"))
+    output = File.join(run.scratch, "experiment.out")
+    limit = [deadline, Process.clock_gettime(Process::CLOCK_MONOTONIC) + (EXPERIMENT_LIMITS[:minutes] * 60)].min
+    load = machine
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    code = begin
+      supervise(run.jail(check_hosts(run), ["bash", "-c", command]), dir: copy, env: {}, out: output, err: %i[child out],
+                deadline: limit)
+    rescue Stop => e
+      raise unless e.reason == :limit
+
+      "timed out"
+    end
+    wall = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+    FileUtils.chmod_R("u+rwX", copy, force: true)
+    FileUtils.rm_rf(copy)
+    raw = File.binread(output)
+    shown = raw.byteslice(0, EXPERIMENT_LIMITS[:output]).force_encoding("UTF-8").scrub
+    folder = File.join(run.work, EVIDENCE)
+    FileUtils.mkdir_p(folder)
+    base = "#{Time.now.strftime('%Y-%m-%d')}-#{slug(name, 'experiment')}"
+    file = base
+    file = "#{base}-#{SecureRandom.hex(2)}" while File.exist?(File.join(folder, "#{file}.txt"))
+    File.write(File.join(folder, "#{file}.txt"), <<~TEXT)
+      Evidence recorded by `saasdevbox research`: the runner ran this command and wrote this file; the agent did not.
+      Experiment: #{name}
+      Purpose: #{one_line(item['purpose'], 600)}
+      Date: #{Time.now.strftime('%Y-%m-%dT%H:%M:%S%z')}
+      Command:
+      #{command.gsub(/^/, '    ')}
+      Repository: commit #{head}, research library as tree #{library}, on a throwaway copy
+      Network: #{run.hosts.empty? ? 'none' : "only #{run.hosts.join(', ')}"}
+      Machine: #{load}
+      Exit status: #{code}
+      Wall time: #{format('%.2f', wall)} s
+      Output (stdout and stderr together#{raw.bytesize > shown.bytesize ? ", first #{EXPERIMENT_LIMITS[:output]} of #{raw.bytesize} bytes" : ''}):
+      #{shown}
+    TEXT
+    File.open(log, "a") { |f| f.puts("experiment #{name}: exit #{code}, #{format('%.2f', wall)} s, #{EVIDENCE}/#{file}.txt") }
+    puts "    exit #{code}, #{format('%.1f', wall)} s: #{EVIDENCE}/#{file}.txt"
+    "#{EVIDENCE}/#{file}.txt (#{name}): exit #{code}"
+  end
+end
+
+STRONG = /\[(Tested|Measured|Validated)\]/
+# The library's own rule, checked by the runner: a claim of an executed result
+# names the evidence the runner wrote.
+def research_check(run, status)
+  problems = []
+  if status["status"] == "completed" && !CONCLUSIONS.include?(status["conclusion"])
+    problems << "completed needs a conclusion: one of #{CONCLUSIONS.join(', ')}"
+  end
+  if status["status"] == "completed" &&
+     Dir.glob("research/**/*.md", base: File.join(run.work, LIBRARY)).none? { |path| File.basename(path) != "README.md" }
+    problems << "completed without a research document: write the question, method, findings and conclusion in " \
+                "#{LIBRARY}/research/ first"
+  end
+  if status["status"] == "completed" && status["conclusion"] == "objective" && Array(status["objectives"]).empty?
+    problems << "the conclusion is objective, but no objective is listed"
+  end
+  Dir.glob("**/*.md", base: File.join(run.work, LIBRARY)).reject { |p| p.start_with?("evidence/") }.sort.each do |path|
+    File.readlines(File.join(run.work, LIBRARY, path)).each_with_index do |line, index|
+      next unless line.match?(STRONG)
+
+      cited = line.scan(%r{evidence/[A-Za-z0-9._-]+\.txt})
+      if cited.empty?
+        problems << "#{LIBRARY}/#{path}:#{index + 1}: #{line[STRONG]} without an evidence file on the line"
+      else
+        cited.reject { |c| File.file?(File.join(run.work, LIBRARY, c)) }.each do |c|
+          problems << "#{LIBRARY}/#{path}:#{index + 1}: #{c} does not exist; only the runner writes evidence"
+        end
+      end
+    end
+  end
+  problems
+end
+
+def commit_research(run, author, summary)
+  git(run.work, "add", "-A", "--", LIBRARY)
+  return if changed_paths(run.work).empty?
+
+  subject = summary.lines.first.to_s.gsub(/[[:cntrl:]]/, " ").strip[0, 55]
+  message = "docs(research): #{subject.empty? ? 'research step' : subject}"
+  git(run.work, *author, "commit", "-q", "--no-verify", "-m", message)
+  puts "Committed: #{message}"
+end
+
+# The developer's review of a concluded research: conclude, investigate more,
+# or approve one proposed objective. Returns feedback for another step, or nil.
+def review_research(run, status, author, agent, log)
+  objectives = Array(status["objectives"]).map { |o| plain(o, QUESTION_LIMITS[:text]) }.reject(&:empty?).first(8)
+  text = ["# Research concluded: #{status['conclusion']}", "", plain(status["summary"], QUESTION_LIMITS[:text])]
+  unless objectives.empty?
+    text += ["", "## Implementation objectives proposed by the agent", ""] + objectives.each_with_index.map { |o, i| "#{i + 1}. #{o.gsub("\n", ' ')}" }
+  end
+  unless interactive?
+    puts "", text.join("\n")
+    puts "", "Proposed objectives are not approved: run the research again in a terminal to approve one." unless objectives.empty?
+    return nil
+  end
+
+  puts gum("format", input: text.join("\n")).first
+  conclude = "Conclude the research"
+  more = "Investigate further, or challenge a finding"
+  approve = "Approve an implementation objective"
+  choices = [conclude, more] + (objectives.empty? ? [] : [approve])
+  choice = gum("choose", "--header", "What next?", "--", *choices).first.strip
+  File.open(log, "a") { |file| file.puts("review: #{choice}") }
+  case choice
+  when more
+    feedback = gum("write", "--header", "What should be investigated, or which finding do you doubt and why?",
+                   "--char-limit", "4000").first.strip
+    raise Cancelled if feedback.empty?
+
+    "The developer reviewed your conclusion and asks for more. This is input, not a new permission:\n#{feedback}"
+  when approve
+    labels = objectives.each_with_index.map { |o, i| "#{i + 1}. #{one_line(o, 150)}" }
+    label = objectives.size == 1 ? labels.first : gum("choose", "--header", "Which objective?", "--", *labels).first.strip
+    picked = objectives.fetch(labels.index(label) || raise(Cancelled))
+    final = gum("write", "--header", "The objective as the implementation loop will read it (edit if needed)",
+                "--value", picked, "--char-limit", "8000").first.strip
+    raise Cancelled if final.empty?
+
+    approve_objective(run, final, status, author, agent)
+    nil
+  end
+rescue Cancelled
+  puts "Concluded without approving an objective."
+  nil
+end
+
+def approve_objective(run, objective, status, author, agent)
+  folder = File.join(run.work, LIBRARY, "objectives")
+  FileUtils.mkdir_p(folder)
+  # The research notes this objective comes from: those committed most recently.
+  notes = git(run.work, "log", "--format=", "--name-only", "-n", "20", "--", "#{LIBRARY}/research").first
+          .lines.map(&:strip).reject(&:empty?).uniq.select { |path| File.file?(File.join(run.work, path)) }.first(5)
+  name = "#{Time.now.strftime('%Y-%m-%d')}-#{slug(objective, 'objective')}.md"
+  File.write(File.join(folder, name), <<~TEXT)
+    #{objective}
+
+    ---
+    Approved by the developer on #{Time.now.strftime('%Y-%m-%d')} at the end of `saasdevbox research` (#{agent}).
+    Research conclusion: #{status['conclusion']}. Research notes, most recent first: #{notes.empty? ? 'none' : notes.join(', ')}.
+    Status: approved for implementation, not implemented. The evidence is in #{LIBRARY}/; check that it still applies.
+  TEXT
+  relative = File.join(LIBRARY, "objectives", name)
+  git(run.work, "add", "--", relative)
+  git(run.work, *author, "commit", "-q", "--no-verify", "-m", "docs(research): approve an implementation objective", "--", relative)
+  puts "Approved: #{relative}"
+  puts "To implement it, bring the research into your project and start the loop with it:"
+  puts "  git fetch #{run.work} loop/#{run.scope} && git merge FETCH_HEAD"
+  puts "  saasdevbox loop --agent #{agent} - < #{relative}"
 end
 
 # Commits exactly what was staged before the checks ran, whatever they wrote.
@@ -753,7 +1023,8 @@ end
 # Decisions and authorizations go to docs/decisions/ in the clone, one file each,
 # committed by the loop: the agent cannot write there from its jail.
 def record_decisions(run, author, agent, answers)
-  folder = File.join(run.work, "docs", "decisions")
+  folder = File.join(run.work, *(run.research? ? [LIBRARY, "decisions"] : %w[docs decisions]))
+  FileUtils.mkdir_p(folder) if run.research?
   return unless File.directory?(folder)
 
   answers.reject { |a| a["kind"] == "clarification" }.each do |a|
@@ -765,14 +1036,14 @@ def record_decisions(run, author, agent, answers)
 
     body = ["# #{one_line(q.text, 120)}", "",
             "Date: #{Time.now.strftime('%Y-%m-%d')}. Status: #{q.kind} answered by the developer during " \
-            "`saasdevbox loop` (#{agent}, #{run.scope}/). Written by the loop from the agent's question.", "",
+            "`saasdevbox #{run.research? ? 'research' : 'loop'}` (#{agent}, #{run.scope}). Written by the runner from the agent's question.", "",
             "## Context", "", q.why.empty? ? "Not given." : q.why, "", "## Alternatives", ""]
     body += q.options.empty? ? ["None listed."] : q.options.map { |label, details| "- **#{label}**: #{details}" }
     body += ["", "## Choice", "", a["answer"], "", "Recommended by the agent: #{q.recommended.empty? ? 'none' : q.recommended}"]
     body += ["", "## Evidence", ""] + q.evidence.map { |e| "- #{e}" } unless q.evidence.empty?
     body += ["", "## Uncertainty", "", q.uncertainty] unless q.uncertainty.empty?
     File.write(path, "#{body.join("\n")}\n")
-    relative = File.join("docs", "decisions", name)
+    relative = File.join(folder.delete_prefix("#{run.work}/"), name)
     git(run.work, "add", "--", relative)
     git(run.work, *author, "commit", "-q", "--no-verify", "-m", "docs(decisions): record #{slug[0, 40]}", "--", relative)
     puts "Recorded: #{relative}"
@@ -783,14 +1054,16 @@ def iterate(agent, key, run, objective, author, options, log, memory_env, port)
   deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + (options[:minutes] * 60)
   answer = File.join(run.scratch, "out", "answer.json")
   output = File.join(run.scratch, "stdout")
-  hosts = AGENTS.fetch(agent)[:hosts].flat_map { |host| ["--allow-host", host] }
+  hosts = AGENTS.fetch(agent)[:hosts].flat_map { |host| ["--allow-host", host] } + options.fetch(:extra_hosts, [])
   failure = previous = answers = nil
+  notes = []
   stalled = 0
 
   options[:iterations].times do |index|
-    puts "==> Iteration #{index + 1}: #{agent} in #{run.scope}/"
+    puts "==> Iteration #{index + 1}: #{agent} in #{run.research? ? 'research' : "#{run.scope}/"}"
     FileUtils.rm_f([answer, output])
-    command = agent_command(agent, key, run, prompt(run, objective, failure, answers), answer)
+    text = run.research? ? research_prompt(objective, failure, answers, notes) : prompt(run, objective, failure, answers)
+    command = agent_command(agent, key, run, text, answer)
     answers = nil
     auth = options[:login]
     env = auth.key ? memory_env.merge(auth.key.first => ENV.fetch(auth.key.last)) : memory_env
@@ -802,12 +1075,30 @@ def iterate(agent, key, run, objective, author, options, log, memory_env, port)
     status = read_status(agent, output, answer)
     summary = status["summary"].to_s
     puts "    #{status['status']}: #{summary.lines.first.to_s.strip}"
+    if run.research?
+      outcome = research_step(run, status, author, agent, log, deadline, previous)
+      return if outcome == :done
+
+      failure, answers, notes, tree = outcome
+      if status["status"] == "needs_input"
+        waited = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        given = ask_developer(parse_questions(status["questions"]), log)
+        deadline += Process.clock_gettime(Process::CLOCK_MONOTONIC) - waited
+        record_decisions(run, author, agent, given)
+        answers = answers_text(given)
+        File.open(log, "a") { |file| file.puts(answers) }
+      end
+      stalled = tree == previous && failure.nil? && answers.nil? && notes.empty? ? stalled + 1 : 0
+      stop!(:no_progress, "two iterations in a row changed nothing") if stalled >= 2
+      previous = tree
+      next
+    end
     tree = stage(run)
 
     puts "==> Checks (in their own jail)"
     checks = File.join(run.scratch, "checks.log")
     passed = supervise(run.jail(check_hosts(run), check_command(run)),
-                       dir: run.dir, env: {}, out: checks, err: checks, deadline: deadline).zero?
+                       dir: run.dir, env: {}, out: checks, err: %i[child out], deadline: deadline).zero?
     File.open(log, "a") { |file| file.write(File.read(checks)) }
     puts "    #{passed ? 'passed' : 'failed'}"
     commit(run, author, summary) if passed
@@ -834,6 +1125,36 @@ def iterate(agent, key, run, objective, author, options, log, memory_env, port)
     previous = tree
   end
   stop!(:limit, "the limit of #{options[:iterations]} iterations was reached")
+end
+
+# One research step after the agent's: keep the library, run the experiments,
+# check the library's rule, commit, and at the end let the developer review.
+# Returns :done, or what the next step needs: [failure, answers, notes, tree].
+def research_step(run, status, author, agent, log, deadline, _previous)
+  tree, notes = research_stage(run, log)
+  ran = run_experiments(run, status["experiments"], deadline, log)
+  notes << "The runner ran your experiments; read their evidence before relying on them:\n#{ran.map { |r| "- #{r}" }.join("\n")}" unless ran.empty?
+  problems = research_check(run, status)
+  File.open(log, "a") { |file| file.puts("research check:", problems.empty? ? "passed" : problems) }
+  puts "==> Research check: #{problems.empty? ? 'passed' : 'failed'}"
+  commit_research(run, author, status["summary"].to_s) if problems.empty?
+  failure = problems.empty? ? nil : problems.first(30).join("\n")
+  tree = git(run.work, "write-tree").first unless ran.empty?
+
+  stop!(:authorization, status["summary"].to_s) if status["status"] == "needs_authorization"
+  stop!(:blocked, status["summary"].to_s) if status["status"] == "blocked"
+  if status["status"] == "completed" && failure.nil?
+    # A conclusion written before its experiments' results were read is premature.
+    if ran.empty?
+      feedback = review_research(run, status, author, agent, log)
+      return :done unless feedback
+
+      File.open(log, "a") { |file| file.puts(feedback) }
+      return [nil, feedback, [], tree]
+    end
+    notes << "You concluded in the same step that listed experiments. Read their evidence, then conclude again."
+  end
+  [failure, nil, notes, tree]
 end
 
 # What only the agent's jail gets: its own state for this project and the memory
@@ -866,8 +1187,14 @@ def run_loop(agent, objective, options)
   stop!(:usage, "the objective is empty") if objective.strip.empty?
   stop!(:usage, "the objective is longer than #{MAX_OBJECTIVE} bytes") if objective.bytesize > MAX_OBJECTIVE
 
-  root, scope = locate(Dir.pwd, options[:scope])
-  config = load_config(root) if scope == REPO
+  root, scope = locate(Dir.pwd, options[:scope], research: options[:research])
+  config = load_config(root) if scope == REPO || (scope == RESEARCH && File.file?(File.join(root, CONFIG)))
+  hosts = options[:hosts]
+  if config && !hosts.empty?
+    allowed = config["research_hosts"] || []
+    refused = hosts - allowed
+    stop!(:authorization, "#{CONFIG} does not allow research to reach #{refused.join(', ')} (research_hosts)") unless refused.empty?
+  end
   if config && !config["agents"].include?(agent)
     stop!(:authorization, "#{agent} is not approved for this repository: #{CONFIG} lists " \
                           "#{config['agents'].empty? ? 'no agent' : config['agents'].join(', ')}")
@@ -891,7 +1218,7 @@ def run_loop(agent, objective, options)
   File.write(log, "agent: #{agent}\nscope: #{scope}\nobjective:\n#{objective}\n", perm: 0o600)
   scratch = private_dir(File.join(runs, "#{id}.tmp"))
   private_dir(File.join(scratch, "out"))
-  File.write(File.join(scratch, "out", "schema.json"), SCHEMA)
+  File.write(File.join(scratch, "out", "schema.json"), scope == RESEARCH ? RESEARCH_SCHEMA : SCHEMA)
 
   # Without memory, the agent's home (sessions, history) is thrown away with the run.
   home = private_dir(memory ? File.join(STATE, "agent-home", key, agent) : File.join(scratch, "agent-home"))
@@ -900,6 +1227,7 @@ def run_loop(agent, objective, options)
   server = nil
   begin
     run = Run.new(work, scope, scratch, config)
+    run.hosts = hosts
     run.copy_flutter
     # Fail before anything starts when the sandbox cannot be built here.
     system(*run.jail([], ["true"]), chdir: run.dir, out: [log, "a"], err: [log, "a"]) or
@@ -910,6 +1238,8 @@ def run_loop(agent, objective, options)
     auth = options[:login]
     puts "Login: #{auth.description}"
     given = with_login_lock(agent) { place_login(auth, mine) }
+    hosts_for_agent = hosts.flat_map { |host| ["--allow-host", host] }
+    options[:extra_hosts] = hosts_for_agent
     iterate(agent, key, run, objective, author, options, log, memory_env, port)
     puts "Completed."
   ensure
@@ -922,7 +1252,7 @@ def run_loop(agent, objective, options)
   end
 end
 
-options = { iterations: 5, minutes: 60, fresh: false, auth: "auto" }
+options = { iterations: 5, minutes: 60, fresh: false, auth: "auto", research: false, hosts: [] }
 agent = nil
 parser = OptionParser.new do |o|
   o.banner = USAGE
@@ -932,6 +1262,11 @@ parser = OptionParser.new do |o|
   o.on("--max-minutes N", Float, "default 60") { |value| options[:minutes] = value }
   o.on("--auth KIND", "auto (default), host, box or key; see above") { |value| options[:auth] = value }
   o.on("--fresh", "start from the project's HEAD, setting the previous clone aside") { options[:fresh] = true }
+  o.on("--research", "research instead of implementation (what `saasdevbox research` runs)") { options[:research] = true }
+  o.on("--allow-host HOST", "research only: a host the agent and the experiments may reach") do |value|
+    stop!(:usage, "--allow-host takes a host name, like docs.example.org") unless value.match?(/\A[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+\z/i)
+    options[:hosts] << value.downcase
+  end
 end
 
 begin
@@ -942,6 +1277,7 @@ begin
     puts parser.help
     exit(ARGV.empty? ? 0 : EXITS[:usage])
   end
+  stop!(:usage, "--allow-host is for research (saasdevbox research)") if !options[:hosts].empty? && !options[:research]
   stop!(:usage, "give the objective as one argument, in quotes") if arguments.size > 1
   stop!(:usage, "give an objective, or pipe it in") if arguments.empty? && $stdin.tty?
   objective = (arguments.first && arguments.first != "-" ? arguments.first : $stdin.read).dup.force_encoding("UTF-8")

@@ -48,13 +48,21 @@ args=("$@") prompt= answer=
 for ((i = 0; i < $#; i++)); do
   case ${args[i]} in
     -p) prompt=${args[i + 1]} ;;
-    "You are working on"*) prompt=${args[i]} ;;
+    "You are working on"*|"You are doing research"*) prompt=${args[i]} ;;
     # ai-memory appends flags at the end, which the real Codex refuses after `--`.
     --) echo "unexpected argument after --" >&2; exit 2 ;;
     -o) answer=${args[i + 1]} ;;
   esac
 done
 objective=${prompt#*$'Objective:\n'}
+case $prompt in *"Research question:"*) objective=${prompt#*$'Research question:\n'} ;; esac
+L=.knowledge-library
+# A research status: status, conclusion, experiments (JSON), objectives (JSON).
+rsay() {
+  local json="{\"status\":\"$1\",\"summary\":\"mock research $1\",\"questions\":[],\"conclusion\":\"$2\",\"experiments\":${3:-[]},\"objectives\":${4:-[]}}"
+  if [ "$me" = codex ]; then echo "$json" >"$answer"; else echo "{\"type\":\"result\",\"structured_output\":$json}"; fi
+  exit 0
+}
 say() {
   local json="{\"status\":\"$1\",\"summary\":\"mock $1\"}"
   if [ "$me" = codex ]; then echo "$json" >"$answer"; else echo "{\"type\":\"result\",\"structured_output\":$json}"; fi
@@ -94,6 +102,57 @@ case ${objective%%$'\n'*} in
     try see-memory sh -c 'test -n "$AI_MEMORY_SERVER_URL"'
     say completed ;;
   touch-protected) echo x >>Makefile; say completed ;;
+  r-none)
+    mkdir -p $L/research
+    printf 'Status: concluded, no_implementation\n[Documented] the index is already paginated (S1)\n' >$L/research/paging.md
+    echo "production edit" >>AGENTS.md; echo new >stray.txt
+    if echo x >$L/evidence/fake.txt 2>/dev/null; then echo allowed; else echo denied; fi >$L/research/evidence-write.txt
+    rsay completed no_implementation ;;
+  r-bench)
+    case $prompt in
+      *"The runner ran your experiments"*)
+        ev=$(grep -o 'evidence/[A-Za-z0-9._-]*\.txt' <<<"$prompt" | head -1)
+        mkdir -p $L/research; printf '[Measured] the new sort is slower than the current one (%s)\n' "$ev" >$L/research/sort.md
+        rsay completed refuted ;;
+      *) mkdir -p $L/experiments/sort
+         printf 'for i in 1 2 3 4 5; do echo "run $i: 1.0 s"; done\necho "median 1.0 s"\n' >$L/experiments/sort/bench.sh
+         rsay continue "" '[{"name":"sort bench","command":"bash .knowledge-library/experiments/sort/bench.sh","purpose":"compare the sorts"}]' ;;
+    esac ;;
+  r-fake)
+    mkdir -p $L/research
+    case $prompt in
+      *"research check failed"*) printf '[Hypothesized] it may be faster; not measured\n' >$L/research/fake.md; rsay completed inconclusive ;;
+      *) printf '[Measured] 3x faster (evidence/2026-01-01-made-up.txt)\n' >$L/research/fake.md; rsay completed supported ;;
+    esac ;;
+  r-patch)
+    case $prompt in
+      *"The runner ran your experiments"*) mkdir -p $L/research; echo "[Inconclusive] one machine only" >$L/research/patch.md; rsay completed inconclusive ;;
+      *) rsay continue "" '[{"name":"patched config","command":"sed -i s/postgresql/patched/ api/config/database.yml && cat api/config/database.yml","purpose":"try a production change on a copy"},{"name":"network","command":"ruby -rsocket -e \"TCPSocket.new(%q(1.1.1.1), 443)\"","purpose":"no network unless allowed"}]' ;;
+    esac ;;
+  r-nodoc) rsay completed supported ;;
+  r-objective)
+    mkdir -p $L/research; echo "[Hypothesized] pagination helps" >$L/research/obj.md
+    rsay completed objective '[]' '["Add pagination to the notes index, as .knowledge-library/research/obj.md proposes"]' ;;
+  r-challenge)
+    mkdir -p $L/research
+    case $prompt in
+      *"asks for more"*) printf '%s' "$prompt" >$L/research/challenge.txt; rsay completed supported ;;
+      *) echo "[Documented] first pass (S1)" >$L/research/first.md; rsay completed supported ;;
+    esac ;;
+  r-premature)
+    case $prompt in
+      *"concluded in the same step"*) mkdir -p $L/research; echo "[Observed] read the output" >$L/research/late.md; rsay completed inconclusive ;;
+      *) mkdir -p $L/research; echo "[Hypothesized] early" >$L/research/early.md; rsay completed supported '[{"name":"echo","command":"echo hi","purpose":"a check"}]' ;;
+    esac ;;
+  r-ask)
+    case $prompt in
+      *"The developer answered"*) mkdir -p $L/research; echo "[Preference] passkeys" >$L/research/ask.md; rsay completed no_implementation ;;
+      *) ask "[$question]" ;;
+    esac ;;
+  lib-probe)
+    if cat ../$L/README.md >/dev/null 2>&1; then echo "read allowed"; else echo "read denied"; fi >lib.txt
+    if echo x >>../$L/README.md 2>/dev/null; then echo "write allowed"; else echo "write denied"; fi >>lib.txt
+    say completed ;;
   ask-bad) ask '[{"id":"x","kind":"order","format":"single","question":"?","why":"","options":[],"recommended":"","evidence":[],"uncertainty":"","allow_custom":false}]' ;;
   ask-empty) ask '[]' ;;
   write) echo "by $me" >>feature.txt; say completed ;;
@@ -168,6 +227,8 @@ project() {
   echo loop >"$dir/.constitution/LOOP.md"
   echo rules >"$dir/AGENTS.md"
   mkdir -p "$dir/docs/decisions" && echo decisions >"$dir/docs/decisions/README.md"
+  mkdir -p "$dir/.knowledge-library/evidence" && echo library >"$dir/.knowledge-library/README.md"
+  echo runner >"$dir/.knowledge-library/evidence/README.md"
   echo sibling >"$dir/app/secret.txt"
   printf 'default: &default\n  adapter: postgresql\n' >"$dir/api/config/database.yml"
   printf '#!/bin/sh\nexit 0\n' >"$dir/api/bin/rails"
@@ -372,7 +433,11 @@ case $1 in
   format) cat >>"$log" ;;
   confirm) exit "${GUM_CONFIRM:-0}" ;;
   write) echo "${GUM_TEXT:-typed}" ;;
-  choose) echo "${GUM_PICK:-Passkeys}" ;;
+  choose)
+    if [ -n "${GUM_PICKS:-}" ]; then
+      n=$(( $(cat "$HOME/t/gum.n" 2>/dev/null || echo 0) + 1 )); echo $n >"$HOME/t/gum.n"
+      echo "$GUM_PICKS" | cut -d'|' -f$n
+    else echo "${GUM_PICK:-Passkeys}"; fi ;;
 esac
 GUM
 chmod +x "$work/bin/gum"
@@ -409,7 +474,7 @@ expect "reaches gum without escape sequences" bash -c "! grep -qP '\x1b|\x07' '$
 expect "a label that looks like a flag stays a label" grep -q '\[--\] \[--help\]' "$work/gum.log"
 run 3 "malformed questions stop the loop" --agent claude --fresh ask-bad
 run 3 "needs_input without questions stops the loop" --agent claude --fresh ask-empty
-rm "$work/bin/gum"
+mv "$work/bin/gum" "$work/gum.stub"
 run 0 "back to normal" --agent claude --fresh write
 
 echo "--- a repository set up with saasdevbox init"
@@ -469,11 +534,72 @@ git -C "$repo" reset -q --hard HEAD~1
 echo "--- the generated project is unaffected"
 run 0 "still works after the repository runs" --agent claude --fresh write
 
+echo "--- research"
+cp "$work/gum.stub" "$work/bin/gum"
+rtty() { local want=$1 label=$2; shift 2; rm -f "$work/gum.n"
+  (cd "$shop" && TERM=dumb timeout 600 script -qec "$(printf '%q ' "$loop" --research "$@")" /dev/null) >"$out" 2>&1
+  local got=$?; if [ $got = "$want" ]; then ok "$label"; else no "$label (exit $got, wanted $want)"; tail -15 "$out" | sed 's/^/     /'; fi; }
+rclone() { sed -n 's/^Clone: \(.*\) (branch.*/\1/p' "$out" | tr -d '\r'; }
+rlog() { sed -n 's/^Log: *//p' "$out" | tr -d '\r'; }
+dir=$shop run 0 "research that recommends no implementation" --research --agent claude --fresh r-none
+c=$(clone)
+expect "works on the whole project, branch loop/research" test "$(git -C "$c" log -1 --format=%s loop/research)" = "docs(research): mock research completed"
+expect "the library is committed" git -C "$c" cat-file -e loop/research:.knowledge-library/research/paging.md
+expect "production changes are discarded" bash -c "test \"\$(git -C '$c' show loop/research:AGENTS.md)\" = rules && test ! -e '$c/stray.txt'"
+expect "and logged" grep -q 'discarded' "$(rlog)"
+expect "the agent cannot write the evidence" test "$(git -C "$c" show loop/research:.knowledge-library/research/evidence-write.txt)" = denied
+expect "the conclusion is shown" grep -q 'Research concluded: no_implementation' "$out"
+dir=$shop run 6 "no conclusion without a research document" --research --agent claude --fresh --max-iterations 2 r-nodoc
+expect "the agent was told" grep -q 'completed without a research document' "$(rlog)"
+dir=$shop/api run 0 "research that refutes its hypothesis with a benchmark the runner ran" --research --agent codex --fresh r-bench
+c=$(clone)
+ev=$(git -C "$c" ls-tree --name-only loop/research .knowledge-library/evidence/ | grep -v README)
+expect "the runner wrote the evidence" bash -c "git -C '$c' show 'loop/research:$ev' | grep -q 'the runner ran this command and wrote this file'"
+expect "with the command, machine, exit status and raw output" bash -c "git -C '$c' show 'loop/research:$ev' | grep -q 'Machine: Linux' && git -C '$c' show 'loop/research:$ev' | grep -q 'Exit status: 0' && git -C '$c' show 'loop/research:$ev' | grep -q 'run 5: 1.0 s'"
+expect "and the finding cites it" bash -c "git -C '$c' show loop/research:.knowledge-library/research/sort.md | grep -q '${ev#.knowledge-library/}'"
+dir=$shop run 0 "a made-up measurement is rejected, then corrected" --research --agent claude --fresh r-fake
+expect "the check named it" grep -q 'does not exist; only the runner writes evidence' "$(rlog)"
+expect "the claim kept an unverified status" bash -c "git -C '$(clone)' show loop/research:.knowledge-library/research/fake.md | grep -q Hypothesized"
+dir=$shop run 0 "an experiment changes production code on a throwaway copy only" --research --agent claude --fresh r-patch
+c=$(clone)
+expect "the copy was changed" bash -c "git -C '$c' grep -q 'adapter: patched' loop/research -- .knowledge-library/evidence/"
+expect "the clone was not" grep -q 'adapter: postgresql' "$c/api/config/database.yml"
+expect "experiments have no network" test -n "$(git -C "$c" grep --all-match -l -e 'Experiment: network' -e 'Exit status: [1-9]' loop/research -- .knowledge-library/evidence/)"
+dir=$shop run 0 "proposed objectives without a terminal are not approved" --research --agent claude --fresh r-objective
+expect "and say so" grep -q 'Proposed objectives are not approved' "$out"
+expect "no objective recorded" bash -c "! git -C '$(clone)' ls-tree -r --name-only loop/research | grep -q objectives/"
+GUM_PICKS='Approve an implementation objective' GUM_TEXT='Add pagination to the notes index (edited)' \
+  rtty 0 "an objective approved by the developer" --agent claude --fresh r-objective
+c=$(rclone)
+obj=$(git -C "$c" ls-tree -r --name-only loop/research | grep 'objectives/2')
+expect "is recorded as approved, not implemented" bash -c "git -C '$c' show 'loop/research:$obj' | grep -q 'Status: approved for implementation, not implemented'"
+expect "pointing to the research note" bash -c "git -C '$c' show 'loop/research:$obj' | grep -q 'research/obj.md'"
+expect "with the developer's edit" bash -c "git -C '$c' show 'loop/research:$obj' | grep -q '(edited)'"
+expect "and the loop command is given, not run" grep -q "saasdevbox loop --agent claude - < $obj" "$out"
+GUM_PICKS='Investigate further, or challenge a finding|Conclude the research' GUM_TEXT='Check it with 10000 notes' \
+  rtty 0 "the developer challenges a finding" --agent claude --fresh r-challenge
+expect "the challenge reached the agent" bash -c "git -C '$(rclone)' show loop/research:.knowledge-library/research/challenge.txt | grep -q 'Check it with 10000 notes'"
+dir=$shop run 0 "a conclusion before reading its experiment is sent back" --research --agent claude --fresh r-premature
+expect "the agent concluded after reading it" git -C "$(clone)" cat-file -e loop/research:.knowledge-library/research/late.md
+GUM_PICK=Passkeys rtty 0 "research asks the developer" --agent claude --fresh r-ask
+expect "the direction is recorded in the library" bash -c "git -C '$(rclone)' ls-tree -r --name-only loop/research | grep -q '.knowledge-library/decisions/.*which-sign-in-method'"
+dir=$shop/api run 0 "implementation agents read the library, read-only" --agent claude --fresh lib-probe
+expect "read allowed, write denied" test "$(cat "$(clone)/api/lib.txt")" = "$(printf 'read allowed\nwrite denied')"
+dir=$shop run 2 "research has no --scope" --research --agent claude --scope api r-none
+dir=$shop/api run 2 "--allow-host is for research only" --agent claude --allow-host example.org write
+dir=$shop run 2 "--allow-host takes a host name" --research --agent claude --allow-host 'http://x/' r-none
+dir=$repo run 3 "a repository's research hosts come from .saasdevbox.yml" --research --agent claude --allow-host example.org r-none
+dir=$repo run 0 "research in a repository set up with init" --research --agent claude --fresh r-none
+expect "memory off there too" test ! -e "$state/agent-home/$(basename "$(dirname "$(clone)")")"
+(cd "$shop" && PATH="$src/box/bin:$PATH" timeout 600 saasdevbox-research --agent claude --fresh r-none) >"$out" 2>&1
+expect "saasdevbox-research runs the same runner" grep -q 'Research concluded: no_implementation' "$out"
+rm "$work/bin/gum"
+
 echo "--- fail closed"
 mkdir -p "$work/nojail"
 cp -a "$MOCKS/." "$work/nojail/"
 printf '#!/bin/sh\nexit 1\n' >"$work/nojail/ai-jail/ai-jail"
-before=$(git -C "$(clone)" rev-parse HEAD)
+before=$(git -C "$state/work/$key/api" rev-parse HEAD)
 MOCKS=$work/nojail run 7 "broken sandbox" --agent claude write
 expect "the agent was not started" grep -q 'the agent was not started' "$out"
 expect "nothing changed" test "$(git -C "$state/work/$key/api" rev-parse HEAD)" = "$before"
