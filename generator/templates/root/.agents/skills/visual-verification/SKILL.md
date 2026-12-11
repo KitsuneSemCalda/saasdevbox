@@ -12,3 +12,5 @@ description: "Confirm that a changed interface renders and behaves: screenshots,
 - Compare with the previous appearance for regressions elsewhere.
 
 If nothing can render here, say that the interface was not seen.
+
+For Flutter golden comparisons, see the [Flutter golden matcher reference](https://api.flutter.dev/flutter/flutter_test/matchesGoldenFile.html), including its platform and font limitations; use the documentation matching the project's SDK.

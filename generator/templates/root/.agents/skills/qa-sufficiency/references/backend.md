@@ -1,0 +1,3 @@
+# Backend
+
+Consider unit checks for isolated behavior; integration for interacting components and services; API checks for inputs, outputs and error codes; consumer/provider contract compatibility; database constraints, transactions and referential integrity; schema migrations, data preservation and compatibility; business-rule invariants; property-based inputs; stateful sequences; concurrency, races and deadlocks; idempotent repetition; authentication and session identity; authorization for every affected object; tenant isolation; job queues, retries and schedules; serialization round trips; cache invalidation, expiry and isolation; error handling and preserved state; and fuzzing of malformed or extreme inputs.

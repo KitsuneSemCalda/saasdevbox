@@ -190,3 +190,7 @@ If the user asks for a critique, provide a short ranked list of substantive issu
 For a substantial review, use [references/reporting.md](references/reporting.md) and scale the report to the decision.
 
 For scheduled mode, one iteration is complete when the current scope has been reviewed, the result and revision have been persisted, logs are closed, and the process exits cleanly.
+
+## Further reading
+
+For a concrete historical investigation of security defects in generated code, consult [Asleep at the Keyboard?](https://arxiv.org/abs/2108.09293); its 2021 scenarios and tool do not establish the defect rate of current systems.

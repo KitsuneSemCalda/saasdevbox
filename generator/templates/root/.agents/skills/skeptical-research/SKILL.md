@@ -121,6 +121,7 @@ a bounded pilot with acceptance and stop criteria or explain why application rem
 
 ## Supporting references
 
+- For planning an experiment, [NIST's guidance on experimental objectives](https://www.itl.nist.gov/div898/handbook/pri/section3/pri31.htm) connects the question to the factors, responses and design; use it where a statistical experiment fits the question.
 - [references/sources.md](references/sources.md): primary methodological sources and their limits;
   load when the basis of this method or a source-specific practice matters.
 - [references/validation-cases.md](references/validation-cases.md): maintenance scenarios and

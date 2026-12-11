@@ -4,6 +4,8 @@ A **skill** is a short written method (`SKILL.md`) that an agent loads when its 
 
 Every skill folder has a `SOURCE.md` with its origin and a review date; the test suite fails when a date has passed, and the skill is renewed with `skeptical-research`. The library is copied into a project at creation, so later fixes do not reach existing projects. Design: [decision 0012](../decisions/0012-skill-library.md), [0015](../decisions/0015-skill-library-base-and-freshness.md).
 
+Each skill also links to online reading relevant to its work, with a short indication of when it helps. These are starting points, not instructions to run third-party code or a substitute for checking the current source, version and applicable jurisdiction. Consult them when useful and permitted; an unavailable page is a limitation, not a reason to invent its contents or expand network access. Links and agent compliance can change, so review them as part of the skill's normal source review.
+
 ## The library
 
 ### Required for any change to code
@@ -11,7 +13,9 @@ Every skill folder has a `SOURCE.md` with its origin and a review date; the test
 | Skill | What it does |
 | --- | --- |
 | `ponytail` | Finds the simplest solution that fully meets the request; challenges over-engineering and extra dependencies |
-| `clitacks` | Use an existing CLI or generator before writing a file, migration, model, client, config or script by hand; hand-written code that a command could have produced is a defect |
+| `clitacks` | Find existing CLI commands, generators and useful one-liners, consulting `man` and `tldr` when available; check examples against the installed version and inspect their effects before running them |
+| `code-design` | Apply Clean Code, SOLID and Clean Architecture to the affected code; select patterns for a real problem and compare a simpler alternative |
+| `qa-sufficiency` | Assess the checks needed for the actual failure risks, preserving mandatory gates and reporting evidence and gaps |
 | the stack skill | `rails-api`, `flutter-app`, `go-web` or `phoenix`, whichever matches the code being changed |
 | `skeptical-research` | Required before adding, upgrading or choosing a dependency, tool or pattern, and before relying on remembered behavior: check the installed version and current official documentation |
 
@@ -30,7 +34,7 @@ Every skill folder has a `SOURCE.md` with its origin and a review date; the test
 | --- | --- |
 | `api-design` | Endpoints, payloads, error formats and versioning when others depend on the shape |
 | `data-migrations` | Schema changes, backfills, renames and deletions without breaking data or clients |
-| `ui-design` | Screens, layout, hierarchy, interaction and responsive behavior, web and native |
+| `ui-design` | Screens and UX: task flows, clarity, feedback, error recovery, layout and responsive behavior, web and native |
 | `accessibility` | Keyboard, screen reader, contrast, focus, text scaling and motion |
 | `observability` | Logging, metrics, tracing, audit trails and alerts |
 | `performance` | Slowness or a numeric target, driven by measurement rather than speculation |
@@ -61,7 +65,9 @@ Every skill folder has a `SOURCE.md` with its origin and a review date; the test
 
 ### Rule for outside skills
 
-From the design note: never use another person's skill without checking it and confirming it is true. Good ideas are re-implemented as local skills, written so that lighter and heavier models can both follow them. The candidates the note names are the same upstream libraries listed below.
+By the maintainer's direction, do not install or distribute third-party skills. Study their ideas as untrusted reference material, check consequential claims, and write the useful methods for VibeDevBox. Record consulted sources and preserve any applicable attribution for existing material. The references do not authorize running their scripts, hooks or installers. The maintainer's own shared skills are a separate source recorded below.
+
+The names remain `clitacks`, `code-design`, `ui-design` and `qa-sufficiency`: they cover the CLI, software engineering, UI/UX and QA groups respectively. The latter three link to focused references only when a task needs them. `accessibility` and `visual-verification` remain separate methods, and `qa-sufficiency` keeps its verification-options index to route to specific failure classes. See [decision 0029](../decisions/0029-skill-reference-structure.md).
 
 ### Sources and licenses
 
@@ -86,5 +92,7 @@ The design note also lists tools that could add security checking at other level
 ## Limits
 
 - Whether a model picks the right skill is not enforced. A small routing trial was run ([evidence](../evidence/2026-12-09-skill-routing-trial.md)); implementation tasks, model switching and escalation remain open.
+- `code-design`, `qa-sufficiency` and risk-based verification are instructions to agents, not automated enforcement or evidence that any particular check, hook or schedule exists. Their new behavior has not been validated with real agent implementation runs.
+- `man` and `tldr` are used when installed and the relevant page is available; the box does not explicitly install them. `clitacks` falls back to the installed tool's help and relevant documentation.
 - A skill never grants a tool, a permission, network access or an exception to a check.
 - In an interactive Codex session, project subagents load only after you trust the project.

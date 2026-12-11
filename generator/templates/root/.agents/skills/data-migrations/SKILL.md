@@ -13,3 +13,5 @@ description: "Schema changes, backfills, renames, deletions, deprecations and mo
 6. Before removing something, show it is unused with a search or a measurement.
 
 Deleting data, and anything irreversible on a shared environment, needs authorization first.
+
+For changes that must coexist with existing clients or data, see [Parallel Change](https://martinfowler.com/bliki/ParallelChange.html) for the expand, migrate and contract approach. Check the actual database and deployment constraints before applying it.

@@ -289,3 +289,7 @@ When runtime evidence is available, include:
 The audit is complete when the user can see what was inspected, how the core implementation works, which input dimensions determine time and memory, where CPU/RAM/GPU/I/O time actually goes when measured, which dependency path controls the result, where conclusions are derived versus measured, which current choices are sound, and which few improvements have the strongest evidence and best tradeoff. If missing workload information prevents meaningful prioritization, return the valid complexity analysis and a concrete measurement plan rather than fabricating a bottleneck.
 
 For scheduled mode, one iteration is complete when the configured scope has been measured or analyzed, comparable state has been persisted, logs have been closed, and the process exits cleanly.
+
+## Further reading
+
+When investigating system resource bottlenecks, consult Brendan Gregg’s [USE method](https://www.brendangregg.com/usemethod.html) as a complement to code-level complexity analysis.

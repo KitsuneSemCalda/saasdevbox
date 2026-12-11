@@ -13,3 +13,5 @@ description: "Design or change a contract between parts: HTTP endpoints, payload
 - Every field returned is a promise and may leak data: return what is used.
 - Adding optional fields is compatible; removing, renaming, retyping or tightening is breaking and needs authorization.
 - Test success, invalid input, unauthorized, other-owner and not-found cases.
+
+For HTTP contracts, [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html) describes method semantics, idempotency and status codes; consult the relevant section when choosing or checking those behaviors.

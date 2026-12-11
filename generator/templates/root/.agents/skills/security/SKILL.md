@@ -22,3 +22,5 @@ First say what is protected, from whom, and where untrusted data enters.
 - A new dependency is code you will run: check need, source, maintenance, install scripts and advisories, and ask first.
 
 Changing authentication or authorization needs a person's authorization. Passing scanners is not proof of security.
+
+When designing or reviewing access controls, consult the [OWASP authorization guidance](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html) for threat scenarios and verification ideas; adapt it to the actual architecture and trust boundaries.

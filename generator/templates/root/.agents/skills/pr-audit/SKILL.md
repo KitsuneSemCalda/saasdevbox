@@ -22,3 +22,7 @@ Run untrusted PR code only in a separate worktree inside an appropriately isolat
 ## Decision
 
 Report the exact reviewed SHA, the claim ledger, blockers, nonblocking findings, checks actually run, and the smallest action needed to clear each blocker. Distinguish code evidence from contributor narrative and proposed tests from tests executed. The audit does not merge the PR or authorize later mutations.
+
+## Further reading
+
+For a GitHub Actions change involving untrusted pull-request code, consult GitHub’s [secure-use reference](https://docs.github.com/en/actions/reference/security/secure-use), including its untrusted-checkout guidance.

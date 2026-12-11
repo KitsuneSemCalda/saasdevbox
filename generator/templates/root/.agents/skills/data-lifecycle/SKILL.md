@@ -16,3 +16,5 @@ description: "Retention, deletion, account closure, anonymization, backups and d
 - Test that deleting one person leaves the others intact.
 
 Deleting real data needs authorization.
+
+For Brazilian requests, the [ANPD overview of data subject rights](https://www.gov.br/anpd/pt-br/assuntos/titular-de-dados/direito-dos-titulares) is a starting point for assessing access, correction and deletion. Check the current law and applicable exceptions with the responsible person; this overview does not establish duties in other jurisdictions.
