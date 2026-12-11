@@ -211,6 +211,24 @@ class GeneratorTest < Minitest::Test
     stub_tool("curl", "exit 0")
   end
 
+  def test_web_build_uses_the_pinned_tools_even_when_a_tailwindcss_is_on_path
+    Dir.mktmpdir("web-build") do |dir|
+      bin = File.join(dir, "bin")
+      FileUtils.mkdir_p(bin)
+      # What the box's PATH can hold: a shim of the host's mise that fails.
+      File.write(File.join(bin, "tailwindcss"), "#!/bin/sh\nexit 1\n")
+      File.write(File.join(bin, "mise"), "#!/bin/sh\necho \"mise $*\" >> \"$MISE_LOG\"\n")
+      FileUtils.chmod("+x", Dir.glob(File.join(bin, "*")))
+      project = File.join(dir, "web")
+      FileUtils.mkdir_p(File.join(project, "tool"))
+      FileUtils.cp(File.join(__dir__, "..", "generator", "templates", "web", "tool", "build"), File.join(project, "tool", "build"))
+      log = File.join(dir, "log")
+      out, status = Open3.capture2e({ "PATH" => "#{bin}:/usr/bin:/bin", "MISE_LOG" => log }, "bash", File.join(project, "tool", "build"))
+      assert status.success?, out
+      assert_includes File.read(log), "mise exec --", "tool/build did not go through mise"
+    end
+  end
+
   def test_web_is_added_only_when_asked
     stub_working_tools
     log = File.join(@root, "web.log")
