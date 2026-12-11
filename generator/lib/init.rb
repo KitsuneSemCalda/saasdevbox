@@ -304,6 +304,7 @@ module Vibedevbox::Init
     Vibedevbox::Baseline.skills(root).each do |skill|
       other = { ".claude/skills" => ".agents/skills", ".agents/skills" => ".claude/skills" }[File.dirname(skill[:path])]
       next if other.nil? || exists?(root, "#{other}/#{skill[:name]}")
+      next if actions.any? { |a| a.kind == :link && a.path == "#{other}/#{skill[:name]}" }
 
       actions << Action.new(:link, "#{other}/#{skill[:name]}", "../../#{skill[:path]}")
     end
