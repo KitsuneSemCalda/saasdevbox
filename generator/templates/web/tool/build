@@ -3,7 +3,9 @@
 # CSS, which Tailwind builds from the classes those files use. Commit both.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if [ -z "${VIBEDEVBOX_MISE:-}" ] && ! command -v tailwindcss >/dev/null; then
+# Always through mise: a tailwindcss that happens to be on PATH (a shim of the
+# host's mise with no version set, or another version) is not the pinned one.
+if [ -z "${VIBEDEVBOX_MISE:-}" ]; then
   VIBEDEVBOX_MISE=1 exec mise exec -- "$0" "$@" # tools pinned in mise.toml and mise.lock
 fi
 go tool templ generate >/dev/null
