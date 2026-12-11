@@ -28,7 +28,7 @@ Source: `generator/bin/vibedevbox`. Three commands are the public interface: `in
 
 ```sh
 vibedevbox --version
-vibedevbox init [PATH] [--dry-run] [--answers FILE] [--no-input] [--as create|initialize]
+vibedevbox init [PATH] [--dry-run] [--answers FILE] [--no-input] [--as create|initialize] [--no-form]
                 [--database postgresql|mysql] [--android] [--windows] [--web] [--verbose]
 vibedevbox research --agent claude|codex [--allow-host HOST]... "question"
 vibedevbox loop --agent claude|codex [options] "objective"
@@ -56,6 +56,7 @@ Inspects PATH (default: the current directory), classifies it from the files the
 | `--answers FILE` | YAML answers. Creation: the product questions (`product`, `purpose`, `audience`, `customers`, `business_model`, `jurisdictions`, `other_jurisdictions`, `data`, `requirements`). Otherwise: `project`, `description`, `kind`, `architecture`, `checks`, `protected`, `confidentiality`, `agents`, `auth`, `memory`, `check_hosts`, `personal_data`, `constraints`, `modify_existing` |
 | `--no-input` | Ask nothing, even in a terminal |
 | `--as OPERATION` | Only where init needs a decision |
+| `--no-form` | For a path that is missing or empty (or has only `.git`): skip creation and set up only the framework, in a new Git repository, with none of the Rails, Flutter or web stack. The toolchain is yours: put its commands in `checks` of `.vibedevbox.yml`. Refused with a stack option or for a directory that has files |
 | `--database`, `--android`, `--windows`, `--web`, `--verbose` | Creation only; refused for any other operation. `--web` adds the Go, Templ, htmx, Alpine.js and Tailwind CSS client ([decision 0016](../decisions/0016-web-quality-tools.md)) |
 
 Rules that hold for every operation: no file is replaced; an existing file is changed (a marked section appended to `AGENTS.md` or `CLAUDE.md`, the rename) only with `modify_existing: true`; nothing is written outside the repository, even through a link; in a terminal the plan is approved before it is applied, and Ctrl+C leaves nothing; `.vibedevbox.yml` is written last, so a stopped run is finished by running again, and a run with nothing to do changes nothing. By default no agent is approved, the personal host login is not allowed and memory is off.
