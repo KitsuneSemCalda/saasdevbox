@@ -298,3 +298,15 @@ See [decision 0015](decisions/0015-skill-library-base-and-freshness.md).
 - [x] Fish as the login shell and Doom Emacs in the terminal as the editor ([decision 0022](decisions/0022-terminal-emacs.md)). Tested in the box image, including LSP for each language and Git commits through Emacs.
 - [x] `vibedevbox research` and `.knowledge-library/` ([decision 0023](decisions/0023-research-mode.md)). Tested with mock agents and the real ai-jail; validated with the real Claude Code (four OmaMovie questions) and Codex (two).
 - [ ] An objective approved after a Codex research run, and research used by a person on their own question.
+
+## VibeDevBox: rename and one init (requested 2026-12-10)
+
+- [x] Rename to VibeDevBox, keeping SaaSDevBox installations, data and projects working ([decision 0024](decisions/0024-vibedevbox-rename.md)). Tested with stubs on the host and in the box image (an older home's database found after the rename); a real `update` of an existing box was not run ([evidence](evidence/2026-12-10-vibedevbox-init.md)).
+- [x] One `vibedevbox init` that classifies the path from its files: creation, initialization, migration, update, recovery, verification, or a decision ([decision 0025](decisions/0025-one-init-command.md)). 67 stub tests; nine injected defects caught.
+- [x] Migration of projects with agent setups: kept files, skills linked for both agents, baseline report with possible conflicts; interpretation delegated to research ([decision 0026](decisions/0026-migrating-agent-projects.md)). Loop and research run on a migrated repository in the image (207 loop checks).
+- [ ] Pilot on both databases with creation through `init` (running at the time of writing; see the evidence).
+- [ ] Rename the GitHub repository (the maintainer's action), then update the package `url` and the clone commands.
+- [x] `makepkg` for `vibedevbox-git` from the local branch: builds, with `doom/`, `legacy/` and both host commands; not installed.
+- [ ] Install the package over `saasdevbox-git`, and run `vibedevbox-host update` on a real SaaSDevBox box (needs the maintainer's go-ahead).
+- [ ] `init` on real third-party repositories with large agent setups, and by a person in a terminal.
+- [ ] Remove the old command names, the `.saasdevbox.yml` fallback and the old variable names in a later release.
