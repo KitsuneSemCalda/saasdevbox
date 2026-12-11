@@ -17,3 +17,5 @@ While designing, not afterwards:
 - Children and adolescents: use `children-data`.
 
 Say in your result which data is processed and which decisions are open for a person or a lawyer. Passing checks is not legal compliance. For deletion, retention and requests use `data-lifecycle`. Read `references/law.md` before citing a rule.
+
+For Brazilian processing, the [ANPD guide to controllers, processors and data protection officers](https://www.gov.br/anpd/pt-br/centrais-de-conteudo/materiais-educativos-e-publicacoes/guia-orientativo-para-definicoes-dos-agentes-de-tratamento-de-dados-pessoais-e-do-encarregado) can inform a review of each party's role. Confirm applicable law and the actual arrangements with the accountable person.
