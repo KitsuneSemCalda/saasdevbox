@@ -37,7 +37,7 @@ Without the package, run the same script from a clone: `box/vibedevbox-host setu
 | --- | --- |
 | `doctor` | Checks the host against the requirements |
 | `up` | `doctor`, then `setup`, then `android`, in one go. It does not start the emulator |
-| `setup` | Builds the image and creates the box |
+| `setup [--no-emacs]` | Builds the image, creates the box and installs Doom Emacs in its home (a few minutes; `--no-emacs` or `emacs=false` in the settings skips it, and a failure only warns) |
 | `enter` | Opens a shell in the box: [Fish](#interactive-shell) |
 | `run -- CMD...` | Runs a command in the box, in the current directory |
 | `init [PATH] [options]` | Runs `vibedevbox init` in the box, in the current directory |
@@ -138,7 +138,7 @@ In a generated project the prompt shows the Rails version in `api/Gemfile.lock`,
 
 ## Editor
 
-Emacs in the terminal is the box's editor: `EDITOR` and `VISUAL` are `emacs -nw`, so `git commit` and other tools open it. Doom Emacs goes in the box home, once:
+Emacs in the terminal is the box's editor: `EDITOR` and `VISUAL` are `emacs -nw`, so `git commit` and other tools open it. Doom Emacs goes in the box home, once; `setup` does it for a new home, and this is the command to run it by hand or to retry:
 
 ```sh
 vibedevbox-emacs-setup   # Doom at a pinned commit; a few minutes the first time
@@ -194,7 +194,7 @@ Servers listen on Unix sockets in `~/.vibedevbox/run` only, without passwords. T
 ## Coding agents
 
 ```sh
-vibedevbox-agents-setup          # once, in the box: mise installs Claude Code, Codex, ai-jail and ai-memory
+# Claude Code, Codex, ai-jail and ai-memory are already in the box (the image has them)
 cd shop/api
 vibedevbox loop --agent claude "Add pagination to the notes index"
 ```

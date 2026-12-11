@@ -21,7 +21,7 @@ cd "$HOME"
 git clone https://github.com/KitsuneSemCalda/vibedevbox.git vibedevbox
 cd vibedevbox
 box/vibedevbox-host doctor
-box/vibedevbox-host setup      # builds the image locally and creates the box
+box/vibedevbox-host setup      # builds the image locally, creates the box and installs Doom Emacs in its home
 ```
 
 The build downloads tools and packages and takes a while. Tools and the Arch snapshot are pinned by version and checksum in `box/Containerfile`.
@@ -79,7 +79,7 @@ The generated `docs/checks.md` lists every check, what it blocks on and what it 
 
 Two ways:
 
-- **Interactive.** Run `vibedevbox-agents-setup` once in the box (installs Claude Code, Codex, ai-jail and ai-memory through mise), log in with your own account, then start the agent in the project. It reads `AGENTS.md` and the constitution, and chooses skills itself.
+- **Interactive.** Claude Code, Codex, ai-jail and ai-memory are in the box already. Log in with your own account the first time you start `claude` or `codex` (the box home keeps the login; the loop does not need it, it uses the host's), then start the agent in the project. It reads `AGENTS.md` and the constitution, and chooses skills itself.
 - **Unattended loop.** `vibedevbox loop --agent claude "Add pagination to the notes index"` runs the agent without permission prompts, inside the ai-jail sandbox, on a clone of `api/`, `app/` or `web/` (in a repository set up with `init`, of the whole repository), and commits only after the checks pass. When it needs you, it asks in Gum and continues with your answers. Nothing is pushed. ai-jail protects against an agent's mistakes, not against hostile code ([decision 0011](../decisions/0011-agent-environment.md)).
 - **Research.** `vibedevbox research --agent claude "Is the notes search fast enough at 100,000 notes?"` investigates instead of implementing: the agent writes notes, sources and experiments only in `.knowledge-library/`, the runner executes its experiments on a throwaway copy and records the raw output as evidence, and you review the conclusion at the end. Research may end without any code change; an objective you approve is handed to `vibedevbox loop`, not run ([decision 0023](../decisions/0023-research-mode.md)).
 
