@@ -2,6 +2,7 @@
 
 - https://github.com/goul4rt/lgpd-skills a6ba081a5d99e2dfb52ab6a25f199eb31846140b (MIT)
 - LGPD (Lei 13.709/2018) arts. 14, 16 and 18, read on planalto.gov.br on 2026-12-09
+- 2026-12-10: checked [LGPD art. 14](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm) and [ANPD Enunciado 1/2023](https://bibliotecadigital.mj.gov.br/bitstream/1/10215/2/Enunciado_ANPD_2023_1.html) when correcting `references/law.md` on lawful bases for children's data. The ministry's copy says it does not replace the official publication; this is not legal advice or a review of other requirements.
 - Written or imported: 2026-12-08
 - Review by: 2027-03-09
 
