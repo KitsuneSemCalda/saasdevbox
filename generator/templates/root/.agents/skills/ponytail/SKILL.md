@@ -29,3 +29,7 @@ Use the mode requested by the user. An explicitly requested mode can carry acros
 - Name a known limit when a deliberate simplification has a credible ceiling, and state the condition that would justify revisiting it. Add a code comment only when a future maintainer needs that context at the decision point.
 
 Report what changed and how it was checked. Explain an omitted design or feature only when it was requested or its absence affects a decision.
+
+## Further reading
+
+When weighing a speculative feature against present needs, consult Martin Fowler’s [Yagni](https://martinfowler.com/bliki/Yagni.html) for the costs of building too early.

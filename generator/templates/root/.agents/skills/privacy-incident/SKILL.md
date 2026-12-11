@@ -14,3 +14,5 @@ description: "A suspected or confirmed leak, unauthorized access, lost data or e
 7. Fix the cause with a test, and look for the same flaw elsewhere.
 
 Never repeat leaked values in your output.
+
+For a Brazilian personal-data incident, consult the [ANPD's incident communication guidance](https://www.gov.br/anpd/pt-br/canais_atendimento/agente-de-tratamento/comunicado-de-incidente-de-seguranca-cis) for current procedures and relevant sources; the accountable person or legal counsel determines applicability and action.

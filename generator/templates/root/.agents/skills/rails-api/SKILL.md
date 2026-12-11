@@ -13,3 +13,5 @@ description: "Rails API-only work: endpoints, models, Active Record, jobs, specs
 - Jobs can run twice: make them idempotent and pass ids, not objects.
 - Migrations on existing data: see `data-migrations`.
 - The project's `bin/checks` decides; do not silence it.
+
+For API-only behavior and configuration, the [Rails API application guide](https://guides.rubyonrails.org/api_app.html) is useful; select the project's Rails version.

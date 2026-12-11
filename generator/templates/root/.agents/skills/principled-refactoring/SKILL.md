@@ -20,3 +20,7 @@ Do not introduce a layer, interface, pattern, dependency, or new data structure 
 ## Report
 
 Explain the concrete pain, the chosen change, the reason it is smaller or safer for this context, and the evidence that behavior still works. Mention rejected alternatives only when the tradeoff matters to the user's decision. For read-only requests, rank a few justified opportunities by impact and implementation risk.
+
+## Further reading
+
+For the distinction between changing internal structure and changing observable behavior, consult Martin Fowler’s [Definition of Refactoring](https://martinfowler.com/bliki/DefinitionOfRefactoring.html).

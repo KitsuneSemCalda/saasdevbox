@@ -12,3 +12,5 @@ description: "Slowness, resource use or a stated performance requirement: querie
 5. Measure again the same way and report both numbers, the data size and the machine.
 
 Keep the simpler code when the gain is within noise.
+
+For investigating a system resource bottleneck, [the USE method](https://www.brendangregg.com/usemethod.html) offers questions about utilization, saturation and errors; adapt them to the actual workload and environment.

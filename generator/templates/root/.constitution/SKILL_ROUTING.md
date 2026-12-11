@@ -3,7 +3,7 @@
 Which method to apply. The project's skills are in `.agents/skills/` (Claude Code sees the same files in `.claude/skills/`). Choose them yourself; the user does not name them.
 
 - Your tool lists each skill's description. Read a `SKILL.md` only when it applies, and its `references/` only when it points you there.
-- Required for any change to code, every time: `ponytail`, `clitacks` and the skill of the stack you are in.
+- Required for any change to code, every time: `ponytail`, `clitacks`, `code-design`, `qa-sufficiency` and the skill of the stack you are in. Apply design principles and assess verification in proportion to the change; keep the project's mandatory checks.
 - `clitacks` is required before writing a file, migration, model, client, config or script by hand. Find the project's or the framework's own command (`--help`, `--dry-run`), run it, read what it produced, and hand-write only what it cannot do. Code written by hand that a command in this project could have produced is a defect.
 - `skeptical-research` is required before you add, upgrade or choose a dependency, tool, generator, API, configuration or pattern, and before you rely on how one behaves from memory. Check the installed version, then the current official documentation and release notes, and prefer what is maintained today. An old version or a familiar pattern is not a reason; say what you checked and when. Size the pass to the choice: a line in the answer for a small one, a decision record for a significant one.
 - Add the smallest set the task's consequences call for. Judge what the change does, not the words of the request: customer registration is also `security` and `personal-data`.
@@ -24,7 +24,8 @@ Starting points beyond the required ones. They are not a keyword match: judge wh
 | A failing test, an error, intermittent behavior | `debugging` | |
 | Slowness or a numeric performance target | `performance`; `algorithmic-project-review` to review a whole path | |
 | Logs, metrics, traces or an audit trail | `observability` | |
-| A screen or interaction | `ui-design`, `accessibility` | `verifier` |
+| A screen or interaction, including reviewing UX | `ui-design`, `accessibility` | `verifier` |
+| Assessing test coverage, checks or a verification plan | `qa-sufficiency` | |
 | Restructuring code and keeping its behavior | `principled-refactoring` | |
 | Judging a plan, test or code that an AI generated | `anti-ai-mediocrity` | |
 | Independent review of a decision or diff | `adversarial-review` | `reviewer` |

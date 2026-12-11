@@ -15,3 +15,5 @@ Draft from what the code does, in `docs/privacy/`:
 - Open questions and who decides.
 
 Mark each statement as observed in the code, told by a person, or assumed. This is a draft for the accountable person or a lawyer; you cannot approve it or declare compliance.
+
+For a Brazilian assessment, the [ANPD's questions and answers about RIPD](https://www.gov.br/anpd/pt-br/canais_atendimento/agente-de-tratamento/relatorio-de-impacto-a-protecao-de-dados-pessoais-ripd) can help identify information to discuss with the responsible person. Check the current applicable requirements rather than treating the guidance as a determination for every jurisdiction.

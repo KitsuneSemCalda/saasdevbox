@@ -11,3 +11,5 @@ description: "Logging, metrics, tracing, audit trails and alerts. Use when behav
 - An audit record (who did what, to which object, when) is not a debug log: append-only, access-controlled, with a retention period.
 - Alert only on what a person must act on.
 - Check that the log line or metric actually appears.
+
+For selecting diagnostic signals, the [OpenTelemetry observability primer](https://opentelemetry.io/docs/concepts/observability-primer/) explains traces, metrics and logs. It is a conceptual reference; it does not require installing OpenTelemetry or sending data to an external service.

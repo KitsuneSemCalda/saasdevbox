@@ -12,3 +12,5 @@ description: "Keyboard, screen reader, contrast, focus, text scaling and motion 
 - Text can grow to 200% without loss; touch targets are large enough; respect reduced motion.
 - Errors are announced and tied to their field.
 - Test with what exists (Flutter's `meetsGuideline`, an automated checker), then say that automation covers only part and that no screen reader was used unless one was.
+
+For web-specific criteria and techniques, see the [W3C WCAG 2.2 quick reference](https://www.w3.org/WAI/WCAG22/quickref/). For an initial web review, [W3C Easy Checks](https://www.w3.org/WAI/test-evaluate/preliminary/) explains the limits of its checks.

@@ -13,3 +13,5 @@ description: "Server-rendered web with Go, templ, HTMX, Alpine.js and Tailwind C
 - State-changing requests need CSRF protection and authorization on every handler, fragments included.
 - Keyboard, focus and live-region behavior must survive swaps.
 - Verify with `gofmt`, `go vet`, `go test ./...` and the project's checks.
+
+For fragment requests, response handling and swaps, the [htmx documentation](https://htmx.org/docs/) is useful; check it against the project's installed version.

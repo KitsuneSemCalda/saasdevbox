@@ -49,3 +49,7 @@ Prioritize correctness, data loss, security, and reliability risks according to 
 ## Report
 
 Use [references/reporting.md](references/reporting.md). Include positive findings, relevant complexity analysis, applicable engineering concerns, and a prioritized plan. Keep categories concise when the project provides little evidence; mark them not assessed rather than manufacturing findings. The final recommendations must make the project better for its actual purpose, not more compliant with this skill.
+
+## Further reading
+
+For one perspective on tradeoffs between internal software quality and delivery, consult [Is High Quality Software Worth the Cost?](https://martinfowler.com/articles/is-quality-worth-cost.html); its arguments do not replace project-specific evidence.

@@ -12,3 +12,5 @@ description: "Flutter and Dart work for desktop and mobile clients: widgets, sta
 - Nothing secret ships in the client. Authorization is the server's job.
 - Test behavior with widget tests and a fake API checked against the contract; goldens for appearance.
 - Platforms differ (input, window size, permissions, back navigation): say which ones were actually run.
+
+For choosing Flutter checks, the [Flutter testing overview](https://docs.flutter.dev/testing/overview) describes the available test types; check the documentation for the project's SDK version.

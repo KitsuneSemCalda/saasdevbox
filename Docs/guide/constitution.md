@@ -36,7 +36,7 @@ The planned layout in the note is the one the generator produces: `AGENTS.md`, `
 
 ### `SKILL_ROUTING.md`
 
-- `ponytail`, `clitacks` and the stack's skill are required for any change to code. `skeptical-research` is required before adding or choosing a dependency, tool, API or pattern.
+- `ponytail`, `clitacks`, `code-design`, `qa-sufficiency` and the stack's skill are required for any change to code. `skeptical-research` is required before adding or choosing a dependency, tool, API or pattern. This is agent guidance, not a mechanically enforced gate.
 - Beyond those, use the smallest set the *consequences* call for, judged from what the change does and not from the words of the request: customer registration is also `security` and `personal-data`.
 - A table maps work to skills and subagents, for example: contracts to `api-design`; migrations to `data-migrations`; accounts, sessions, secrets, uploads, webhooks, billing to `security` plus the `reviewer`; data about a person to `personal-data`; a failing test to `debugging`; a screen to `ui-design`, `accessibility` and the `verifier`.
 - After an interface change, ask the `verifier`; without it, apply `visual-verification` yourself.
@@ -55,6 +55,8 @@ Doubt in proportion to what happens if the work is wrong (money, security, priva
 | Independent review | Serious or irreversible consequences with real uncertainty | Also ask the `reviewer` subagent once |
 
 Specific triggers: accounts and authorization (enforce on the server, test cross-account access); billing (failed communication, repeated events, idempotency); personal data (access and retention, human review); dependencies (need, lockfiles, transitive dependencies, advisories); migrations and deletion (what is lost, how to go back). Changing authentication, billing, personal data handling or dependencies, deleting data, publishing and deploying need a person's authorization first.
+
+`qa-sufficiency` maps failure risks to relevant checks, including checks on the verification itself. Paranoid routing adds scrutiny to the project's mandatory checks; it cannot disable them. Development, pre-commit, pull request, scheduled, release and production stages are possible places to run checks, not a claim that those stages are configured.
 
 ### `DOCUMENTS.md`
 

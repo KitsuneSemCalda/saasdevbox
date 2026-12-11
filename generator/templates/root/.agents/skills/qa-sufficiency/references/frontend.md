@@ -1,0 +1,3 @@
+# Frontend: Flutter and Fake-React
+
+Use the actual frontend framework and targets: consider unit, component or widget, state management, integration and user-level end-to-end checks; visual regression or golden comparisons with a reviewed baseline; accessibility, responsive layout, supported platforms and browsers; mouse, keyboard, touch and gestures where applicable; navigation and history; forms and validation; localization and regional formats; rendering performance; offline behavior; latency, disconnection and stale network responses; and consistency between internal and visible state. Flutter widget/golden and browser component/visual tests are distinct mechanisms: do not assume either exists or covers the other.

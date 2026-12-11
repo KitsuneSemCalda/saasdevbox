@@ -435,6 +435,33 @@ class GeneratorTest < Minitest::Test
     end
   end
 
+  # References must reach both creation paths with their contents intact and
+  # local links in entrypoints and references must resolve after copying.
+  def assert_skill_references_copied(project)
+    template_library = File.join(TEMPLATE_ROOT, ".agents/skills")
+    library = File.join(project, ".agents/skills")
+    %w[code-design ui-design qa-sufficiency].each do |skill|
+      template_skill = File.join(template_library, skill)
+      target = File.join(library, skill)
+      references = Dir.glob("references/**/*.md", base: template_skill).sort
+      refute_empty references, "#{skill} has no references"
+      assert_equal references, Dir.glob("references/**/*.md", base: target).sort, skill
+      references.each do |reference|
+        assert_equal File.read(File.join(template_skill, reference)), File.read(File.join(target, reference)), "#{skill}/#{reference}"
+      end
+      entrypoint = File.read(File.join(target, "SKILL.md"))
+      links = entrypoint.scan(/\]\((references\/[^)#]+\.md)(?:#[^)]*)?\)/).flatten
+      refute_empty links, "#{skill} does not link to its references"
+      (["SKILL.md"] + references).each do |document|
+        text = File.read(File.join(target, document))
+        text.scan(/\]\(([^):#]+\.md)(?:#[^)]*)?\)/).flatten.each do |link|
+          resolved = File.expand_path(link, File.dirname(File.join(target, document)))
+          assert File.file?(resolved), "#{skill}/#{document} links to missing #{link}"
+        end
+      end
+    end
+  end
+
   def test_init_adds_the_method_around_an_existing_repository_without_replacing_anything
     repo = legacy_repo
     before = tree(repo)
@@ -464,9 +491,18 @@ class GeneratorTest < Minitest::Test
     assert_equal "@AGENTS.md\n", after["CLAUDE.md"]
     skills = after.keys.grep(%r{\A\.agents/skills/([^/]+)/SKILL\.md\z}) { Regexp.last_match(1) }
     assert_includes skills, "ponytail"
+    %w[code-design qa-sufficiency].each do |skill|
+      assert_includes skills, skill
+    end
+    assert after.key?(".agents/skills/qa-sufficiency/references/verification-options.md"), "QA reference was not copied"
+    assert_skill_references_copied(repo)
     assert_empty skills & %w[rails-api flutter-app go-web phoenix personal-data children-data], "skills for other stacks or data"
-    skills.each { |skill| assert_equal "-> ../../.agents/skills/#{skill}", after[".claude/skills/#{skill}"] }
+    skills.each do |skill|
+      assert_equal "-> ../../.agents/skills/#{skill}", after[".claude/skills/#{skill}"]
+      assert_match(%r{\]\(https://[^\s)]+\)}, after.fetch(".agents/skills/#{skill}/SKILL.md"), "#{skill} lacks an online reference")
+    end
     routing = after[".constitution/SKILL_ROUTING.md"]
+    %w[code-design qa-sufficiency].each { |skill| assert_includes routing, "`#{skill}`" }
     refute_includes routing, "| Collecting, storing", "a row for a skill the project did not get"
     assert_includes routing, "`debugging`"
     leftovers = after.select { |_, text| text.is_a?(String) && text.match?(/__[A-Z][A-Z_]+__/) }.keys
@@ -500,6 +536,12 @@ class GeneratorTest < Minitest::Test
     assert_includes File.read(File.join(repo, ".constitution", "ORGANIZATION.md")), "Only the company's Claude organization."
     assert_includes File.read(File.join(repo, ".constitution", "ORGANIZATION.md")), "Restricted:"
     assert File.directory?(File.join(repo, ".agents", "skills", "personal-data"))
+    %w[personal-data children-data].each do |skill|
+      text = File.read(File.join(repo, ".agents/skills", skill, "SKILL.md"))
+      assert_match(%r{\]\(https://[^\s)]+\)}, text, "#{skill} lacks an online reference")
+    end
+    law = ".agents/skills/personal-data/references/law.md"
+    assert_equal File.read(File.join(TEMPLATE_ROOT, law)), File.read(File.join(repo, law))
     config = YAML.safe_load(File.read(File.join(repo, ".vibedevbox.yml")))
     assert_equal [%w[claude], %w[key], ["proxy.golang.org"]], config.values_at("agents", "auth", "check_hosts")
 
@@ -1123,12 +1165,14 @@ class GeneratorTest < Minitest::Test
 
     assert status.success?
     library = File.join(@parent, "shop", ".agents/skills")
+    assert_skill_references_copied(File.join(@parent, "shop"))
     skills = Dir.glob("*/SKILL.md", base: library).map { |path| File.dirname(path) }.sort
     assert_operator skills.size, :>=, 21
     descriptions = skills.sum do |name|
       front = frontmatter(File.join(library, name, "SKILL.md"))
       assert_equal %w[description name], front.keys.sort, name
       assert_equal name, front["name"]
+      assert_match(%r{\]\(https://[^\s)]+\)}, File.read(File.join(library, name, "SKILL.md")), "#{name} lacks an online reference")
       link = File.join(@parent, "shop", ".claude/skills", name)
       assert File.symlink?(link), "#{name} is not linked"
       assert_equal File.realpath(File.join(library, name)), File.realpath(link)

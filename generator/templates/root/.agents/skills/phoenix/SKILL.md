@@ -12,3 +12,5 @@ description: "Phoenix and Elixir work: contexts, Ecto, controllers, JSON APIs, O
 - Preload associations instead of querying per row.
 - Let supervised processes crash on bugs; return tagged tuples for expected failures. Do not add a GenServer to hold what the database or a function can.
 - Verify with `mix format --check-formatted`, `mix compile --warnings-as-errors`, `mix test` and whatever else the project runs.
+
+For context boundaries and generators, the [Phoenix contexts guide](https://phoenix.hexdocs.pm/contexts.html) is useful; select the project's Phoenix version.
