@@ -15,7 +15,7 @@ Source: https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm
 - Art. 14: children's and adolescents' data in their best interest. §1 addresses specific, prominent consent from at least one parent or the legal guardian. §3 addresses collection without that consent to contact parents (once, without storage) or protect the child, and prohibits transfer to a third party without consent in those cases. §4 addresses conditioning use of games or applications on data beyond what is strictly necessary; §5 addresses reasonable efforts to verify that consent came from the guardian. [ANPD Enunciado 1/2023](https://bibliotecadigital.mj.gov.br/bitstream/1/10215/2/Enunciado_ANPD_2023_1.html), checked 2026-12-10, also addresses the legal bases in arts. 7 and 11, subject to the child's or adolescent's best interest in the concrete case. Ask the accountable person and legal counsel which basis and requirements apply; do not assume §3 lists every possible basis for processing without parental consent.
 - Art. 16: erase after processing ends, but keeping is allowed for a legal or regulatory duty, research (anonymized where possible), transfer to a third party that follows the law, or the controller's own use if anonymized.
 - Art. 18 §6: tell those you shared data with about correction, erasure, anonymization or blocking, so they repeat it, unless proven impossible or disproportionate.
-- Art. 46: security measures, from the design of the product. Art. 48: incident communication; the deadline is set by the ANPD (Resolução CD/ANPD 15/2024, whose text was not verified here).
+- Art. 46: security measures, from the design of the product. Art. 48: incident communication; the deadline is set by the ANPD in Resolução CD/ANPD 15/2024: three business days, as the ANPD's [summary page](https://www.gov.br/anpd/pt-br/assuntos/comunicacao-de-incidentes-de-seguranca-cis) cites it (the resolution's own text was not read).
 
 ## Marco Civil da Internet (Lei 12.965/2014)
 
@@ -25,9 +25,9 @@ Source: https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2014/lei/l12965.htm 
 - Art. 15: a legal entity that provides an internet application, organized and professional, with economic ends, keeps application access logs for 6 months, under secrecy and in a secure environment. An authority may ask for longer preservation; handing the logs over needs a court order.
 - Art. 10: keeping and handing over logs must protect intimacy, private life, honor and image.
 
-## Not read
+## Not read, or read in part
 
-Resolução CD/ANPD 15/2024 (incident communication), Resolução CD/ANPD 2/2022 art. 4 (high risk) and Lei 15.211/2025 (ECA Digital): their official pages did not open on 2026-12-09. Nothing here states what they say.
+Resolução CD/ANPD 2/2022 art. 4 (high risk): its official text did not open on 2026-12-09 or 2026-12-10; nothing here states what it says. Resolução CD/ANPD 15/2024 is known here only through the ANPD's summary (above). Lei 15.211/2025 (ECA Digital) was [read](https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/lei/L15211.htm) on 2026-12-10; `children-data` summarizes it.
 
 ## GDPR (EU, Regulation 2016/679)
 
