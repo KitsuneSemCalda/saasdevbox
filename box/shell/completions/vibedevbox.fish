@@ -14,7 +14,7 @@ complete -c vibedevbox -n '__fish_seen_subcommand_from init' -l web
 complete -c vibedevbox -n '__fish_seen_subcommand_from init' -l verbose
 complete -c vibedevbox -n __fish_use_subcommand -a loop -d 'run an agent in the sandbox'
 complete -c vibedevbox -n '__fish_seen_subcommand_from loop' -l agent -x -a 'claude codex'
-complete -c vibedevbox -n '__fish_seen_subcommand_from loop' -l scope -x -a 'api app'
+complete -c vibedevbox -n '__fish_seen_subcommand_from loop' -l scope -x -a 'api app web'
 complete -c vibedevbox -n '__fish_seen_subcommand_from loop' -l max-iterations -x
 complete -c vibedevbox -n '__fish_seen_subcommand_from loop' -l max-minutes -x
 complete -c vibedevbox -n '__fish_seen_subcommand_from loop' -l fresh

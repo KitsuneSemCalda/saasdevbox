@@ -251,7 +251,7 @@ case "${1:-}" in
     if ! doctor; then die "fix the FAIL lines above, then run 'up' again."; fi
     if box_exists; then echo "The box already exists; skipping the build."; else setup; fi
     in_box vibedevbox-android-setup --emulator
-    echo "Done. Create a project with: vibedevbox-host new NAME"
+    echo "Done. Prepare a project: cd into it, or into where it should be created, and run vibedevbox-host init [NAME]"
     echo "Start the emulator when you need it: vibedevbox-host emulator start (or, inside the box, vibedevbox-emulator start)."
     ;;
   android)
