@@ -26,7 +26,7 @@
 
 ## Shell abbreviations (Fish, in the box)
 
-`api-check`, `app-check`, `dev`, `e2e`, `db`, `vi-init`, `vi-plan`, `clprompt`, `coprompt`, `clr-prompt`, `cor-prompt`: see [cli.md](cli.md#fish-abbreviations).
+`api-check`, `app-check`, `web-check`, `dev`, `e2e`, `db`, `vi-init`, `vi-plan`, `clprompt`, `coprompt`, `clr-prompt`, `cor-prompt`: see [cli.md](cli.md#fish-abbreviations).
 
 ## Technical abbreviations
 

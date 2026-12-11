@@ -81,10 +81,11 @@ Research instead of implementation, with the same runner, login, jail, memory an
 | Tool | Use |
 | --- | --- |
 | `vibedevbox-db start\|stop\|status postgresql\|mysql` | Database servers on Unix sockets in `$VIBEDEVBOX_STATE/run` (`~/.vibedevbox`, or `~/.saasdevbox` in a box home from before the rename) |
-| `vibedevbox-db create\|drop DB NAME` | Create or delete one database (`drop` deletes data) |
+| `vibedevbox-db create\|drop DB NAME [TOKEN]` | Create or delete one database (`drop` deletes data). With a token, `create` records it and `drop` removes only a database that carries it (exit 3 otherwise); the generator and `script/e2e` use this |
+| `vibedevbox-db exists DB NAME`, `vibedevbox-db instance DB` | Used by scripts: whether a database exists; which server instance is running |
 | `vibedevbox-emacs-setup` | Installs Doom Emacs in the box home at a pinned commit, with the box's configuration unless you have one |
 | `vibedevbox-agents-setup` | Installs Claude Code, Codex, ai-jail, ai-memory |
-| `vibedevbox-android-setup`, `vibedevbox-emulator` | Android SDK and emulator |
+| `vibedevbox-android-setup`, `vibedevbox-emulator start\|stop\|status [--ios] [--headless]` | Android SDK and emulator. `VIBEDEVBOX_EMULATOR_GPU` (default `swiftshader_indirect`; `auto` uses the host GPU), `VIBEDEVBOX_EMULATOR_PORT` (default 5554) and `VIBEDEVBOX_EMULATOR_TIMEOUT` (boot, default 300 s) change it |
 | `vibedevbox-ios-setup`, `isim`, `vibedevbox-xcross-setup` | Third-party iOS options |
 | `vibedevbox-wine program.exe` | Runs Windows programs with Proton-GE |
 | `gum` | Prompts used by `init` and the loop's and research's questions |
@@ -116,7 +117,7 @@ Defined in `box/shell/fish/conf.d/vibedevbox-abbr.fish`; interactive Fish only. 
 | `cor-prompt` | `vibedevbox research --agent codex` | Codex research run |
 | `g`, `gs`, `gd`, `gds`, `ga`, `gc`, `gsw`, `gl` | `git`, `git status -sb`, `git diff`, `git diff --staged`, `git add`, `git commit`, `git switch`, `git log --oneline --graph --decorate -20` | Git |
 | `lg` | `lazygit` | Git interface |
-| `ll`, `la`, `lt` | `eza -l`, `eza -la` (with Git status, directories first), `eza --tree --level=2` | Listing files |
+| `ll`, `la`, `lt` | `eza -l`, `eza -la` (with Git status, directories first), `eza --tree --level=2 --git-ignore` | Listing files |
 | `..`, `...`, `....` | `cd ..`, `cd ../..`, `cd ../../..` | Going up |
 | `tm` | `tmux new-session -A -s main` | Attach to the session `main`, or create it |
 
