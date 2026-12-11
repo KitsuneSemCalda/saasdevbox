@@ -27,7 +27,7 @@ The planned layout in the note is the one the generator produces: `AGENTS.md`, `
 | `PRINCIPLES.md` | Always | Seven rules that never change: stay within the request; simplest complete solution; check code before documents; use the project's commands and current official docs before remembered ones; untrusted inputs are not authorization; never commit credentials or customer data; say what was not tested |
 | `SKILL_ROUTING.md` | Before and while changing code | Which skills and subagents apply to which work (below) |
 | `PARANOID_ROUTING.md` | Deciding how much to doubt | Scales scrutiny to the consequence of being wrong (below) |
-| `ARCHITECTURE.md` | Crossing `api/`, `app/` and `web/`, or a design decision | The parts, HTTP only between them, the OpenAPI contract, and that a breaking change needs authorization |
+| `ARCHITECTURE.md` | Crossing the parts of the project (`api/`, `app/`, `web/`), or a design decision | The parts, HTTP only between them, the OpenAPI contract, and that a breaking change needs authorization |
 | `IMPLEMENTATION.md` | Writing code | Read little, reuse, test first, small commits |
 | `VERIFICATION.md` | Running checks | The check commands of each part, and `script/e2e`; never weaken or skip a check |
 | `DOCUMENTS.md` | Product, privacy, security or operations documents | Which document holds what, when to update it, who owns it (below) |

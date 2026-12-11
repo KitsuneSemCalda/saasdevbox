@@ -74,7 +74,7 @@ The base image uses a dated package snapshot, so a package you add comes from th
 
 ### Status
 
-Tested with stub `podman` and `distrobox` (`test/host_test.sh`) and, on one real host (Arch, Podman 6.2.1, Distrobox 1.8.2.5, Intel GPU), by running `doctor`, `setup`, `update`, `new`, `run`, an `extra.Containerfile` layer, `remove`, the emulator (headless and with a window) and an Android debug build. `test/android_test.sh` runs the Android setup in a pseudo-terminal with a stub `sdkmanager`; with `LIVE=1` inside the box it also checks every package ID against the real `sdkmanager --list` and that `flutter doctor` accepts the toolchain. Not run end to end: `up` (its steps were run one by one), and the accept path with the real `sdkmanager` (a refusal was run for real; accepting means agreeing to Google's terms, which is yours to do). The package was built and its file layout checked, but not installed. `box/distrobox.ini` is only used by the manual steps below; the script writes its own manifest from your settings.
+Tested with stub `podman` and `distrobox` (`test/host_test.sh`) and, on one real host (Arch, Podman 6.2.1, Distrobox 1.8.2.5, Intel GPU), by running `doctor`, `setup`, `update`, `new`, `run`, an `extra.Containerfile` layer, `remove`, the emulator (headless and with a window) and an Android debug build. `test/android_test.sh` runs the Android setup in a pseudo-terminal with a stub `sdkmanager`; with `LIVE=1` inside the box it also checks every package ID against the real `sdkmanager --list` and that `flutter doctor` accepts the toolchain. Not run end to end: `up` (its steps were run one by one), and the accept path with the real `sdkmanager` (a refusal was run for real; accepting means agreeing to Google's terms, which is yours to do). The package was built and its file layout checked, but not installed. `box/distrobox.ini` is only used by the manual steps below; the script writes its own manifest from your settings. A box created by hand from it does not get your host's Git, SSH and GitHub logins mounted (see [below](#git-ssh-and-github-logins)), and does not record the source hash that the update warning uses.
 
 The first start of a new box runs `pacman` and can fail on a slow mirror; `setup` and `update` retry it three times. Commands run in the box through a login shell, because `GEM_HOME` and `CHROME_EXECUTABLE` come from `/etc/profile.d`.
 
@@ -115,12 +115,12 @@ Fish is the login shell of your user inside the box (Distrobox runs `chsh -s /bi
 | `ssh`, `gh` | Git over SSH and the GitHub CLI, with your host's logins ([below](#git-ssh-and-github-logins)) |
 | `gh-cleaner` | Review and delete your GitHub repositories, with a classifier of your earlier choices ([gh-cleaner](https://github.com/KitsuneSemCalda/gh-cleaner)); start with `gh-cleaner --dry-run` |
 
-Abbreviations, for a generated project's root: `api-check`, `app-check`, `dev`, `e2e` and `db` (`vibedevbox-db`).
+Abbreviations, for a generated project's root: `api-check`, `app-check`, `web-check`, `dev`, `e2e` and `db` (`vibedevbox-db`); for the three steps: `vi-init`, `vi-plan` (`init --dry-run`), `clprompt` and `coprompt` (the loop), `clr-prompt` and `cor-prompt` (research). Every abbreviation is in [the CLI guide](../Docs/guide/cli.md#fish-abbreviations).
 
 In a generated project the prompt shows the Rails version in `api/Gemfile.lock`, the box's Flutter version, whether the database server is running and whether the API is. `API ●` means a server that wrote `api/tmp/pids/dev.pid` or `server.pid` is alive.
 
 - Abbreviations for Git, listing files and going up (`gs`, `ll`, `...`), **Ctrl+G** to jump to a repository in your projects directory, and in tmux (prefix Ctrl+B) `|` and `-` to split, `h j k l` between panes, `S` to pick a session or open a project, `G` for lazygit and `P` for a shell in a popup. The full list is in [the CLI guide](../Docs/guide/cli.md#keys).
-- Your `~/.config/fish`, `~/.config/starship.toml` and `~/.tmux.conf` in the box home override the box defaults. A file in `~/.config/fish/conf.d/` named like one of the box's (`vibedevbox.fish`, `vibedevbox-abbr.fish`, `vibedevbox-keys.fish`) replaces it. The box's tmux files are in `/etc/vibedevbox/tmux/`.
+- Your `~/.config/fish`, `~/.config/starship.toml` and `~/.tmux.conf` (or `~/.config/tmux/tmux.conf`) in the box home override the box defaults. A file in `~/.config/fish/conf.d/` named like one of the box's (`vibedevbox.fish`, `vibedevbox-abbr.fish`, `vibedevbox-keys.fish`) replaces it. The box's tmux files are in `/etc/vibedevbox/tmux/`.
 - `tmux` in the box uses its own socket in `~/.vibedevbox/tmux`, so it does not join the host's server.
 - Tools mise installs for a project come before the box's Ruby and Flutter; until you install one, the box's are used. A generated project has a `mise.toml` for CI, and mise warns about it until you run `mise trust` there.
 - To make `git` page through delta: `git config --global core.pager delta` (it goes to the box's own Git settings).
@@ -145,7 +145,7 @@ vibedevbox-emacs-setup   # Doom at a pinned commit; a few minutes the first time
 emacs                    # SPC h d h is Doom's help; SPC g g is Magit
 ```
 
-The configuration (`~/.config/doom`, copied from `/etc/vibedevbox/doom` only when you have none) covers Ruby and Rails, Go and Templ, HTML, CSS and JavaScript, Dart and Flutter, Elixir, Markdown, YAML, JSON, TOML and Org, with Magit and language servers through Eglot. The servers for Go, Ruby, Templ, Dart, HTML, CSS, JavaScript, JSON, YAML and TOML are in the box; Elixir's is not. Doom lives in the box home and survives `vibedevbox-host update`; run `vibedevbox-emacs-setup` again after an update that changes its pinned commit, and `doom sync` after changing `~/.config/doom/init.el`. Your host's Emacs configuration is not used or touched. See [decision 0022](../Docs/decisions/0022-terminal-emacs.md).
+The configuration (`~/.config/doom`, copied from `/etc/vibedevbox/doom` only when you have none) covers Ruby and Rails, Go and Templ, HTML, CSS and JavaScript, Dart and Flutter, Elixir, Markdown, YAML, JSON, TOML and Org, with Magit and language servers through Eglot. The servers for Go, Ruby, Dart, HTML, CSS, JavaScript, JSON, YAML and TOML are in the box; Templ's is the `templ` that the project's `web/go.mod` pins (`go tool templ lsp`); Elixir's is not there. Doom lives in the box home and survives `vibedevbox-host update`; run `vibedevbox-emacs-setup` again after an update that changes its pinned commit, and `doom sync` after changing `~/.config/doom/init.el`. Your host's Emacs configuration is not used or touched. See [decision 0022](../Docs/decisions/0022-terminal-emacs.md).
 
 ## Prepare a project
 
@@ -236,7 +236,7 @@ Your gems go to `$HOME/.gems/ruby-4.0`, which persists with the box's home. The 
 
 ## Update or recreate
 
-The image records a hash of the files it is built from (`box/Containerfile`, `box/bin`, `box/legacy`, `box/shell`, `box/doom`, `box/profile.sh` and `generator/`). `enter`, `run`, `init`, `new`, `android`, `emulator` and `doctor` warn when the box does not match your checkout, including a box built before this was recorded; run `update` then. It is a warning, not a block, and it says nothing about newer commits you have not pulled or about packages changed by hand inside the box.
+The image records a hash of the files it is built from (`box/Containerfile`, `box/bin`, `box/legacy`, `box/shell`, `box/doom`, `box/profile.sh` and `generator/`). `doctor` and every command that uses the box (`enter`, `run`, `init`, `new`, `android`, `ios`, `xcross`, `emulator`) warn when the box does not match your checkout, including a box built before this was recorded; run `update` then. It is a warning, not a block, and it says nothing about newer commits you have not pulled or about packages changed by hand inside the box.
 
 The box is Arch Linux, with packages taken from one dated Arch Linux Archive snapshot. To update system packages, change `ARCH_SNAPSHOT` and the base image digest together; to update a tool, change its version and checksum; generator changes only need a rebuild. Running `pacman -Syu` inside the box has no effect beyond the snapshot. Then:
 

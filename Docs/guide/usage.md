@@ -101,7 +101,7 @@ Two ways:
 | Delete the box and images, keeping databases | `vibedevbox-host remove` |
 | Delete everything including databases | `rm -r ~/.local/share/vibedevbox/home` (`saasdevbox` for a box made before the rename) |
 
-`enter`, `run`, `init`, `new` and `doctor` warn when the box does not match your checkout; run `update` then. Settings live in `~/.config/vibedevbox/config`; extra packages go in `~/.config/vibedevbox/extra.Containerfile`. Details: [box/README.md](../../box/README.md).
+`doctor` and every command that uses the box (`enter`, `run`, `init`, `new`, `android`, `ios`, `xcross`, `emulator`) warn when the box does not match your checkout; run `update` then. Settings live in `~/.config/vibedevbox/config`; extra packages go in `~/.config/vibedevbox/extra.Containerfile`. Details: [box/README.md](../../box/README.md).
 
 A box set up as **SaaSDevBox** keeps its names: `vibedevbox-host` finds `~/.config/saasdevbox` and `~/.local/share/saasdevbox/home`, uses the box `saasdevbox` and its home as they are, and `doctor` reports it as `legacy`. `update` rebuilds that box with the new commands; the old command names still work and print a notice. Nothing is moved; [decision 0024](../decisions/0024-vibedevbox-rename.md) shows how to move it by hand if you want the new names.
 
