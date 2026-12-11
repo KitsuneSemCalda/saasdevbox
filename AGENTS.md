@@ -79,7 +79,7 @@ Use other skills when relevant or requested. A review skill does not by itself a
 
 ## Verification and communication
 
-- Run checks appropriate to the change and report what passed, failed, or could not run. For the box and generator, build both images and run `test/pilot.sh` as shown in [the pilot evidence](Docs/evidence/2026-12-05-container-pilot.md); `ruby test/generator_test.rb` needs a Ruby with minitest.
+- Run checks appropriate to the change and report what passed, failed, or could not run. For the box and generator, build both images and run `test/pilot.sh` as shown in [the pilot evidence](Docs/evidence/2026-12-05-container-pilot.md); `ruby test/generator_test.rb` needs a Ruby with minitest. For a change to documentation, run `ruby test/links_test.rb`.
 - For high-risk behavior, cover relevant failure cases and, where useful, confirm that tests detect a deliberately introduced defect. A passing test is not comprehensive proof of correctness.
 - Distinguish planned, implemented, tested, measured, and validated work; report the conditions and limits of the evidence.
 - Preserve existing changes and do not overwrite users' projects or files without authorization. Do not publish or deploy automatically as a consequence of an implementation task.
