@@ -381,17 +381,54 @@ class Run
   def environment
     path = ["#{@gems}/ruby-4.0/bin", "/opt/flutter/bin", *tool_paths, "/usr/local/go/bin", "/usr/local/bin", "/usr/bin"].join(":")
     # VIBEDEVBOX_MISE: web/tool/checks finds its tools on PATH instead of running mise.
-    ["PATH=#{path}", "GEM_HOME=#{@gems}/ruby-4.0", "PUB_CACHE=#{@pub}", "GOMODCACHE=#{@gomod}", "GOTOOLCHAIN=local",
-     "VIBEDEVBOX_MISE=1"].flat_map { |pair| ["--env", pair] }
+    pairs = ["PATH=#{path}", "GEM_HOME=#{@gems}/ruby-4.0", "PUB_CACHE=#{@pub}", "GOMODCACHE=#{@gomod}", "GOTOOLCHAIN=local",
+             "VIBEDEVBOX_MISE=1"]
+    # A Go that mise installed is trimmed: it needs GOROOT, which mise sets when it activates.
+    pairs << "GOROOT=#{goroot}" if goroot
+    pairs.flat_map { |pair| ["--env", pair] }
   end
 
   # The tools a repository or web/ pins with mise (its mise.toml), already
   # installed: their directories are mapped read-only. Nothing is installed here.
+  # mise.toml is read as data and mise is asked from the home directory: mise
+  # would refuse the clone's file as untrusted, and trusting it would let a file
+  # the agent may have changed run code outside the jail.
   def tool_paths
-    return [] unless (whole? || scope == "web") && File.file?(File.join(dir, "mise.toml"))
+    file = File.join(dir, "mise.toml")
+    return [] unless (whole? || scope == "web") && File.file?(file)
 
-    @tool_paths ||= IO.popen(%w[mise bin-paths], chdir: dir, err: File::NULL, &:read).split("\n")
-                      .select { |dir| dir.start_with?("#{Dir.home}/") && File.directory?(dir) }
+    @tool_paths ||= begin
+      specs = pinned_tools(File.read(file))
+      paths = specs.empty? ? "" : IO.popen(["mise", "bin-paths", *specs], chdir: Dir.home, err: File::NULL, &:read)
+      paths.split("\n").select { |path| path.start_with?("#{Dir.home}/") && File.directory?(path) }
+    end
+  end
+
+  # A Go that mise installed: its directory, which the jail maps whole (the
+  # standard library and go.env are there, beside bin/).
+  def goroot
+    bin = tool_paths.find { |path| path.match?(%r{/installs/go/[^/]+/bin\z}) }
+    bin && File.dirname(bin)
+  end
+
+  # What the jail maps for the tools: their directories, and a mise Go's root.
+  def tool_maps = tool_paths.map { |path| path == "#{goroot}/bin" ? goroot : path }
+
+  # NAME@VERSION for each `name = "version"` line of the [tools] table. Other
+  # forms (arrays, inline tables) are skipped: those tools are then missing and
+  # the checks say so.
+  def pinned_tools(text)
+    table = nil
+    text.each_line.filter_map do |line|
+      if line.match?(/\A\s*\[/)
+        table = line[/\A\s*\[([^\]]+)\]/, 1].strip
+        next
+      end
+      next unless table == "tools"
+
+      name, version = line.chomp.match(/\A\s*"?([\w:\/.@-]+)"?\s*=\s*"([\w.+-]+)"\s*(#.*)?\z/)&.captures
+      "#{name}@#{version}" if name
+    end
   end
 
   private
@@ -406,7 +443,7 @@ class Run
     shared << "api/openapi" if %w[app web].include?(scope)
     maps = shared.map { |path| File.join(work, path) }.select { |path| File.exist?(path) }
     maps << @gems if File.directory?(@gems)
-    maps.concat(tool_paths)
+    maps.concat(tool_maps)
     args = maps.flat_map { |path| ["--map", path] }
     { "flutter" => "/opt/flutter", "pub-cache" => @pub, "gomodcache" => @gomod }.each do |name, target|
       copy = File.join(scratch, name)
@@ -422,7 +459,7 @@ class Run
     FileUtils.mkdir_p(File.join(work, EVIDENCE))
     rules = RULES.map { |path| File.join(work, path) }.select { |path| File.exist?(path) }
     rules.flat_map { |path| ["--map", path] } + ["--map", "#{empty}:#{File.join(work, '.git')}"] +
-      tool_paths.flat_map { |dir| ["--map", dir] } + (File.directory?(@gems) ? ["--map", @gems] : [])
+      tool_maps.flat_map { |dir| ["--map", dir] } + (File.directory?(@gems) ? ["--map", @gems] : [])
   end
 end
 
