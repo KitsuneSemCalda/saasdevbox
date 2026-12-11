@@ -1,0 +1,17 @@
+# Read by `vibedevbox loop`; written by `vibedevbox init`. Agents cannot change it.
+# checks run in order after each step of an agent; protected are paths (globs) agents may not change;
+# agents and auth are what the organization approved; memory keeps agent memory in the box.
+version: 1
+project: vibedevbox
+checks:
+- ruby test/generator_test.rb
+- ruby test/links_test.rb
+protected:
+- ".github/workflows/**"
+agents:
+- claude
+auth:
+- box
+- key
+memory: false
+check_hosts: []
