@@ -19,7 +19,7 @@ This guide explains the whole project in one place. It summarizes; the detailed 
 
 VibeDevBox is infrastructure for engineering software with coding agents under human review. It was called SaaSDevBox until 2026-12-10; building SaaS products is now one use of it ([decision 0024](../decisions/0024-vibedevbox-rename.md)). It combines:
 
-1. **The box.** A reusable Linux development environment (Arch Linux in a Distrobox container, built locally from a recipe; no image is published). It carries Ruby, Rails, Flutter, PostgreSQL, MariaDB, an optional Android toolchain, and command-line tools. It is inspired by [WebDevBox](https://github.com/akitaonrails/webdevbox).
+1. **The box.** A reusable Linux development environment (Arch Linux in a Distrobox container, built locally from a recipe; no image is published). It carries Ruby, Rails, Flutter, Go, Chromium, PostgreSQL, MariaDB, an optional Android toolchain, and command-line tools. It is inspired by [WebDevBox](https://github.com/akitaonrails/webdevbox).
 2. **The method, in three commands.** `vibedevbox init` sets the conditions for engineering: it creates a project, or sets up, migrates, updates or checks an existing repository, deciding which from what it finds ([decision 0025](../decisions/0025-one-init-command.md)). `vibedevbox research` produces verifiable knowledge in the project's knowledge library. `vibedevbox loop` turns an approved objective into a verified change. Each project gets the instructions agents read: `AGENTS.md`, a constitution, a skill library and subagents.
 3. **A project template**, used when `init` creates a project: a Rails API, a Flutter client, an optional Go web client, a working "notes" example, tests, local checks and CI.
 
@@ -77,8 +77,9 @@ Used across the repository ([AGENTS.md](../../AGENTS.md)):
 
 ## Current state, in short
 
-- **Implemented and exercised on one x86_64 Arch host:** the box, the generator, the Rails API, the Flutter Linux client, Android debug flow on one emulator, the agent loop's sandbox wiring.
-- **Not implemented:** the web client (`web/`), Phoenix as an alternative backend, authentication, billing, any production deployment. They are planned or proposed only.
+- **Implemented and exercised on one x86_64 Arch host:** the box, `init` (creation, initialization, migration, update, recovery and verification), the Rails API, the Flutter Linux client, the optional Go web client (`--web`), Android debug flow on one emulator, the loop's and research's sandbox wiring.
+- **Tested with mock agents only:** the loop on `web/` (its checks ran as a stub; real web checks inside the jail have not run). One real loop run with Claude Code passed; Codex hit its account's usage limit.
+- **Not implemented:** Phoenix as an alternative backend, authentication, billing, any production deployment. They are planned or proposed only.
 - **Not covered:** ARM64, other hosts, Docker as the engine, macOS, iOS builds (third-party options were studied but none was shown to run a Flutter app).
 - **Not yet run on GitHub:** the CI workflows. Their runner limits and the branch gate are unmeasured.
 

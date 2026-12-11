@@ -199,7 +199,7 @@ cd shop/api
 vibedevbox loop --agent claude "Add pagination to the notes index"
 ```
 
-`claude` and `codex` are then on `PATH` in Fish for ordinary sessions. `vibedevbox loop` (abbreviations `clprompt` and `coprompt`) is the unattended mode: no permission prompts, inside ai-jail, on a clone of `api/` or `app/`, with commits only after the checks pass and nothing pushed. **ai-jail protects against an agent's mistakes, not against hostile code** ([decision 0011](../Docs/decisions/0011-agent-environment.md)). One authenticated run with Claude Code and the host's login passed on 2026-12-09; Codex reached the API and hit the account's usage limit.
+`claude` and `codex` are then on `PATH` in Fish for ordinary sessions. `vibedevbox loop` (abbreviations `clprompt` and `coprompt`) is the unattended mode: no permission prompts, inside ai-jail, on a clone of `api/`, `app/` or `web/` (or of the whole repository set up with `init`), with commits only after the checks pass and nothing pushed. **ai-jail protects against an agent's mistakes, not against hostile code** ([decision 0011](../Docs/decisions/0011-agent-environment.md)). One authenticated run with Claude Code and the host's login passed on 2026-12-09; Codex reached the API and hit the account's usage limit.
 
 **Research.** `vibedevbox research --agent claude "question"` (abbreviations `clr-prompt` and `cor-prompt`) runs the same way but writes only the project's `.knowledge-library/`: research notes, sources, experiments and evidence. Experiments run on a throwaway copy, and their evidence is written by the runner, not the agent. You review the conclusion at the end and may approve an implementation objective for `vibedevbox loop` ([decision 0023](../Docs/decisions/0023-research-mode.md)).
 

@@ -6,7 +6,7 @@ Rails and Flutter are "the first stack to explore, not a universal choice" ([pla
 | --- | --- | --- | --- |
 | Backend | `api/` | Rails 8.1 API-only | Implemented, tested |
 | Native | `app/` | Flutter (Linux desktop first; Android, Windows optional) | Implemented, tested; Android debug flow tried on one emulator |
-| Web | `web/` | Go, Templ, HTMX, Alpine.js, Tailwind CSS | **Planned.** A throwaway prototype was measured; the generator creates no `web/` |
+| Web | `web/` | Go, Templ, HTMX, Alpine.js, Tailwind CSS | Implemented, tested, optional (`init --web`); not yet compared with an alternative stack |
 | Alternative backend | `api/` | Phoenix | **Planned.** A skill exists; the generator and the box have no Elixir toolchain |
 | Database | | PostgreSQL (default) or MariaDB | Implemented, tested |
 | Environment | | Arch Linux in Distrobox on rootless Podman | Exercised on one host |
@@ -20,7 +20,7 @@ The maintainer's design note defines the target. Backend, web frontend and nativ
 | Part | Intended technology | Built today |
 | --- | --- | --- |
 | Backend | Phoenix (Elixir) **or** Rails (Ruby) | Rails only |
-| Web frontend | Go, Templ, HTMX, Alpine.js, Tailwind CSS | No |
+| Web frontend | Go, Templ, HTMX, Alpine.js, Tailwind CSS | Yes, with `--web` |
 | Native frontend | Flutter | Yes |
 
 "For now" the maintainer uses Rails in API mode and Flutter for Mobile and Desktop. The note also reasons that a framework author's opinion means little when agents do the work, so each project starts with its own enforcement tooling (below) instead of relying on conventions alone.
