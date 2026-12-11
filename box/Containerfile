@@ -117,6 +117,11 @@ RUN pacman -S --noconfirm --needed \
 # Gum asks the product questions of `vibedevbox new` in a terminal; without it,
 # or without a terminal, the generator asks nothing.
 RUN pacman -S --noconfirm --needed gum && pacman -Scc --noconfirm
+# Claude Code, Codex, ai-jail and ai-memory at the pinned versions of this script,
+# for every user of the box (decision 0031). Copied alone, before the other scripts,
+# so editing a script does not download them again. Logins stay in the home.
+COPY box/bin/vibedevbox-agents-setup /usr/local/bin/vibedevbox-agents-setup
+RUN vibedevbox-agents-setup --system
 # Emacs for the terminal, language servers for it and the clipboard tools it
 # uses on the shared display: from the snapshot, except
 # gopls (built with the box's Go; checked against the Go checksum database) and
