@@ -1,0 +1,1 @@
+- `web/`: Go and Templ server that renders HTML for the browser (HTMX fragments, Alpine.js for local state, Tailwind CSS). It holds no data of its own and reaches the API over HTTP only, through `API_URL`; the browser never calls the API.
