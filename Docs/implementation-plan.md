@@ -103,7 +103,7 @@ No interactive wizard or graphical interface is planned: with a name and two opt
 
 ### Priorities from the project analysis
 
-Status as of 2026-12-06 is given under each item, from [the task list](todo.md) and the dated evidence. Address data protection first, then validate the intended environment and delivery checks before prioritizing convenience improvements.
+Status as of 2026-12-06 is given under each item, from the task list and the dated evidence; later work is tracked in [the task list](todo.md) and is not restated here. Address data protection first, then validate the intended environment and delivery checks before prioritizing convenience improvements.
 
 1. **Protect databases during concurrent generation.** The generator checks whether database names exist before generation, but on failure it drops those names without establishing that this run created them. A different process could create a database between the check and cleanup, including when two projects with the same name are generated under different parents. This risk follows from code inspection and has not yet been reproduced. Establish ownership of created resources so that existing or concurrently created data cannot be adopted or deleted; another existence check alone does not close the race. Exercise concurrent creation and failure paths with tests that verify data is preserved.
    - Status: partly done. Atomic claiming of each database name is implemented and tested, including concurrent same-name generation (`test/pilot.sh`). Cleanup by name still cannot tell a replaced database from the one this run created, and a killed run can leave databases behind; both stay open in the task list, with `script/e2e` isolation and the `DATABASE_URL`/`PGHOST` question.
@@ -231,7 +231,7 @@ Several have provisional answers for the pilot in the [pilot definition](decisio
 - Flutter targets available for builds and tests in each environment; requirements for platform-specific SDKs and operating systems.
 - How to integrate locally available skills without assuming identical paths or tools across installations.
 - Which checks run locally and in CI, which block delivery, and how to record justified exceptions.
-- How to update previously generated projects without overwriting maintainers' changes; until a tested solution exists, treat the generator as initial project creation.
+- How to update previously generated projects without overwriting maintainers' changes. Partly answered on 2026-12-10: `vibedevbox init` on a set-up project adds only the files that are missing and never replaces one ([decision 0025](decisions/0025-one-init-command.md)). Still open: bringing a newer version of a file the project already has, such as a fixed skill or constitution file, into that project.
 
 ## References
 

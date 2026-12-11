@@ -66,7 +66,7 @@ Initialization and migration detect the build files and propose their usual chec
 
 ### `vibedevbox loop`
 
-Unattended agent run: `--agent claude|codex`. Runs without permission prompts, only inside ai-jail, on a separate clone of one subsystem (`api` or `app`). Checks run in a second jail; commits are made outside it after they pass; nothing is pushed. Protected files (check definitions, lockfiles, `Gemfile`, `pubspec.yaml`, linter configuration) cannot be changed by the agent. Login (`--auth`, default `auto`): your login on the host is used first, then the box's own (`vibedevbox loop login claude` or `codex`), then an API key (`ANTHROPIC_API_KEY`; `CODEX_API_KEY` or `OPENAI_API_KEY`). From the host's file only the agent's own login is taken; a token the agent renews is written back to the host ([decision 0017](../decisions/0017-host-login-reuse.md)). Details: [decision 0011](../decisions/0011-agent-environment.md), and `vibedevbox loop --help`.
+Unattended agent run: `--agent claude|codex`. Runs without permission prompts, only inside ai-jail, on a separate clone of one subsystem (`api`, `app` or `web`, from the directory you are in or `--scope`). Checks run in a second jail; commits are made outside it after they pass; nothing is pushed. Protected files (check definitions, lockfiles, `Gemfile`, `pubspec.yaml`, `go.mod`, `mise.toml`, linter configuration) cannot be changed by the agent. Limits: `--max-iterations` (default 5) and `--max-minutes` (default 60); `--fresh` starts a new clone. Exit status: 0 completed, 2 usage, 3 needs your authorization or answers, 4 blocked, 5 no progress, 6 limit reached, 7 sandbox or infrastructure failure, 130 interrupted. Login (`--auth`, default `auto`): your login on the host is used first, then the box's own (`vibedevbox loop login claude` or `codex`), then an API key (`ANTHROPIC_API_KEY`; `CODEX_API_KEY` or `OPENAI_API_KEY`). From the host's file only the agent's own login is taken; a token the agent renews is written back to the host ([decision 0017](../decisions/0017-host-login-reuse.md)). Details: [decision 0011](../decisions/0011-agent-environment.md), and `vibedevbox loop --help`.
 
 In a repository set up with `init`, the scope is the whole repository (branch `loop/repo`), the checks are those in `.vibedevbox.yml` and run once before the agent starts, and the file decides which agents and logins may be used and whether memory is kept.
 
@@ -90,6 +90,7 @@ Research instead of implementation, with the same runner, login, jail, memory an
 | `gum` | Prompts used by `init` and the loop's and research's questions |
 | `go` | Go 1.27.5 for `web/` (`GOTOOLCHAIN=local`: it never downloads another toolchain) |
 | `vibedevbox-prompt` | Prompt segments for the project (Rails version, database, API state) |
+| `vibedevbox-projects`, `vibedevbox-session` | Used by Fish's Ctrl+G and tmux's `prefix S`: list the Git repositories in your projects directory, open one as a tmux session |
 | `ssh`, `gh` | Git over SSH and the GitHub CLI with the host's logins, mounted read-only ([box guide](../../box/README.md#git-ssh-and-github-logins)) |
 | `gh-cleaner [--dry-run] [--forks]` | Review and delete your GitHub repositories; reads `~/.netrc`; deleting asks twice |
 

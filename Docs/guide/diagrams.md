@@ -24,7 +24,7 @@ flowchart LR
     end
 
     subgraph Box["The box: Arch Linux, dated snapshot"]
-        TOOLS["Ruby · Rails · Flutter<br/>PostgreSQL · MariaDB<br/>JDK · Android SDK (optional)"]
+        TOOLS["Ruby · Rails · Flutter · Go<br/>PostgreSQL · MariaDB · Chromium<br/>JDK · Android SDK (optional)"]
         GEN["vibedevbox init"]
         RES["vibedevbox research"]
         DB[("vibedevbox-db<br/>Unix sockets, $VIBEDEVBOX_STATE")]
@@ -46,7 +46,7 @@ flowchart LR
     Project -. lives in .-> HOME
     DB --- API
     AG -- reads --> RULES
-    LOOP -- jailed clone of api/, app/ or the repository --> AG
+    LOOP -- jailed clone of api/, app/, web/ or the repository --> AG
     RES -- jailed clone, writes only --> LIB
     WEB --> API
 ```
@@ -181,7 +181,7 @@ flowchart TD
     ASK --> IMPL
     AUTH -- no --> IMPL["IMPLEMENTATION.md<br/>failing test first → make it pass<br/>use the project's own commands"]
 
-    IMPL --> VER["VERIFICATION.md<br/>api: bin/checks · app: tool/checks · script/e2e"]
+    IMPL --> VER["VERIFICATION.md<br/>api: bin/checks · app: tool/checks ·<br/>web: tool/checks (with --web) · script/e2e"]
     VER -- fails --> DBG["debugging skill,<br/>route skills again"] --> IMPL
     VER -- passes --> UI{"Interface changed?"}
     UI -- yes --> VS["verifier subagent<br/>(or visual-verification)"]
@@ -219,29 +219,37 @@ Source: `generator/templates/root/.constitution/PARANOID_ROUTING.md`.
 
 ## 8. The autonomous loop
 
-`vibedevbox loop --agent claude|codex "objective"`, run from a generated project.
+`vibedevbox loop --agent claude|codex "objective"`, run inside `api/`, `app/` or `web/` of a generated project (one subsystem), or anywhere in a repository set up with `init` (the whole repository, branch `loop/repo`).
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor U as You
     participant L as vibedevbox loop<br/>(outside the jails)
-    participant C as Clone of api/ or app/<br/>(committed state only)
-    participant J1 as Jail 1: agent<br/>(ai-jail, API hosts only)
+    participant C as Clone of api/, app/, web/<br/>or the whole repository<br/>(committed state only)
+    participant J1 as Jail 1: agent<br/>(ai-jail, the agent's hosts only)
     participant J2 as Jail 2: checks<br/>(ai-jail, no agent state)
 
     U->>L: objective
-    L->>L: logged in? project committed?
+    L->>L: logged in? project committed?<br/>agent and login allowed by .vibedevbox.yml?
     L->>C: clone, or reuse the previous clone
+    opt repository set up with init
+        L->>J2: the checks in .vibedevbox.yml, before any change
+        J2-->>L: already failing? stop, exit 4
+    end
     loop up to 5 iterations, 60 minutes
-        L->>J1: prompt (+ end of the last failure)
+        L->>J1: prompt (+ end of the last failure, + your answers)
         J1->>C: investigate, edit, no commits
-        J1-->>L: status: completed | continue | needs_authorization | blocked
-        L->>L: changed a protected file?<br/>(checks, Gemfile, lockfiles, lint config)
+        J1-->>L: status: completed | continue | needs_input | needs_authorization | blocked
+        alt needs_input
+            L->>U: up to 5 questions in Gum<br/>(why, options, recommendation, evidence)
+            U-->>L: answers, passed to the next iteration
+        end
+        L->>L: changed a protected file?<br/>(checks, dependency files, lockfiles,<br/>lint config, the project's rules)
         alt protected file touched
             L-->>U: stop: needs your authorization
         end
-        L->>J2: bin/checks or tool/checks
+        L->>J2: bin/checks, tool/checks or the configured checks
         J2-->>L: passed / failed
         opt passed
             L->>C: commit chore(scope): summary
@@ -258,7 +266,9 @@ sequenceDiagram
     Note over L,C: Nothing is pushed or merged.<br/>ai-jail guards against mistakes, not hostile code.
 ```
 
-Source: `box/bin/vibedevbox-loop` (`iterate`, `stage`, `commit`, `PROTECTED`), [decision 0011](../decisions/0011-agent-environment.md).
+Without a terminal, or on Ctrl+C at a question, the loop prints the questions and stops with exit 3 ([decision 0020](../decisions/0020-loop-questions.md)). A sandbox or infrastructure failure exits with 7. `vibedevbox research` uses the same runner on the whole repository and writes only `.knowledge-library/` ([decision 0023](../decisions/0023-research-mode.md)).
+
+Source: `box/bin/vibedevbox-loop` (`iterate`, `stage`, `commit`, `PROTECTED`, `baseline`), [decision 0011](../decisions/0011-agent-environment.md).
 
 ## 9. Repository CI and release
 
@@ -306,8 +316,9 @@ flowchart TD
     I --> J["Client to live API<br/>xvfb-run script/e2e"]
     J --> OK(["ci green"])
     W(["--windows"]) -.-> WJ["windows build job<br/>windows-2025 runner"]
+    WB(["--web"]) -.-> WS["before the SBOM: web checks<br/>(web/tool/checks) · web advisories (OSV-Scanner) ·<br/>web mutation tests (pull requests)"]
 ```
 
 Every step blocks on any finding. A step that was skipped or could not start has not passed ([`docs/checks.md`](constitution.md#documentsmd) in the generated project). This workflow has not been verified on GitHub either.
 
-Source: `generator/templates/root/.github/workflows/ci.yml`, `generator/bin/vibedevbox` (`CI_DATABASES`, `CI_WINDOWS`).
+Source: `generator/templates/root/.github/workflows/ci.yml`, `generator/templates/web_snippets/ci`, `generator/bin/vibedevbox` (`CI_DATABASES`, `CI_WINDOWS`).
