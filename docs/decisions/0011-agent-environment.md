@@ -8,7 +8,7 @@ The maintainer wants Claude Code and Codex in the box, with shared memory and un
 
 ## Choice
 
-- `saasdevbox-agents-setup` is one `mise use -g` of pinned versions of Claude Code, Codex, ai-jail and ai-memory (the last two through mise's `github:` backend). Nothing is in the image.
+- `saasdevbox-agents-setup` is one `mise use -g` of pinned versions of Claude Code, Codex, ai-jail and ai-memory (the last two through mise's `github:` backend). The image did not have them when this was decided; [0031](0031-agents-in-the-image.md) put them there.
 - `saasdevbox loop` runs an agent without permission prompts inside ai-jail, on a clone of one subsystem. The checks run in a second jail. Commits are made outside, and nothing is pushed.
 - The loop asks `mise which` from the home directory, so a project's `mise.toml` does not choose the binary.
 

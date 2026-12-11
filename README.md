@@ -48,7 +48,7 @@ cd shop && ~/vibedevbox/box/vibedevbox-host run -- script/dev
 
 Inside the box (`vibedevbox-host enter`) the same commands are `vibedevbox init`, `vibedevbox research` and `vibedevbox loop`. The box has a home of its own, so work in your host's directories, which the box sees at the same paths.
 
-To use agents, install them once with `vibedevbox-agents-setup`, approve them for the project (`agents:` in `.vibedevbox.yml`), commit what `init` wrote, and run `vibedevbox research` or `vibedevbox loop`. The [usage guide](docs/guide/usage.md) walks through it.
+To use agents, approve them for the project (`agents:` in `.vibedevbox.yml`), commit what `init` wrote, and run `vibedevbox research` or `vibedevbox loop`. The [usage guide](docs/guide/usage.md) walks through it.
 
 Projects and boxes set up under the earlier name, **SaaSDevBox**, keep working: their box, databases, logins and memory are used where they are. See [decision 0024](docs/decisions/0024-vibedevbox-rename.md).
 

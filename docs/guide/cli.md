@@ -9,7 +9,7 @@ Source: `box/vibedevbox-host`. Run it from a clone, or install it with the Arch 
 | Command | What it does |
 | --- | --- |
 | `doctor` | Checks the host against the requirements; changes nothing |
-| `setup` | Builds the image and creates the box, with the host's Git, SSH, netrc and gh logins read-only in its home |
+| `setup [--no-emacs]` | Builds the image and creates the box, with the host's Git, SSH, netrc and gh logins read-only in its home, then installs Doom Emacs in the home (`--no-emacs`, or `emacs=false` in the settings, skips it) |
 | `up` | `doctor`, `setup`, then `android`; does not start the emulator |
 | `enter` | Opens a Fish shell in the box |
 | `run -- CMD...` | Runs a command in the box, in the current directory |
@@ -85,7 +85,7 @@ Research instead of implementation, with the same runner, login, jail, memory an
 | `vibedevbox-db create\|drop DB NAME [TOKEN]` | Create or delete one database (`drop` deletes data). With a token, `create` records it and `drop` removes only a database that carries it (exit 3 otherwise); the generator and `script/e2e` use this |
 | `vibedevbox-db exists DB NAME`, `vibedevbox-db instance DB` | Used by scripts: whether a database exists; which server instance is running |
 | `vibedevbox-emacs-setup` | Installs Doom Emacs in the box home at a pinned commit, with the box's configuration unless you have one |
-| `vibedevbox-agents-setup` | Installs Claude Code, Codex, ai-jail, ai-memory |
+| `vibedevbox-agents-setup` | The pinned Claude Code, Codex, ai-jail and ai-memory. The image build runs it with `--system`; without an argument it installs the same versions in your home, which you use to move to other versions |
 | `vibedevbox-android-setup`, `vibedevbox-emulator start\|stop\|status [--ios] [--headless]` | Android SDK and emulator. `VIBEDEVBOX_EMULATOR_GPU` (default `swiftshader_indirect`; `auto` uses the host GPU), `VIBEDEVBOX_EMULATOR_PORT` (default 5554) and `VIBEDEVBOX_EMULATOR_TIMEOUT` (boot, default 300 s) change it |
 | `vibedevbox-ios-setup`, `isim`, `vibedevbox-xcross-setup` | Third-party iOS options |
 | `vibedevbox-wine program.exe` | Runs Windows programs with Proton-GE |
