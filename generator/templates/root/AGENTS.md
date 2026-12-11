@@ -43,7 +43,7 @@ Read a file in `.constitution/` when the task calls for it, not all of them ever
 | Always | `.constitution/PRINCIPLES.md` |
 | Before and while changing code (skills) | `.constitution/SKILL_ROUTING.md` |
 | Deciding how much to doubt and verify | `.constitution/PARANOID_ROUTING.md` |
-| Crossing `api/` and `app/`, or a design decision | `.constitution/ARCHITECTURE.md` |
+| Crossing the parts of the project, or a design decision | `.constitution/ARCHITECTURE.md` |
 | Writing code | `.constitution/IMPLEMENTATION.md` |
 | Running checks | `.constitution/VERIFICATION.md` |
 | Product, privacy, security or operations documents (PRD, error map, privacy policy, rollback plan, ...) | `.constitution/DOCUMENTS.md` |
