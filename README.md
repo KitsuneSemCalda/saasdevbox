@@ -22,7 +22,7 @@ Build the box on the host (no prebuilt image is published):
 
 ```sh
 cd "$HOME"
-git clone https://github.com/KitsuneSemCalda/saasdevbox.git vibedevbox
+git clone https://github.com/KitsuneSemCalda/vibedevbox.git vibedevbox
 cd vibedevbox
 box/vibedevbox-host doctor
 box/vibedevbox-host setup
