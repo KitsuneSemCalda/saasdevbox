@@ -7,6 +7,7 @@ complete -c vibedevbox -n '__fish_seen_subcommand_from init' -l dry-run -d 'show
 complete -c vibedevbox -n '__fish_seen_subcommand_from init' -l answers -r -F
 complete -c vibedevbox -n '__fish_seen_subcommand_from init' -l no-input
 complete -c vibedevbox -n '__fish_seen_subcommand_from init' -l as -x -a 'create initialize'
+complete -c vibedevbox -n '__fish_seen_subcommand_from init' -l no-form -d 'set up only the framework, no generated stack'
 complete -c vibedevbox -n '__fish_seen_subcommand_from init' -l database -x -a 'postgresql mysql'
 complete -c vibedevbox -n '__fish_seen_subcommand_from init' -l android
 complete -c vibedevbox -n '__fish_seen_subcommand_from init' -l windows
