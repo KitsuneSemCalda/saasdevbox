@@ -690,6 +690,19 @@ class GeneratorTest < Minitest::Test
     assert_equal 1, after.keys.count { |p| p.start_with?(".knowledge-library/research/") && p.end_with?("baseline.md") }
   end
 
+  def test_init_links_a_skill_that_has_the_name_of_a_library_skill_once
+    repo = git_repo("owns_debugging", {
+      ".agents/skills/debugging/SKILL.md" => "---\nname: debugging\n---\nOur own.\n",
+      "go.mod" => "module example.com/owns_debugging\n\ngo 1.27\n"
+    })
+    output, status = cli("init", repo, path: host_path)
+    assert status.success?, output
+    after = tree(repo)
+    assert_equal "-> ../../.agents/skills/debugging", after[".claude/skills/debugging"]
+    assert_includes after[".agents/skills/debugging/SKILL.md"], "Our own."
+    assert_equal 1, output.lines.count { |line| line.include?("link    .claude/skills/debugging ") }, "the link is planned twice"
+  end
+
   def test_init_updates_a_repository_set_up_before_the_rename_only_with_consent
     repo = legacy_repo
     output, status = cli("init", repo, path: host_path)
