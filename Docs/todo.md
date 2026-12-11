@@ -4,6 +4,30 @@ This checklist turns [the implementation plan](implementation-plan.md), [project
 
 A checked item is done within the limits recorded in the [pilot definition](decisions/0001-pilot.md), the [container pilot evidence](evidence/2026-12-05-container-pilot.md) and the [Distrobox evidence](evidence/2026-12-05-distrobox.md). Milestone "Done when" criteria for sections 2 to 5 are **not yet met**.
 
+
+## First version (1.0), decided 2026-12-10
+
+The maintainer decided what a first version needs: the checks that can run without the maintainer's accounts, the repository's CI on GitHub, and documentation that matches the code. Everything else still open in this list is **after 1.0**; it stays where it is, with its reason below.
+
+Done for 1.0 ([evidence](evidence/2026-12-10-first-version-checks.md)):
+
+- [x] Repository CI green on GitHub (run 48689427837, `c23daa7`).
+- [x] `test/pilot.sh` on both databases with creation through `init` and the web client.
+- [x] The loop on a real generated `web/`, and `test/loop_test.sh`.
+- [x] Skill discovery by the real Claude Code and Codex, without login.
+- [x] Documentation checked against the code and the box; relative links checked in CI.
+- [x] The ECA Digital read and stated in the privacy skills; the ANPD incident deadline stated from the ANPD's own page.
+
+After 1.0, by reason:
+
+- **Needs the maintainer's accounts or hands** (the agent does not use real logins): Codex with a real login, research and `init` used by a person, the verifier and routing measurements, installing the package over `saasdevbox-git` and a real `update`.
+- **Product features for a real service**: authentication, sessions, rate limits, encryption, credentials in the Flutter app, data lifecycle, deployment and backups, pagination.
+- **Platforms and hardware**: macOS and iOS (isim, xcross), Windows desktop builds, emulator graphics, comparison with a disposable VM.
+- **Evaluations that need a baseline or real use**: the generated agent context against a conventional setup, time and maintenance measurements, external security agents (BLA, ARTEX), the dependency inventory, Phoenix and comparing the web stack with an alternative.
+- **Unread official texts**: Resolução CD/ANPD 15/2024 itself and 2/2022 art. 4 (in.gov.br did not open).
+- **Scheduled for a later release**: removing the SaaSDevBox names.
+- **On GitHub, not yet run**: the generated workflow's `--web` and `--windows` steps.
+
 ## Follow-up from the 2026-12-06 project analysis
 
 These are open findings from code inspection; reproduce the suspected failures and record the results before claiming a fix. The existing CI and branch-protection tasks in section 4 already cover workflow execution and gate verification.
@@ -305,7 +329,7 @@ See [decision 0015](decisions/0015-skill-library-base-and-freshness.md).
 - [x] Rename to VibeDevBox, keeping SaaSDevBox installations, data and projects working ([decision 0024](decisions/0024-vibedevbox-rename.md)). Tested with stubs on the host and in the box image (an older home's database found after the rename); a real `update` of an existing box was not run ([evidence](evidence/2026-12-10-vibedevbox-init.md)).
 - [x] One `vibedevbox init` that classifies the path from its files: creation, initialization, migration, update, recovery, verification, or a decision ([decision 0025](decisions/0025-one-init-command.md)). 67 stub tests; nine injected defects caught.
 - [x] Migration of projects with agent setups: kept files, skills linked for both agents, baseline report with possible conflicts; interpretation delegated to research ([decision 0026](decisions/0026-migrating-agent-projects.md)). Loop and research run on a migrated repository in the image (207 loop checks).
-- [ ] Pilot on both databases with creation through `init` (no run was recorded; see the evidence).
+- [x] Pilot on both databases with creation through `init`: passed at `3938cc4` in the box image, 70 min ([evidence](evidence/2026-12-10-first-version-checks.md)).
 - [x] Rename the GitHub repository to `KitsuneSemCalda/vibedevbox`, then update the package `url` and the clone commands (2026-12-10, maintainer authorized).
 - [x] `makepkg` for `vibedevbox-git` from the local branch: builds, with `doom/`, `legacy/` and both host commands; not installed.
 - [ ] Install the package over `saasdevbox-git`, and run `vibedevbox-host update` on a real SaaSDevBox box (needs the maintainer's go-ahead).
@@ -316,7 +340,8 @@ See [decision 0015](decisions/0015-skill-library-base-and-freshness.md).
 
 - [x] Guide, box guide, diagrams and plan checked against the code: the web client, the loop's scopes and questions, research and the constitution of a repository set up with `init` brought up to date. `test/links_test.rb` checks every relative Markdown link and anchor, also in CI; it caught a deliberately broken anchor.
 - [x] The loop on a generated project's `web/`, with its protected files, Go module cache and check hosts. Tested in the box image with mock agents and a stub `tool/checks` (`test/loop_test.sh`, 215 checks).
-- [ ] The loop on a real generated `web/`: its real `tool/checks` in the jail (golangci-lint and Tailwind from mise, headless Chromium, govulncheck reaching vuln.go.dev).
+- [x] The loop on a real generated `web/`: its real `tool/checks` in the jail (golangci-lint and Tailwind from mise, headless Chromium, govulncheck reaching vuln.go.dev). `test/loop_web_test.sh` passes; it found and fixed two defects in how the loop gives the jail mise's tools ([evidence](evidence/2026-12-10-first-version-checks.md)).
 - [x] `.constitution/ARCHITECTURE.md` of a project created with `--web` describes `web/`.
 - [x] `system-docs` skill for documenting how a system works ([decision 0030](decisions/0030-system-docs-skill.md)). Generator tests pass (67 runs); its sources were opened on 2026-12-10.
-- [ ] Discovery of `system-docs` by the real Claude Code and Codex (`test/skills_test.sh` in the box), and a routing trial on a documentation task.
+- [x] Discovery of `system-docs` by the real Claude Code and Codex (`test/skills_test.sh` in the box): passed.
+- [ ] A routing trial on a documentation task (needs a real model).
