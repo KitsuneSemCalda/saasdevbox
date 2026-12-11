@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The host helper's name before the rename to VibeDevBox. Kept so that links made
 # to this file keep working. Remove in a later release
-# (Docs/decisions/0024-vibedevbox-rename.md).
+# (docs/decisions/0024-vibedevbox-rename.md).
 echo "saasdevbox-host is now vibedevbox-host; the old name will be removed in a later release." >&2
 exec "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/vibedevbox-host" "$@"

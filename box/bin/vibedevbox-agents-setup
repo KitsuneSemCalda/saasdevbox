@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs the coding agents, their sandbox and their memory with mise, only when
-# you ask. See Docs/decisions/0011-agent-environment.md.
+# you ask. See docs/decisions/0011-agent-environment.md.
 set -euo pipefail
 [ $# = 0 ] || { echo "usage: vibedevbox-agents-setup" >&2; exit 2; }
 cd "$HOME" # a project's mise.toml takes no part in this

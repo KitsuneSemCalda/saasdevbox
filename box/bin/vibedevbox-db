@@ -20,7 +20,7 @@ case $action in
 esac
 
 # The box's state: VIBEDEVBOX_STATE, else ~/.vibedevbox, or ~/.saasdevbox in a home
-# from before the rename that has only that (Docs/decisions/0024-vibedevbox-rename.md).
+# from before the rename that has only that (docs/decisions/0024-vibedevbox-rename.md).
 state=${VIBEDEVBOX_STATE:-$HOME/.vibedevbox}
 [ -n "${VIBEDEVBOX_STATE:-}" ] || [ -e "$state" ] || [ ! -d "$HOME/.saasdevbox" ] || state=$HOME/.saasdevbox
 run=$state/run

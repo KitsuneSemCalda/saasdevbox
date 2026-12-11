@@ -2,7 +2,7 @@
 # Installs isim, an independent iOS simulator for Linux (not Apple's), into your
 # home: one pinned release, checked against a checksum kept here. Its own installer
 # and `isim update` take the newest release from its main branch and are not used.
-# See Docs/decisions/0008-ios-alternatives.md.
+# See docs/decisions/0008-ios-alternatives.md.
 set -euo pipefail
 
 version=0.36.0

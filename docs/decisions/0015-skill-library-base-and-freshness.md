@@ -4,7 +4,7 @@ Date: 2026-12-09. Requested by the maintainer.
 
 ## Context
 
-[Decision 0012](0012-skill-library.md) built the generated project's skills from public libraries, rewritten short. A comparison on 2026-12-09 with those sources showed what the short versions dropped (Docs/todo.md, "Skill library"). The maintainer keeps their own library, [KitsuneSemCalda/Dotfiles `Skill-Library`](https://github.com/KitsuneSemCalda/Dotfiles/tree/master/Skill-Library), and wants it as the base and its `skeptical-research` to keep each skill current.
+[Decision 0012](0012-skill-library.md) built the generated project's skills from public libraries, rewritten short. A comparison on 2026-12-09 with those sources showed what the short versions dropped (docs/todo.md, "Skill library"). The maintainer keeps their own library, [KitsuneSemCalda/Dotfiles `Skill-Library`](https://github.com/KitsuneSemCalda/Dotfiles/tree/master/Skill-Library), and wants it as the base and its `skeptical-research` to keep each skill current.
 
 ## Choice
 

@@ -105,7 +105,7 @@ The question to ask before installing: what am I bringing along, and can I look 
 ## Facts, documents and drift
 
 - Instruction files rot. An audit of OmaMovie found an 852-line guide that called forbidden a path the export code actually used. The fix: a short entry file, progressive reading, and "check mutable facts in the code and tests; a recorded decision alone does not prove a feature shipped".
-- `Docs/` is an auditable trail for questioning decisions, never a substitute for code and tests.
+- `docs/` is an auditable trail for questioning decisions, never a substitute for code and tests.
 - The status vocabulary (implemented, tested, measured, validated) exists to distrust claims such as "supports any GPU" when one machine was examined.
 - Research before deciding: at least one real alternative (including doing nothing), primary sources, a prototype or measurement for performance and feasibility claims with its limits stated, and a revisit condition. Tell the user when evidence contradicts their suggestion, including the maintainer's own.
 - Use scripts to compute and measure instead of letting the model guess, and show inputs, method and results.

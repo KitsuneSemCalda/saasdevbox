@@ -1,6 +1,6 @@
 # VibeDevBox guide
 
-This guide explains the whole project in one place. It summarizes; the detailed evidence is in [`Docs/decisions/`](../decisions), [`Docs/evidence/`](../evidence) and the [task list](../todo.md). Where a summary and the code disagree, the code and its tests win.
+This guide explains the whole project in one place. It summarizes; the detailed evidence is in [`docs/decisions/`](../decisions), [`docs/evidence/`](../evidence) and the [task list](../todo.md). Where a summary and the code disagree, the code and its tests win.
 
 | Page | Read it for |
 | --- | --- |
@@ -43,7 +43,7 @@ vibedevbox/                 this repository
 │   ├── lib/                classify (what init finds), init (plan and apply), baseline (the report), context (product questions)
 │   └── templates/          what a project is made of (api/, app/, web/, root/, db/, init/)
 ├── test/                   tests for the box and the generator
-├── Docs/                   plan, decisions, evidence, research, this guide
+├── docs/                   plan, decisions, evidence, research, this guide
 └── .github/                CI and release workflows
 ```
 
