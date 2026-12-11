@@ -27,7 +27,15 @@ Defects introduced on purpose, one at a time, each reverted after: configuration
 - **init in the image.** On a repository with only `AGENTS.md`: `--dry-run` printed "Migration" and its plan; `--no-input` applied it; a second run printed "Verification" and "Nothing to change".
 - **`test/loop_test.sh`** (privileged container, real ai-jail and ai-memory, mock agents): **207 checks, all passed.** New in it: a repository migrated by the real `vibedevbox init` (its own `AGENTS.md` and a Claude skill, which init linked under `.agents/skills/`) runs the loop, which commits on its branch; after renaming its configuration to `.saasdevbox.yml` the loop still runs and says it read the old name; research runs on the migrated repository.
 - **`test/shell_test.sh`** first run (inside the pilot): **2 failures**. The profile kept an inherited `VIBEDEVBOX_STATE`, so a login shell with another `HOME` used the first home's state directory and tmux socket. Fixed in `1136550` (always from the shell's own `HOME`); new checks for Bash, Fish and an older home. Rerun on the rebuilt image: all passed.
-- **`test/pilot.sh`** (both databases, creation through `vibedevbox init PATH`, a second `init` on the result expected to change nothing, the web client against the live API, the concurrent-creation race through the old `new`): **PENDING: see below.**
+- **`test/pilot.sh`** (both databases, creation through `vibedevbox init PATH`, a second `init` on the result expected to change nothing, the web client against the live API, the concurrent-creation race through the old `new`): **not recorded.** No run of the pilot for this change was written down, so it counts as not run.
+
+## Host logins, gh and gh-cleaner
+
+Checked on 2026-12-10, for [decision 0027](../decisions/0027-host-git-logins.md), after the change was committed:
+
+- **`test/host_test.sh`** on the host, with a fake home: all passed. It checks that `setup` maps the host's `.ssh`, `.config/gh`, `.config/git` and `.netrc` read-only into the box home and does not cover a `.netrc` the box home already has.
+- **In the locally built `vibedevbox` image** (its source revision was not recorded): `gh --version` printed 2.106.0, `ssh -V` printed OpenSSH 10.6p2, and `gh-cleaner` is at `/usr/local/bin/gh-cleaner`.
+- **Not run:** a box created with real host logins, `git` over SSH or `gh` against GitHub from the box, and `gh-cleaner` against an account. This record does not show how the limits listed in the decision were established.
 
 ## The Arch package
 

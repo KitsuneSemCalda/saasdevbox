@@ -4,13 +4,14 @@ How VibeDevBox fits together, how a generated project's agents decide what to do
 
 1. [The big picture](#1-the-big-picture)
 2. [Box lifecycle](#2-box-lifecycle)
-3. [Generating a project](#3-generating-a-project)
-4. [A generated project at run time](#4-a-generated-project-at-run-time)
-5. [How an agent thinks](#5-how-an-agent-thinks)
-6. [Paranoid routing](#6-paranoid-routing)
-7. [The autonomous loop](#7-the-autonomous-loop)
-8. [Repository CI and release](#8-repository-ci-and-release)
-9. [A generated project's CI](#9-a-generated-projects-ci)
+3. [What `init` does with a path](#3-what-init-does-with-a-path)
+4. [Creating a project](#4-creating-a-project)
+5. [A generated project at run time](#5-a-generated-project-at-run-time)
+6. [How an agent thinks](#6-how-an-agent-thinks)
+7. [Paranoid routing](#7-paranoid-routing)
+8. [The autonomous loop](#8-the-autonomous-loop)
+9. [Repository CI and release](#9-repository-ci-and-release)
+10. [A generated project's CI](#10-a-generated-projects-ci)
 
 ## 1. The big picture
 
@@ -266,7 +267,7 @@ CI of this repository (`.github/workflows/ci.yml`), on pull requests and pushes 
 ```mermaid
 flowchart LR
     E(["push to master /<br/>pull request"]) --> S["secret scan<br/>gitleaks"]
-    E --> SH["shell script tests<br/>host, image scan policy, Android,<br/>iOS, xcross, script/dev, script/e2e"]
+    E --> SH["shell script tests<br/>host, image scan policy, Android,<br/>iOS, xcross, script/dev, script/e2e,<br/>Markdown links"]
     E --> CC["conventional commits<br/>(pull requests only)"]
     E --> PP["pilot (postgresql)<br/>build box · Grype image scan ·<br/>generate project · run its checks"]
     E --> PM["pilot (mysql)<br/>build box · generate project ·<br/>run its checks"]
