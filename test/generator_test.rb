@@ -221,7 +221,8 @@ class GeneratorTest < Minitest::Test
     project = File.join(@parent, "shop")
     refute File.exist?(File.join(project, "web")), "web/ without --web"
     refute File.exist?(log)
-    texts = %w[README.md AGENTS.md docs/checks.md docs/tools.md .constitution/VERIFICATION.md .github/workflows/ci.yml]
+    texts = %w[README.md AGENTS.md docs/checks.md docs/tools.md .constitution/VERIFICATION.md .constitution/ARCHITECTURE.md
+               .github/workflows/ci.yml]
     texts.each { |file| refute_match(/__WEB_|web\/|Web client/, File.read(File.join(project, file)), file) }
 
     output, status = cli("new", "store", "--dir", @parent, "--web")
@@ -248,6 +249,7 @@ class GeneratorTest < Minitest::Test
     assert_includes steps.fetch("Web advisories (OSV-Scanner)")["run"], "-L web/static/vendor.cdx.json"
     assert_equal "github.event_name == 'pull_request'", steps.fetch("Web mutation tests")["if"]
     assert_includes File.read(File.join(project, "AGENTS.md")), "cd web && tool/checks"
+    assert_includes File.read(File.join(project, ".constitution", "ARCHITECTURE.md")), "- `web/`: Go and Templ server"
   end
 
   # The box runs the generator as a user who does not own /opt/vibedevbox.
