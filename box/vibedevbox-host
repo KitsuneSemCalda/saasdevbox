@@ -221,7 +221,9 @@ setup() {
   box_exists && die "the box already exists. Use 'enter' to use it or 'update' to rebuild it. If an earlier 'setup' failed before it finished, check it with 'distrobox enter $name'; to start over, run 'vibedevbox-host remove' (it keeps $home), then 'setup'."
   check_disk
   build
-  mkdir -p "$home"
+  # The login mount points below ~/.config are created by the container's root; make
+  # ~/.config yours first, or the box user cannot write to it.
+  mkdir -p "$home/.config"
   with_manifest distrobox assemble create
   warm_box
 }
