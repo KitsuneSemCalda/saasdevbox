@@ -24,6 +24,7 @@ Starting points beyond the required ones. They are not a keyword match: judge wh
 | A failing test, an error, intermittent behavior | `debugging` | |
 | Slowness or a numeric performance target | `performance`; `algorithmic-project-review` to review a whole path | |
 | Logs, metrics, traces or an audit trail | `observability` | |
+| Documenting how the system works: architecture, parts, flows, operation, diagrams, guides | `system-docs` | |
 | A screen or interaction, including reviewing UX | `ui-design`, `accessibility` | `verifier` |
 | Assessing test coverage, checks or a verification plan | `qa-sufficiency` | |
 | Restructuring code and keeping its behavior | `principled-refactoring` | |

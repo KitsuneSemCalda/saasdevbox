@@ -305,7 +305,7 @@ See [decision 0015](decisions/0015-skill-library-base-and-freshness.md).
 - [x] One `vibedevbox init` that classifies the path from its files: creation, initialization, migration, update, recovery, verification, or a decision ([decision 0025](decisions/0025-one-init-command.md)). 67 stub tests; nine injected defects caught.
 - [x] Migration of projects with agent setups: kept files, skills linked for both agents, baseline report with possible conflicts; interpretation delegated to research ([decision 0026](decisions/0026-migrating-agent-projects.md)). Loop and research run on a migrated repository in the image (207 loop checks).
 - [ ] Pilot on both databases with creation through `init` (no run was recorded; see the evidence).
-- [ ] Rename the GitHub repository (the maintainer's action), then update the package `url` and the clone commands.
+- [x] Rename the GitHub repository to `KitsuneSemCalda/vibedevbox`, then update the package `url` and the clone commands (2026-12-10, maintainer authorized).
 - [x] `makepkg` for `vibedevbox-git` from the local branch: builds, with `doom/`, `legacy/` and both host commands; not installed.
 - [ ] Install the package over `saasdevbox-git`, and run `vibedevbox-host update` on a real SaaSDevBox box (needs the maintainer's go-ahead).
 - [ ] `init` on real third-party repositories with large agent setups, and by a person in a terminal.
@@ -317,3 +317,5 @@ See [decision 0015](decisions/0015-skill-library-base-and-freshness.md).
 - [x] The loop on a generated project's `web/`, with its protected files, Go module cache and check hosts. Tested in the box image with mock agents and a stub `tool/checks` (`test/loop_test.sh`, 215 checks).
 - [ ] The loop on a real generated `web/`: its real `tool/checks` in the jail (golangci-lint and Tailwind from mise, headless Chromium, govulncheck reaching vuln.go.dev).
 - [x] `.constitution/ARCHITECTURE.md` of a project created with `--web` describes `web/`.
+- [x] `system-docs` skill for documenting how a system works ([decision 0030](decisions/0030-system-docs-skill.md)). Generator tests pass (67 runs); its sources were opened on 2026-12-10.
+- [ ] Discovery of `system-docs` by the real Claude Code and Codex (`test/skills_test.sh` in the box), and a routing trial on a documentation task.

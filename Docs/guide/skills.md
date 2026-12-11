@@ -38,6 +38,7 @@ Each skill also links to online reading relevant to its work, with a short indic
 | `accessibility` | Keyboard, screen reader, contrast, focus, text scaling and motion |
 | `observability` | Logging, metrics, tracing, audit trails and alerts |
 | `performance` | Slowness or a numeric target, driven by measurement rather than speculation |
+| `system-docs` | Documentation of how the system works (architecture, parts, flows, operation, diagrams, guides), written from the code and checked against it |
 
 ### Security and privacy
 
@@ -71,7 +72,7 @@ The names remain `clitacks`, `code-design`, `ui-design` and `qa-sufficiency`: th
 
 ### Sources and licenses
 
-Skills were written for this project after reading upstream libraries at fixed revisions (listed in `.agents/skills/NOTICE.md`): the maintainer's own Skill-Library, `ponytail` (MIT), Addy Osmani's agent-skills (MIT), lgpd-skills (MIT), Privacy-Data-Protection-Skills (Apache-2.0, topic check only), garden-skills (MIT) and taste-skill (MIT). No upstream script, hook or dependency is included. `children-data`, `clitacks` and the four stack skills are this project's own.
+Skills were written for this project after reading upstream libraries at fixed revisions (listed in `.agents/skills/NOTICE.md`): the maintainer's own Skill-Library, `ponytail` (MIT), Addy Osmani's agent-skills (MIT), lgpd-skills (MIT), Privacy-Data-Protection-Skills (Apache-2.0, topic check only), garden-skills (MIT) and taste-skill (MIT). No upstream script, hook or dependency is included. `children-data`, `clitacks`, `code-design`, `qa-sufficiency`, `system-docs` and the four stack skills are this project's own; `system-docs` draws on Diátaxis, the C4 model, arc42 and Nygard's decision records ([decision 0030](../decisions/0030-system-docs-skill.md)).
 
 ## Subagents
 
