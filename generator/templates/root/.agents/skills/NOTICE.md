@@ -12,7 +12,7 @@ Written for VibeDevBox (then named SaaSDevBox) after reading the projects below 
 | https://github.com/ConardLi/garden-skills | f2d7adeaf53dcce3d0eb19cbffe8c04f4c636c2a | MIT, (c) 2026 the garden-skills authors | ui-design, visual-verification |
 | https://github.com/Leonxlnx/taste-skill | 952435f63acece7d2fcb4b4d3c1786c1c43603e0 | MIT, (c) 2026 Leonxlnx | ui-design |
 
-`children-data`, `clitacks`, `code-design`, `qa-sufficiency` and the stack skills (rails-api, flutter-app, phoenix, go-web) are VibeDevBox's own; the source records for the two new skills name their influences.
+`children-data`, `clitacks`, `code-design`, `qa-sufficiency`, `system-docs` and the stack skills (rails-api, flutter-app, phoenix, go-web) are VibeDevBox's own; the source records for the two new skills name their influences.
 
 ## MIT License (for the MIT sources above)
 
