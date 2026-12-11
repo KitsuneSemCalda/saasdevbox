@@ -2,6 +2,8 @@
 
 ## Vision
 
+VibeDevBox aims to provide infrastructure and a framework for agent-assisted software engineering: helping people and agents investigate ideas, build solutions, and evolve projects with shared context, evidence, verification, and human review. This is the product direction; the milestones and evidence below describe what has actually been implemented and checked.
+
 Build a local tool that combines a reusable development environment inspired by [WebDevBox](https://github.com/akitaonrails/webdevbox) with a generator for SaaS projects prepared for agent-assisted development.
 
 > **2026-12-10, direction change by the maintainer:** the project is renamed VibeDevBox (it was SaaSDevBox) and becomes general infrastructure for agent-assisted engineering, with SaaS as one application ([decision 0024](decisions/0024-vibedevbox-rename.md)). Its public interface is three commands: `init` prepares a project, new or existing ([decision 0025](decisions/0025-one-init-command.md), [0026](decisions/0026-migrating-agent-projects.md)); `research` produces verifiable knowledge ([0023](decisions/0023-research-mode.md)); `loop` implements approved objectives ([0011](decisions/0011-agent-environment.md)). The vision and initial scope below are the first milestone's, kept as written; the generator they describe is what `init` runs when it creates a project.

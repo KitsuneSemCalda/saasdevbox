@@ -1,6 +1,8 @@
 # VibeDevBox
 
-VibeDevBox is a development box and a method for building software with coding agents under human review. It gives a project written rules for its agents, a skill library, a sandboxed runner for Claude Code and Codex, and a place to keep verified knowledge, so that agent work is checked by tools and evidence rather than trusted.
+VibeDevBox is infrastructure and a framework for agent-assisted software engineering. It helps people and agents investigate ideas, build solutions, and evolve projects with shared context, evidence, verification, and human review.
+
+The infrastructure provides a reusable development box and a sandboxed runner for Claude Code and Codex. The framework brings together project instructions, skills, decisions, checks, and a knowledge library so that work and its evidence can be reviewed and revisited over time. Its capabilities and their validation are still evolving.
 
 It works on three steps, each one command:
 
@@ -8,7 +10,7 @@ It works on three steps, each one command:
 | --- | --- |
 | `vibedevbox init [PATH]` | Prepares a project: creates a new one, or sets up, migrates, updates or checks an existing repository. It says what it found and what it will do before it writes anything. |
 | `vibedevbox research --agent claude\|codex "QUESTION"` | An agent investigates a question in a sandbox. It writes only the project's knowledge library; experiments are run by the runner, which records their output as evidence. |
-| `vibedevbox loop --agent claude\|codex "OBJECTIVE"` | An agent implements an approved objective in a sandbox, on a separate clone. The project's checks decide when it is done; the commits are left for you to review and merge. |
+| `vibedevbox loop --agent claude\|codex "OBJECTIVE"` | An agent implements an approved objective in a sandbox, on a separate clone. The runner checks the work and leaves commits for you to review and merge. |
 
 SaaS products are one use: `init` on an empty directory generates a Rails API, a Flutter client and an optional Go web client with a working example. It also sets up repositories in other languages, keeping their own tools and checks.
 

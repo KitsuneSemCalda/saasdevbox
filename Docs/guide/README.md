@@ -17,10 +17,10 @@ This guide explains the whole project in one place. It summarizes; the detailed 
 
 ## What it is
 
-VibeDevBox is infrastructure for engineering software with coding agents under human review. It was called SaaSDevBox until 2026-12-10; building SaaS products is now one use of it ([decision 0024](../decisions/0024-vibedevbox-rename.md)). It combines:
+VibeDevBox is infrastructure and a framework for agent-assisted software engineering. It aims to help people and agents investigate ideas, build solutions, and evolve projects with shared context, evidence, verification, and human review. It was called SaaSDevBox until 2026-12-10; building SaaS products is now one use of it ([decision 0024](../decisions/0024-vibedevbox-rename.md)). Its infrastructure provides the environment and execution tools; its framework brings together project instructions, skills, decisions, checks, and knowledge. It combines:
 
 1. **The box.** A reusable Linux development environment (Arch Linux in a Distrobox container, built locally from a recipe; no image is published). It carries Ruby, Rails, Flutter, Go, Chromium, PostgreSQL, MariaDB, an optional Android toolchain, and command-line tools. It is inspired by [WebDevBox](https://github.com/akitaonrails/webdevbox).
-2. **The method, in three commands.** `vibedevbox init` sets the conditions for engineering: it creates a project, or sets up, migrates, updates or checks an existing repository, deciding which from what it finds ([decision 0025](../decisions/0025-one-init-command.md)). `vibedevbox research` produces verifiable knowledge in the project's knowledge library. `vibedevbox loop` turns an approved objective into a verified change. Each project gets the instructions agents read: `AGENTS.md`, a constitution, a skill library and subagents.
+2. **The framework, in three commands.** `vibedevbox init` sets the conditions for engineering: it creates a project, or sets up, migrates, updates or checks an existing repository, deciding which from what it finds ([decision 0025](../decisions/0025-one-init-command.md)). `vibedevbox research` records research and evidence in the project's knowledge library. `vibedevbox loop` implements an approved objective and runs the project's checks before leaving changes for review. Each project gets the instructions agents read: `AGENTS.md`, a constitution, a skill library and subagents.
 3. **A project template**, used when `init` creates a project: a Rails API, a Flutter client, an optional Go web client, a working "notes" example, tests, local checks and CI.
 
 ## The idea
@@ -33,7 +33,7 @@ Three rules shape everything:
 - **Skills are routed in two layers** to save tokens in daily use: *skill routing* chooses which method to apply, and *paranoid routing* chooses how hard to question and verify, according to risk. The agent's entry file stays small and points to a "constitution" split into short files. See [constitution.md](constitution.md).
 - **Third-party skills and agents are never used unchecked.** Good ideas from other people's libraries are re-implemented as local skills, after reading the source and confirming it. See [skills.md](skills.md).
 
-The goal is understandable, verifiable software built with agents under human review, in a new project or an existing one. **Init establishes the conditions for engineering; research produces verifiable knowledge; the loop turns objectives into verified implementations.** A generated project is **not** production-ready and does not contain business features, authentication or billing.
+The goal is understandable, verifiable software built with agents under human review, in a new project or an existing one. **Init prepares the project; research records knowledge and evidence; the loop implements objectives and runs checks for human review.** Passing checks does not prove correctness. A generated project is **not** production-ready and does not contain business features, authentication or billing.
 
 ```text
 vibedevbox/                 this repository
