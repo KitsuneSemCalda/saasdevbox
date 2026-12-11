@@ -1,5 +1,5 @@
 # Build from the repository root: podman build -t vibedevbox -f box/Containerfile .
-# Pilot inputs are recorded in Docs/decisions/0001-pilot.md.
+# Pilot inputs are recorded in docs/decisions/0001-pilot.md.
 FROM docker.io/library/archlinux:base-devel@sha256:149aff45a4d11214cf7be8fb6d5ec9ff85403acf1302b0cdd4f733cd58599eee
 
 ARG RUBY_VERSION=4.0.10

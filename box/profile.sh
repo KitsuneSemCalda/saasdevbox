@@ -12,7 +12,7 @@ export EDITOR="emacs -nw" VISUAL="emacs -nw"
 case :$PATH: in *":$HOME/.config/emacs/bin:"*) ;; *) PATH="$PATH:$HOME/.config/emacs/bin" ;; esac
 # The box's own state (databases, agent logins and memory, loop runs). A home from
 # before the rename to VibeDevBox keeps it in ~/.saasdevbox, which stays in use;
-# generated projects read this variable. See Docs/decisions/0024-vibedevbox-rename.md.
+# generated projects read this variable. See docs/decisions/0024-vibedevbox-rename.md.
 # Always from this HOME: a value inherited from the host or from a shell with
 # another HOME would point at someone else's databases.
 VIBEDEVBOX_STATE=$HOME/.vibedevbox

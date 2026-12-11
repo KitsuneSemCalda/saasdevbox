@@ -14,7 +14,7 @@ It works on three steps, each one command:
 
 SaaS products are one use: `init` on an empty directory generates a Rails API, a Flutter client and an optional Go web client with a working example. It also sets up repositories in other languages, keeping their own tools and checks.
 
-> **Early prototype.** The box has been exercised on one x86_64 Arch-based host. The generated example has no authentication and is not ready for production. The box shares your home and display and is **not a security boundary**; ai-jail limits an agent's mistakes, not hostile code. See [files and persistence](box/README.md#files-and-persistence) and the [task list](Docs/todo.md).
+> **Early prototype.** The box has been exercised on one x86_64 Arch-based host. The generated example has no authentication and is not ready for production. The box shares your home and display and is **not a security boundary**; ai-jail limits an agent's mistakes, not hostile code. See [files and persistence](box/README.md#files-and-persistence) and the [task list](docs/todo.md).
 
 ## Get started
 
@@ -48,9 +48,9 @@ cd shop && ~/vibedevbox/box/vibedevbox-host run -- script/dev
 
 Inside the box (`vibedevbox-host enter`) the same commands are `vibedevbox init`, `vibedevbox research` and `vibedevbox loop`. The box has a home of its own, so work in your host's directories, which the box sees at the same paths.
 
-To use agents, install them once with `vibedevbox-agents-setup`, approve them for the project (`agents:` in `.vibedevbox.yml`), commit what `init` wrote, and run `vibedevbox research` or `vibedevbox loop`. The [usage guide](Docs/guide/usage.md) walks through it.
+To use agents, install them once with `vibedevbox-agents-setup`, approve them for the project (`agents:` in `.vibedevbox.yml`), commit what `init` wrote, and run `vibedevbox research` or `vibedevbox loop`. The [usage guide](docs/guide/usage.md) walks through it.
 
-Projects and boxes set up under the earlier name, **SaaSDevBox**, keep working: their box, databases, logins and memory are used where they are. See [decision 0024](Docs/decisions/0024-vibedevbox-rename.md).
+Projects and boxes set up under the earlier name, **SaaSDevBox**, keep working: their box, databases, logins and memory are used where they are. See [decision 0024](docs/decisions/0024-vibedevbox-rename.md).
 
 ## What you get
 
@@ -64,9 +64,9 @@ VibeDevBox is inspired by [WebDevBox](https://github.com/akitaonrails/webdevbox)
 
 ## Learn more
 
-- [Guide](Docs/guide/README.md): what it is, [usage](Docs/guide/usage.md), [commands](Docs/guide/cli.md), [diagrams](Docs/guide/diagrams.md) and the reasoning behind each choice.
+- [Guide](docs/guide/README.md): what it is, [usage](docs/guide/usage.md), [commands](docs/guide/cli.md), [diagrams](docs/guide/diagrams.md) and the reasoning behind each choice.
 - [Development box](box/README.md): configuration, databases, updates, platform tools and troubleshooting.
-- [Decisions](Docs/decisions/), [evidence](Docs/evidence/) and the [task list](Docs/todo.md): what was chosen, what was measured, and what is open.
+- [Decisions](docs/decisions/), [evidence](docs/evidence/) and the [task list](docs/todo.md): what was chosen, what was measured, and what is open.
 - [Agent instructions](AGENTS.md): working on VibeDevBox itself.
 
 ## License

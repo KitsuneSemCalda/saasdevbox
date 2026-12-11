@@ -8,7 +8,7 @@ url='https://github.com/KitsuneSemCalda/vibedevbox'
 license=(BSD-3-Clause)
 depends=(bash podman distrobox)
 makedepends=(git)
-# Named saasdevbox-git before the rename (Docs/decisions/0024-vibedevbox-rename.md).
+# Named saasdevbox-git before the rename (docs/decisions/0024-vibedevbox-rename.md).
 provides=(saasdevbox-git)
 conflicts=(saasdevbox-git)
 replaces=(saasdevbox-git)

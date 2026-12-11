@@ -4,7 +4,7 @@
 # `vibedevbox loop`: runs a coding agent without permission prompts, only inside
 # ai-jail, on a separate clone of one subsystem of a generated project. The checks
 # run in a second jail; commits are made here, outside, and nothing is pushed.
-# See Docs/decisions/0011-agent-environment.md.
+# See docs/decisions/0011-agent-environment.md.
 require "digest"
 require "etc"
 require "fileutils"
@@ -16,7 +16,7 @@ require "socket"
 require "yaml"
 
 # The box's state: VIBEDEVBOX_STATE, else ~/.vibedevbox, or ~/.saasdevbox in a home
-# from before the rename that has only that (Docs/decisions/0024-vibedevbox-rename.md).
+# from before the rename that has only that (docs/decisions/0024-vibedevbox-rename.md).
 STATE = ENV.fetch("VIBEDEVBOX_STATE") do
   [".vibedevbox", ".saasdevbox"].map { |name| File.join(Dir.home, name) }
                                 .then { |new, old| File.exist?(new) || !File.directory?(old) ? new : old }

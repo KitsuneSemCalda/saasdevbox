@@ -15,7 +15,7 @@ database=postgresql
 
 # An installation from before the rename (SaaSDevBox) keeps its own names, so its
 # box, its home (databases, logins, agent memory) and its settings are used as
-# they are; nothing is moved or renamed. See Docs/decisions/0024-vibedevbox-rename.md.
+# they are; nothing is moved or renamed. See docs/decisions/0024-vibedevbox-rename.md.
 legacy=false
 legacy_config=${XDG_CONFIG_HOME:-$HOME/.config}/saasdevbox
 legacy_home=$HOME/.local/share/saasdevbox/home
@@ -205,7 +205,7 @@ doctor() {
   warn network "not checked: setup and project generation download packages."
   if [ -f "$config" ]; then ok config "$config"; else ok config "none; defaults are used"; fi
   if $legacy; then
-    warn legacy "a SaaSDevBox installation: box '$name', home $home, settings in $config_dir; kept as they are (see Docs/decisions/0024-vibedevbox-rename.md to move them)"
+    warn legacy "a SaaSDevBox installation: box '$name', home $home, settings in $config_dir; kept as they are (see docs/decisions/0024-vibedevbox-rename.md to move them)"
   fi
   if [ -f "$extra" ]; then ok extra "$extra will be built on top of the base image"; fi
   if ! in_container && command -v podman >/dev/null && box_exists 2>/dev/null; then

@@ -18,8 +18,8 @@
 | Skill | A written method an agent loads when its description matches the work |
 | Subagent | An agent with its own context and model, started by the main agent (`reviewer`, `researcher`, `verifier`) |
 | Notes example | The synthetic feature (create and list notes) that exercises client, API and database |
-| Pilot | The first end-to-end run used to validate a flow; see `Docs/decisions/0001-pilot.md` |
-| Decision record | A numbered file in `Docs/decisions/` with context, choice, alternatives, consequences and when to revisit |
+| Pilot | The first end-to-end run used to validate a flow; see `docs/decisions/0001-pilot.md` |
+| Decision record | A numbered file in `docs/decisions/` with context, choice, alternatives, consequences and when to revisit |
 | Evidence | A dated record of what was actually run, with conditions and limits |
 | Vibe engineering | Using agents to widen investigation and implementation, with justified decisions, executable checks and human review |
 | `api/`, `app/`, `web/` | Backend, native client, web client directories of a generated project |

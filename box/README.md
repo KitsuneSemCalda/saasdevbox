@@ -2,7 +2,7 @@
 
 This repository distributes the **description** of the box (`Containerfile`, `distrobox.ini` and scripts), not an image. No image is published to a registry: you build it on your own machine and can change it before building.
 
-Inputs, versions and limits are in the [pilot definition](../Docs/decisions/0001-pilot.md). Only an x86_64 host is covered.
+Inputs, versions and limits are in the [pilot definition](../docs/decisions/0001-pilot.md). Only an x86_64 host is covered.
 
 ## Requirements
 
@@ -115,11 +115,11 @@ Fish is the login shell of your user inside the box (Distrobox runs `chsh -s /bi
 | `ssh`, `gh` | Git over SSH and the GitHub CLI, with your host's logins ([below](#git-ssh-and-github-logins)) |
 | `gh-cleaner` | Review and delete your GitHub repositories, with a classifier of your earlier choices ([gh-cleaner](https://github.com/KitsuneSemCalda/gh-cleaner)); start with `gh-cleaner --dry-run` |
 
-Abbreviations, for a generated project's root: `api-check`, `app-check`, `web-check`, `dev`, `e2e` and `db` (`vibedevbox-db`); for the three steps: `vi-init`, `vi-plan` (`init --dry-run`), `clprompt` and `coprompt` (the loop), `clr-prompt` and `cor-prompt` (research). Every abbreviation is in [the CLI guide](../Docs/guide/cli.md#fish-abbreviations).
+Abbreviations, for a generated project's root: `api-check`, `app-check`, `web-check`, `dev`, `e2e` and `db` (`vibedevbox-db`); for the three steps: `vi-init`, `vi-plan` (`init --dry-run`), `clprompt` and `coprompt` (the loop), `clr-prompt` and `cor-prompt` (research). Every abbreviation is in [the CLI guide](../docs/guide/cli.md#fish-abbreviations).
 
 In a generated project the prompt shows the Rails version in `api/Gemfile.lock`, the box's Flutter version, whether the database server is running and whether the API is. `API ●` means a server that wrote `api/tmp/pids/dev.pid` or `server.pid` is alive.
 
-- Abbreviations for Git, listing files and going up (`gs`, `ll`, `...`), **Ctrl+G** to jump to a repository in your projects directory, and in tmux (prefix Ctrl+B) `|` and `-` to split, `h j k l` between panes, `S` to pick a session or open a project, `G` for lazygit and `P` for a shell in a popup. The full list is in [the CLI guide](../Docs/guide/cli.md#keys).
+- Abbreviations for Git, listing files and going up (`gs`, `ll`, `...`), **Ctrl+G** to jump to a repository in your projects directory, and in tmux (prefix Ctrl+B) `|` and `-` to split, `h j k l` between panes, `S` to pick a session or open a project, `G` for lazygit and `P` for a shell in a popup. The full list is in [the CLI guide](../docs/guide/cli.md#keys).
 - Your `~/.config/fish`, `~/.config/starship.toml` and `~/.tmux.conf` (or `~/.config/tmux/tmux.conf`) in the box home override the box defaults. A file in `~/.config/fish/conf.d/` named like one of the box's (`vibedevbox.fish`, `vibedevbox-abbr.fish`, `vibedevbox-keys.fish`) replaces it. The box's tmux files are in `/etc/vibedevbox/tmux/`.
 - `tmux` in the box uses its own socket in `~/.vibedevbox/tmux`, so it does not join the host's server.
 - Tools mise installs for a project come before the box's Ruby and Flutter; until you install one, the box's are used. A generated project has a `mise.toml` for CI, and mise warns about it until you run `mise trust` there.
@@ -127,7 +127,7 @@ In a generated project the prompt shows the Rails version in `api/Gemfile.lock`,
 
 ## Git, SSH and GitHub logins
 
-`setup` and `update` mount your host's `~/.gitconfig`, `~/.config/git/`, `~/.netrc`, `~/.ssh/` and `~/.config/gh/`, those that exist, **read-only** at the same places in the box home. So `git` commits as you, pushes over SSH or HTTPS, and `gh` and `gh-cleaner` are logged in, without a second login in the box. A box created earlier needs `vibedevbox-host update`. See [decision 0027](../Docs/decisions/0027-host-git-logins.md).
+`setup` and `update` mount your host's `~/.gitconfig`, `~/.config/git/`, `~/.netrc`, `~/.ssh/` and `~/.config/gh/`, those that exist, **read-only** at the same places in the box home. So `git` commits as you, pushes over SSH or HTTPS, and `gh` and `gh-cleaner` are logged in, without a second login in the box. A box created earlier needs `vibedevbox-host update`. See [decision 0027](../docs/decisions/0027-host-git-logins.md).
 
 - Change them on the host. `git config --global` in the box writes to the box's own `~/.config/vibedevbox/gitconfig`, which reads the host's files first.
 - `gh auth login` fails in the box: log in on the host. A token kept in the host's keyring rather than `~/.config/gh/hosts.yml` is not seen; set `GH_TOKEN`.
@@ -145,7 +145,7 @@ vibedevbox-emacs-setup   # Doom at a pinned commit; a few minutes the first time
 emacs                    # SPC h d h is Doom's help; SPC g g is Magit
 ```
 
-The configuration (`~/.config/doom`, copied from `/etc/vibedevbox/doom` only when you have none) covers Ruby and Rails, Go and Templ, HTML, CSS and JavaScript, Dart and Flutter, Elixir, Markdown, YAML, JSON, TOML and Org, with Magit and language servers through Eglot. The servers for Go, Ruby, Dart, HTML, CSS, JavaScript, JSON, YAML and TOML are in the box; Templ's is the `templ` that the project's `web/go.mod` pins (`go tool templ lsp`); Elixir's is not there. Doom lives in the box home and survives `vibedevbox-host update`; run `vibedevbox-emacs-setup` again after an update that changes its pinned commit, and `doom sync` after changing `~/.config/doom/init.el`. Your host's Emacs configuration is not used or touched. See [decision 0022](../Docs/decisions/0022-terminal-emacs.md).
+The configuration (`~/.config/doom`, copied from `/etc/vibedevbox/doom` only when you have none) covers Ruby and Rails, Go and Templ, HTML, CSS and JavaScript, Dart and Flutter, Elixir, Markdown, YAML, JSON, TOML and Org, with Magit and language servers through Eglot. The servers for Go, Ruby, Dart, HTML, CSS, JavaScript, JSON, YAML and TOML are in the box; Templ's is the `templ` that the project's `web/go.mod` pins (`go tool templ lsp`); Elixir's is not there. Doom lives in the box home and survives `vibedevbox-host update`; run `vibedevbox-emacs-setup` again after an update that changes its pinned commit, and `doom sync` after changing `~/.config/doom/init.el`. Your host's Emacs configuration is not used or touched. See [decision 0022](../docs/decisions/0022-terminal-emacs.md).
 
 ## Prepare a project
 
@@ -161,7 +161,7 @@ In the box, `~` is the box's own home; use your host's paths (`$DISTROBOX_HOST_H
 
 `init` first says what it found and what it will do. For a missing or empty directory it creates a project; add `--web` for a web client in `web/` (Go, Templ, htmx, Alpine.js, Tailwind CSS). In a terminal it first asks about the product with `gum`; the answers go to `docs/product/context.md`. `--answers FILE` gives them as YAML, `--no-input` skips them.
 
-For a repository that already exists, at its Git root, it adds the constitution, agent settings, skills and knowledge library without replacing any file, keeps any agent setup it finds, and writes `.vibedevbox.yml` with the checks, approved agents, logins and memory the loop may use. On a repository set up earlier it adds what is missing, or only verifies ([decisions 0019](../Docs/decisions/0019-init-existing-projects.md), [0025](../Docs/decisions/0025-one-init-command.md), [0026](../Docs/decisions/0026-migrating-agent-projects.md)).
+For a repository that already exists, at its Git root, it adds the constitution, agent settings, skills and knowledge library without replacing any file, keeps any agent setup it finds, and writes `.vibedevbox.yml` with the checks, approved agents, logins and memory the loop may use. On a repository set up earlier it adds what is missing, or only verifies ([decisions 0019](../docs/decisions/0019-init-existing-projects.md), [0025](../docs/decisions/0025-one-init-command.md), [0026](../docs/decisions/0026-migrating-agent-projects.md)).
 
 When it creates a project, it runs `rails new` and `flutter create`, which need network access, adds the example and runs `git init` without committing. It prints one line per step and keeps the full command output in a log under the temporary directory, whose path it prints; `--verbose` shows the output as it happens, and `vibedevbox --help` lists the naming rules.
 
@@ -187,7 +187,7 @@ Servers listen on Unix sockets in `~/.vibedevbox/run` only, without passwords. T
 ## Other targets
 
 - **AppImage:** `script/appimage` in a generated project. Expect it not to run on distributions older than the box's libraries.
-- **Android:** Create a project with `vibedevbox init PATH --android`. Run `vibedevbox-host android` on the host to review Google's terms and install the SDK and emulator, then start the emulator with `vibedevbox-host emulator start`. See the generated project's README for the API and Flutter commands; `script/dev` runs the Linux client only. The [Android pilot](../Docs/todo.md#2-build-and-recreate-the-box) exercised a debug build and notes flow on one emulator, both headless and windowed. A physical device, release build and signing have not been tested.
+- **Android:** Create a project with `vibedevbox init PATH --android`. Run `vibedevbox-host android` on the host to review Google's terms and install the SDK and emulator, then start the emulator with `vibedevbox-host emulator start`. See the generated project's README for the API and Flutter commands; `script/dev` runs the Linux client only. The [Android pilot](../docs/todo.md#2-build-and-recreate-the-box) exercised a debug build and notes flow on one emulator, both headless and windowed. A physical device, release build and signing have not been tested.
 - **iOS:** see [isim](#ios-simulator-isim) below.
 - **Windows:** `vibedevbox-wine program.exe` runs Windows programs with Proton-GE. Building a Flutter Windows app here does not work and is not set up.
 
@@ -199,15 +199,15 @@ cd shop/api
 vibedevbox loop --agent claude "Add pagination to the notes index"
 ```
 
-`claude` and `codex` are then on `PATH` in Fish for ordinary sessions. `vibedevbox loop` (abbreviations `clprompt` and `coprompt`) is the unattended mode: no permission prompts, inside ai-jail, on a clone of `api/`, `app/` or `web/` (or of the whole repository set up with `init`), with commits only after the checks pass and nothing pushed. **ai-jail protects against an agent's mistakes, not against hostile code** ([decision 0011](../Docs/decisions/0011-agent-environment.md)). One authenticated run with Claude Code and the host's login passed on 2026-12-09; Codex reached the API and hit the account's usage limit.
+`claude` and `codex` are then on `PATH` in Fish for ordinary sessions. `vibedevbox loop` (abbreviations `clprompt` and `coprompt`) is the unattended mode: no permission prompts, inside ai-jail, on a clone of `api/`, `app/` or `web/` (or of the whole repository set up with `init`), with commits only after the checks pass and nothing pushed. **ai-jail protects against an agent's mistakes, not against hostile code** ([decision 0011](../docs/decisions/0011-agent-environment.md)). One authenticated run with Claude Code and the host's login passed on 2026-12-09; Codex reached the API and hit the account's usage limit.
 
-**Research.** `vibedevbox research --agent claude "question"` (abbreviations `clr-prompt` and `cor-prompt`) runs the same way but writes only the project's `.knowledge-library/`: research notes, sources, experiments and evidence. Experiments run on a throwaway copy, and their evidence is written by the runner, not the agent. You review the conclusion at the end and may approve an implementation objective for `vibedevbox loop` ([decision 0023](../Docs/decisions/0023-research-mode.md)).
+**Research.** `vibedevbox research --agent claude "question"` (abbreviations `clr-prompt` and `cor-prompt`) runs the same way but writes only the project's `.knowledge-library/`: research notes, sources, experiments and evidence. Experiments run on a throwaway copy, and their evidence is written by the runner, not the agent. You review the conclusion at the end and may approve an implementation objective for `vibedevbox loop` ([decision 0023](../docs/decisions/0023-research-mode.md)).
 
-**Questions.** An agent that needs you stops an iteration with questions; the loop shows them with `gum`, with the agent's reasons, options, recommendation and evidence, and resumes with your answers. Decisions are recorded in `docs/decisions/`. Answers never loosen the jail, protected files or checks. Without a terminal the loop prints the questions and stops ([decision 0020](../Docs/decisions/0020-loop-questions.md)).
+**Questions.** An agent that needs you stops an iteration with questions; the loop shows them with `gum`, with the agent's reasons, options, recommendation and evidence, and resumes with your answers. Decisions are recorded in `docs/decisions/`. Answers never loosen the jail, protected files or checks. Without a terminal the loop prints the questions and stops ([decision 0020](../docs/decisions/0020-loop-questions.md)).
 
-**Login.** If you are logged in to Claude Code or Codex on the host, the loop uses that login: the box sees your home through Distrobox. It takes only the agent's own login from `~/.claude/.credentials.json` (not the MCP tokens kept in the same file) or `~/.codex/auth.json`, gives it to the agent in a private home for the project, and writes a renewed token back to that file. Both agents' refresh tokens work once, so a copy left behind would log the other side out ([decision 0017](../Docs/decisions/0017-host-login-reuse.md)). Without a host login it uses the box's own (`vibedevbox loop login claude` or `codex`), then an API key from the environment (`ANTHROPIC_API_KEY`; `CODEX_API_KEY` or `OPENAI_API_KEY`). `--auth host|box|key` picks one. Not found: a login in the OS keyring or under a non-default `CLAUDE_CONFIG_DIR` or `CODEX_HOME`.
+**Login.** If you are logged in to Claude Code or Codex on the host, the loop uses that login: the box sees your home through Distrobox. It takes only the agent's own login from `~/.claude/.credentials.json` (not the MCP tokens kept in the same file) or `~/.codex/auth.json`, gives it to the agent in a private home for the project, and writes a renewed token back to that file. Both agents' refresh tokens work once, so a copy left behind would log the other side out ([decision 0017](../docs/decisions/0017-host-login-reuse.md)). Without a host login it uses the box's own (`vibedevbox loop login claude` or `codex`), then an API key from the environment (`ANTHROPIC_API_KEY`; `CODEX_API_KEY` or `OPENAI_API_KEY`). `--auth host|box|key` picks one. Not found: a login in the OS keyring or under a non-default `CLAUDE_CONFIG_DIR` or `CODEX_HOME`.
 
-A generated project carries its own skills in `.agents/skills/` (Claude Code sees the same files through `.claude/skills/`) and three subagents, `reviewer`, `researcher` and `verifier` (the last runs on a small model; [decision 0014](../Docs/decisions/0014-verifier-subagent.md)). The agents choose skills themselves; which ones they pick has not been measured yet ([decision 0012](../Docs/decisions/0012-skill-library.md)).
+A generated project carries its own skills in `.agents/skills/` (Claude Code sees the same files through `.claude/skills/`) and three subagents, `reviewer`, `researcher` and `verifier` (the last runs on a small model; [decision 0014](../docs/decisions/0014-verifier-subagent.md)). The agents choose skills themselves; which ones they pick has not been measured yet ([decision 0012](../docs/decisions/0012-skill-library.md)).
 
 ## iOS simulator (isim)
 
@@ -217,7 +217,7 @@ vibedevbox-host emulator start --ios   # add --headless without a display
 vibedevbox-host emulator stop --ios
 ```
 
-[isim](https://github.com/kolabs-dev/isim) is **not Apple's simulator**. It runs Swift and Objective-C apps against its own reimplementation of the frameworks. **It has not been shown to run a Flutter app**, including the generated one, and it cannot build for a device ([decision 0008](../Docs/decisions/0008-ios-alternatives.md)). Android stays the default and the only emulator that ran the app.
+[isim](https://github.com/kolabs-dev/isim) is **not Apple's simulator**. It runs Swift and Objective-C apps against its own reimplementation of the frameworks. **It has not been shown to run a Flutter app**, including the generated one, and it cannot build for a device ([decision 0008](../docs/decisions/0008-ios-alternatives.md)). Android stays the default and the only emulator that ran the app.
 
 The release is pinned and checked against a checksum kept in `vibedevbox-ios-setup`; the project publishes no build attestation. `isim` on the box's `PATH` is that release (`isim install App.app`, `isim help`). Do not use `isim update`: it runs a script from the project's main branch.
 
@@ -264,4 +264,4 @@ vibedevbox-host xcross                 # once: unpacks xcross 2.2.2 into the box
 
 [xcross](https://github.com/arxdeus/xcross) says it builds a Flutter app, signs it and installs it on an iPhone with iOS 17 or later from Linux. **It has not been run in this box**: no app was built with it and no iPhone was tried. The setup script only checks the pinned release against the checksum kept in `vibedevbox-xcross-setup` and unpacks it to `~/.local/lib/vibedevbox/xcross`; the project publishes no build attestation. It does not run `xcross setup` and does not install Swift 6.4, an Xcode SDK or any credentials. Those are yours, under Apple's terms.
 
-xcross is under the AGPL-3.0. By default it signs in to Apple through a third-party anisette server that sees the login traffic; its documentation says an App Store Connect API key avoids that. See [decision 0008](../Docs/decisions/0008-ios-alternatives.md).
+xcross is under the AGPL-3.0. By default it signs in to Apple through a third-party anisette server that sees the login traffic; its documentation says an App Store Connect API key avoids that. See [decision 0008](../docs/decisions/0008-ios-alternatives.md).

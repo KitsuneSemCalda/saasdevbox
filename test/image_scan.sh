@@ -6,7 +6,7 @@
 # The archive is pinned by version and sha256. The checksum comes from Grype's release
 # checksum file, whose sigstore signature was verified once with cosign (identity
 # github.com/anchore/grype .github/workflows/release.yaml on refs/heads/main, issuer
-# token.actions.githubusercontent.com); see Docs/decisions/0007-image-vulnerability-scanner.md.
+# token.actions.githubusercontent.com); see docs/decisions/0007-image-vulnerability-scanner.md.
 set -euo pipefail
 
 version=0.122.1

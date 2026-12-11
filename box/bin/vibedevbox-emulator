@@ -10,7 +10,7 @@ image=${ANDROID_SYSTEM_IMAGE:-system-images/android-35/google_apis/x86_64}
 image=${image//;//}   # accept the old ";" form too
 avd=${VIBEDEVBOX_AVD:-vibedevbox}
 # Software rendering by default: with `auto` the emulator crashed or closed itself on
-# the one machine it was tried on (see Docs/todo.md, Android pilot).
+# the one machine it was tried on (see docs/todo.md, Android pilot).
 gpu=${VIBEDEVBOX_EMULATOR_GPU:-${SAASDEVBOX_EMULATOR_GPU:-swiftshader_indirect}} # the second is its name before the rename
 log=${TMPDIR:-/tmp}/vibedevbox-emulator.log
 boot_timeout=${VIBEDEVBOX_EMULATOR_TIMEOUT:-300}
