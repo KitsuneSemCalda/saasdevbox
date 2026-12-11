@@ -63,6 +63,11 @@ DESCRIPTION = <<~TEXT
   with gum it asks questions and for your approval; --no-input or no terminal
   asks nothing and changes no existing file. --dry-run shows the plan only.
 
+  --no-form skips creation: a new or empty directory gets an empty Git repository
+  and only the framework (constitution, skills, subagents, knowledge library and
+  .vibedevbox.yml), with no Rails, Flutter or web. The toolchain is yours: put its
+  commands in `checks` of .vibedevbox.yml.
+
   The project name for creation is the directory's name: a-z, 0-9 and _,
   starting with a letter, at most 50 characters, and not reserved by Dart, Ruby,
   Rails or the example.
@@ -73,6 +78,7 @@ DESCRIPTION = <<~TEXT
   Examples:
     vibedevbox init ~/Projects/shop --web
     vibedevbox init --dry-run
+    vibedevbox init ~/Projects/tool --no-form
     vibedevbox init ~/Projects/blog --database mysql --answers product.yml
 TEXT
 # Dart reserved words, plus names that collide with Dart packages, Rails or the example.
@@ -491,10 +497,34 @@ if %w[loop research].include?(ARGV.first)
   end
 end
 
+# --no-form: a new or empty directory becomes an empty Git repository set up with
+# the framework only (constitution, skills, subagents, knowledge library and
+# configuration), with none of the generated stack. The toolchain is the
+# developer's: add its commands to `checks` in .vibedevbox.yml (or in --answers).
+def no_form(path, state, options)
+  unless %i[create empty_repository].include?(state.name)
+    raise Vibedevbox::Init::Invalid, "--no-form is for a directory that does not exist or is empty; " \
+                                     "#{path} is not: #{state.operation.downcase} (#{state.evidence.first})"
+  end
+  if options.values_at(:database_given, :android, :windows, :web).any?
+    raise Vibedevbox::Init::Invalid, "--no-form generates no stack: drop --database, --android, --windows and --web"
+  end
+
+  evidence = state.evidence + ["--no-form: no stack is generated, only the framework is set up"]
+  return Vibedevbox::Classify.state(:initialize, evidence) if options[:dry_run] && !File.directory?(path)
+
+  FileUtils.mkdir_p(path)
+  unless File.directory?(File.join(path, ".git"))
+    system("git", "-C", path, "init", "-q") || raise(Failure, "git init failed in #{path}")
+  end
+  Vibedevbox::Classify.state(:initialize, evidence)
+end
+
 # What init does with the state Classify reports. Anything that needs a decision
 # stops with the evidence, before anything is written.
 def run_init(path, options)
   state = Vibedevbox::Classify.call(path)
+  state = no_form(path, state, options) if options[:no_form]
   if state.ambiguous?
     choice = options[:as]&.to_sym
     if choice.nil? && options[:interactive] && !options[:no_input]
@@ -512,6 +542,9 @@ def run_init(path, options)
                                      "(#{state.evidence.first})"
   end
   puts "#{state.operation}: #{state.evidence.join('; ')}"
+  # --no-form on a path that does not exist yet: there is nothing to inspect.
+  return puts("\nDry run: nothing was written. It would create #{path} as a Git repository with the framework only.") if options[:no_form] && options[:dry_run] && !File.directory?(path)
+
   stack_given = options.values_at(:database_given, :android, :windows, :web).any?
   if stack_given && state.name != :create
     raise Vibedevbox::Init::Invalid, "--database, --android, --windows and --web choose what creation generates; " \
@@ -563,6 +596,7 @@ parser = OptionParser.new("#{USAGE}\n\n#{DESCRIPTION}\nOptions:") do |o|
   o.on("--answers FILE", "Answers as YAML: product questions when creating, project questions otherwise") { |v| options[:answers_file] = v }
   o.on("--no-input", "Ask nothing, even in a terminal") { options[:no_input] = true }
   o.on("--as OPERATION", "When the directory needs a decision: create or initialize") { |v| options[:as] = v }
+  o.on("--no-form", "In a new or empty directory, set up only the framework: no Rails, Flutter or web (the toolchain is yours)") { options[:no_form] = true }
   o.separator ""
   o.separator "When init creates a project:"
   o.on("--database NAME", "postgresql (default) or mysql (MariaDB)") { |v| options[:database] = v; options[:database_given] = true }

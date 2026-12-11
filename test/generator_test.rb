@@ -690,6 +690,32 @@ class GeneratorTest < Minitest::Test
     assert_equal 1, after.keys.count { |p| p.start_with?(".knowledge-library/research/") && p.end_with?("baseline.md") }
   end
 
+  def test_init_no_form_sets_up_only_the_framework_in_a_new_directory
+    parent = Dir.mktmpdir("no-form")
+    path = File.join(parent, "Tool-Go")
+    output, status = cli("init", path, "--no-form", "--no-input", path: host_path)
+    assert status.success?, output
+    assert_includes output, "no stack is generated"
+    after = tree(path)
+    %w[.vibedevbox.yml .constitution/LOOP.md AGENTS.md CLAUDE.md].each { |file| assert after.key?(file), "#{file} is missing" }
+    %w[api app web script].each { |dir| refute File.exist?(File.join(path, dir)), "#{dir}/ was generated" }
+    assert File.directory?(File.join(path, ".git")), "no Git repository"
+    assert_includes after[".vibedevbox.yml"], "project: Tool-Go"
+    _, again = cli("init", path, "--no-form", path: host_path)
+    refute again.success?, "--no-form on a directory that is not empty must be refused"
+  end
+
+  def test_init_no_form_refuses_a_stack_and_writes_nothing_on_a_dry_run
+    parent = Dir.mktmpdir("no-form-dry")
+    path = File.join(parent, "tool")
+    output, status = cli("init", path, "--no-form", "--web", path: host_path)
+    refute status.success?
+    assert_includes output, "generates no stack"
+    output, status = cli("init", path, "--no-form", "--dry-run", path: host_path)
+    assert status.success?, output
+    refute File.exist?(path), "a dry run created the directory"
+  end
+
   def test_init_links_a_skill_that_has_the_name_of_a_library_skill_once
     repo = git_repo("owns_debugging", {
       ".agents/skills/debugging/SKILL.md" => "---\nname: debugging\n---\nOur own.\n",
