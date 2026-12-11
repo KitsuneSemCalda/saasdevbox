@@ -81,6 +81,6 @@ Used across the repository ([AGENTS.md](../../AGENTS.md)):
 - **Tested with mock agents only:** the loop on `web/` (its checks ran as a stub; real web checks inside the jail have not run). One real loop run with Claude Code passed; Codex hit its account's usage limit.
 - **Not implemented:** Phoenix as an alternative backend, authentication, billing, any production deployment. They are planned or proposed only.
 - **Not covered:** ARM64, other hosts, Docker as the engine, macOS, iOS builds (third-party options were studied but none was shown to run a Flutter app).
-- **Not yet run on GitHub:** the CI workflows. Their runner limits and the branch gate are unmeasured.
+- **On GitHub:** this repository's CI has run since 2026-12-06 and its required checks block `master`; the generated project's workflow ran for both databases on 2026-12-07, without the `--web` and `--windows` steps. Disk use on the runner was not recorded.
 
 The [task list](../todo.md) is the live record of what is open.

@@ -295,7 +295,7 @@ flowchart LR
     PK --> PB["publish<br/>verify checksum ·<br/>create GitHub Release"]
 ```
 
-No image is built or published. The workflows have **not run on GitHub yet**, so runner limits and the branch gate are unmeasured ([decision 0005](../decisions/0005-ci-graph.md)).
+No image is built or published. The CI has run on GitHub's hosted runners since 2026-12-06, the box image included (pilot legs of 12 to 22 minutes); disk use was not recorded. `release.yml` ran only in a disposable copy of this repository. See the [task list](../todo.md) and [decision 0005](../decisions/0005-ci-graph.md).
 
 ## 10. A generated project's CI
 
@@ -319,6 +319,6 @@ flowchart TD
     WB(["--web"]) -.-> WS["before the SBOM: web checks<br/>(web/tool/checks) · web advisories (OSV-Scanner) ·<br/>web mutation tests (pull requests)"]
 ```
 
-Every step blocks on any finding. A step that was skipped or could not start has not passed ([`docs/checks.md`](constitution.md#documentsmd) in the generated project). This workflow has not been verified on GitHub either.
+Every step blocks on any finding. A step that was skipped or could not start has not passed ([`docs/checks.md`](constitution.md#documentsmd) in the generated project). It ran on GitHub for both databases on 2026-12-07; the `--web` and `--windows` steps have not run there yet.
 
 Source: `generator/templates/root/.github/workflows/ci.yml`, `generator/templates/web_snippets/ci`, `generator/bin/vibedevbox` (`CI_DATABASES`, `CI_WINDOWS`).
