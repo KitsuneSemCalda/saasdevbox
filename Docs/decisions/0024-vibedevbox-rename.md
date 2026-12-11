@@ -33,7 +33,7 @@ Everything new uses VibeDevBox names: commands (`vibedevbox`, `vibedevbox-host`,
 - **ai-memory.** The workspace keeps the name `saasdevbox` (`MEMORY_WORKSPACE` in the loop). It is an internal key; renaming it would hide every stored page.
 - **Old variables.** `SAASDEVBOX_PROJECTS` and `SAASDEVBOX_EMULATOR_GPU`, the two documented for users, are still read after the new names. The others were test hooks and are renamed only.
 - **Package.** `vibedevbox-git` declares `provides`, `conflicts` and `replaces` for `saasdevbox-git`, so pacman swaps them.
-- **Remote.** The GitHub repository is not renamed: that is the maintainer's action. Clone commands in the documentation clone it into a `vibedevbox` directory.
+- **Remote.** Initially the GitHub repository kept its old name. On 2026-12-10, with the maintainer's authorization, it was renamed to `KitsuneSemCalda/vibedevbox`; clone commands and the package URL now use the new address.
 
 While renaming, the package was found to lack `box/doom/`, which the Containerfile copies since [0022](0022-terminal-emacs.md); a packaged `setup` would fail there. It now ships `box/doom/` and `box/legacy/`.
 

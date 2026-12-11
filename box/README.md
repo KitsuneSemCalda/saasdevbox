@@ -25,7 +25,7 @@ On Arch: `sudo pacman -S podman distrobox`. Run `vibedevbox-host doctor` to chec
 On Arch Linux, including Omarchy, install the package. It is built from the repository's default branch and is not published to the AUR:
 
 ```sh
-git clone https://github.com/KitsuneSemCalda/saasdevbox.git vibedevbox && cd vibedevbox/packaging/arch
+git clone https://github.com/KitsuneSemCalda/vibedevbox.git vibedevbox && cd vibedevbox/packaging/arch
 makepkg -si      # installs vibedevbox-host, podman and distrobox
 vibedevbox-host doctor
 vibedevbox-host setup
