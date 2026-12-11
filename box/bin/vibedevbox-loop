@@ -21,7 +21,7 @@ STATE = ENV.fetch("VIBEDEVBOX_STATE") do
   [".vibedevbox", ".saasdevbox"].map { |name| File.join(Dir.home, name) }
                                 .then { |new, old| File.exist?(new) || !File.directory?(old) ? new : old }
 end
-SCOPES = %w[api app].freeze
+SCOPES = %w[api app web].freeze
 # A repository set up with `vibedevbox init` is one scope, the whole repository,
 # configured by this file. Its rules are always protected from the agent.
 CONFIG = ".vibedevbox.yml"
@@ -66,6 +66,12 @@ PROTECTED = {
   "app" => %w[
     tool/checks analysis_options.yaml dart_test.yaml dart_dependency_validator.yaml mutation-test.xml pubspec.yaml
     pubspec.lock test/flutter_test_config.dart
+  ],
+  # The vendored scripts are protected through vendor.txt: tool/vendor --check
+  # fails when a file differs from the checksum listed there.
+  "web" => %w[
+    tool/checks tool/build tool/vendor go.mod go.sum mise.toml mise.lock .golangci.yml vendor.txt
+    static/vendor.cdx.json
   ]
 }.freeze
 
@@ -125,7 +131,7 @@ USAGE = <<~TEXT
           for codex
 
   Runs the agent with no permission prompts inside ai-jail, on a separate clone of
-  the committed state of api/ or app/. Without OBJECTIVE, reads it from stdin.
+  the committed state of api/, app/ or web/. Without OBJECTIVE, reads it from stdin.
   Verified changes are committed to that clone; nothing is pushed or merged.
 
   Research (vibedevbox research, .constitution/RESEARCH.md) works on the whole
@@ -201,7 +207,7 @@ def locate(directory, scope, research: false)
     return [root, RESEARCH]
   end
   scope ||= here.delete_prefix("#{root}/").split("/").first
-  stop!(:usage, "which subsystem? Run it inside api/ or app/, or pass --scope api|app") unless SCOPES.include?(scope)
+  stop!(:usage, "which subsystem? Run it inside api/, app/ or web/, or pass --scope api|app|web") unless SCOPES.include?(scope)
 
   [root, scope]
 end
@@ -341,13 +347,18 @@ class Run
     @hosts = []
     @gems = File.join(Dir.home, ".gems")
     @pub = File.join(Dir.home, ".pub-cache")
+    @gomod = File.join(Dir.home, "go", "pkg", "mod")
   end
 
-  # Flutter writes into its SDK and package cache, so each run gets copies.
-  def copy_flutter
-    return unless scope == "app"
-
-    { "/opt/flutter" => "flutter", @pub => "pub-cache" }.each do |source, name|
+  # Flutter writes into its SDK and package cache, and Go into its module cache,
+  # so each run gets copies: the agent's code never writes the box's own.
+  def copy_caches
+    caches = case scope
+             when "app" then { "/opt/flutter" => "flutter", @pub => "pub-cache" }
+             when "web" then { @gomod => "gomodcache" }
+             else {}
+             end
+    caches.each do |source, name|
       next unless File.directory?(source)
 
       system("cp", "-a", "--reflink=auto", source, File.join(scratch, name)) or
@@ -369,15 +380,17 @@ class Run
 
   def environment
     path = ["#{@gems}/ruby-4.0/bin", "/opt/flutter/bin", *tool_paths, "/usr/local/go/bin", "/usr/local/bin", "/usr/bin"].join(":")
-    ["PATH=#{path}", "GEM_HOME=#{@gems}/ruby-4.0", "PUB_CACHE=#{@pub}", "GOTOOLCHAIN=local"].flat_map { |pair| ["--env", pair] }
+    # VIBEDEVBOX_MISE: web/tool/checks finds its tools on PATH instead of running mise.
+    ["PATH=#{path}", "GEM_HOME=#{@gems}/ruby-4.0", "PUB_CACHE=#{@pub}", "GOMODCACHE=#{@gomod}", "GOTOOLCHAIN=local",
+     "VIBEDEVBOX_MISE=1"].flat_map { |pair| ["--env", pair] }
   end
 
-  # The tools a repository pins with mise (its mise.toml), already installed:
-  # their directories are mapped read-only. Nothing is installed here.
+  # The tools a repository or web/ pins with mise (its mise.toml), already
+  # installed: their directories are mapped read-only. Nothing is installed here.
   def tool_paths
-    return [] unless whole? && File.file?(File.join(work, "mise.toml"))
+    return [] unless (whole? || scope == "web") && File.file?(File.join(dir, "mise.toml"))
 
-    @tool_paths ||= IO.popen(%w[mise bin-paths], chdir: work, err: File::NULL, &:read).split("\n")
+    @tool_paths ||= IO.popen(%w[mise bin-paths], chdir: dir, err: File::NULL, &:read).split("\n")
                       .select { |dir| dir.start_with?("#{Dir.home}/") && File.directory?(dir) }
   end
 
@@ -390,11 +403,12 @@ class Run
     return repo_mounts + environment if whole?
 
     shared = %w[.constitution .agents .claude .codex AGENTS.md CLAUDE.md README.md docs .knowledge-library]
-    shared << "api/openapi" if scope == "app"
+    shared << "api/openapi" if %w[app web].include?(scope)
     maps = shared.map { |path| File.join(work, path) }.select { |path| File.exist?(path) }
     maps << @gems if File.directory?(@gems)
+    maps.concat(tool_paths)
     args = maps.flat_map { |path| ["--map", path] }
-    { "flutter" => "/opt/flutter", "pub-cache" => @pub }.each do |name, target|
+    { "flutter" => "/opt/flutter", "pub-cache" => @pub, "gomodcache" => @gomod }.each do |name, target|
       copy = File.join(scratch, name)
       args.push("--rw-map", "#{copy}:#{target}") if File.directory?(copy)
     end
@@ -425,6 +439,7 @@ def check_command(run)
     return ["bash", "-c", "set -e\n#{script.join("\n")}"]
   end
   return ["bash", "-c", "set -e; flutter pub get --offline --enforce-lockfile; tool/checks"] if run.scope == "app"
+  return ["bash", "-c", "set -e; go mod download; tool/checks"] if run.scope == "web"
 
   # A project generated before the rename finds the socket in ~/.saasdevbox; in this
   # throwaway home a link gives it the same server.
@@ -459,6 +474,8 @@ def check_hosts(run)
   hosts = if run.research? then run.hosts
           elsif run.repo? then run.config["check_hosts"]
           elsif run.scope == "api" then %w[rubygems.org github.com]
+          # Modules missing from the copied cache, their checksums, and govulncheck's database.
+          elsif run.scope == "web" then %w[proxy.golang.org sum.golang.org vuln.go.dev]
           else []
           end
   hosts.flat_map { |host| ["--allow-host", host] }
@@ -1247,7 +1264,7 @@ def run_loop(agent, objective, options)
   begin
     run = Run.new(work, scope, scratch, config)
     run.hosts = hosts
-    run.copy_flutter
+    run.copy_caches
     # Fail before anything starts when the sandbox cannot be built here.
     system(*run.jail([], ["true"]), chdir: run.dir, out: [log, "a"], err: [log, "a"]) or
       stop!(:infrastructure, "ai-jail cannot start here, so the agent was not started; see #{log}")
@@ -1276,7 +1293,7 @@ agent = nil
 parser = OptionParser.new do |o|
   o.banner = USAGE
   o.on("--agent NAME", "claude or codex") { |value| agent = value }
-  o.on("--scope NAME", "api or app, when the current directory does not say") { |value| options[:scope] = value }
+  o.on("--scope NAME", "api, app or web, when the current directory does not say") { |value| options[:scope] = value }
   o.on("--max-iterations N", Integer, "default 5") { |value| options[:iterations] = value }
   o.on("--max-minutes N", Float, "default 60") { |value| options[:minutes] = value }
   o.on("--auth KIND", "auto (default), host, box or key; see above") { |value| options[:auth] = value }
