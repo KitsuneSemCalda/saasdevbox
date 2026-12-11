@@ -12,6 +12,7 @@ name=vibedevbox
 home=$HOME/.local/share/vibedevbox/home
 projects=$HOME/Projects
 database=postgresql
+emacs=true
 
 # An installation from before the rename (SaaSDevBox) keeps its own names, so its
 # box, its home (databases, logins, agent memory) and its settings are used as
@@ -42,7 +43,8 @@ load_config() {
       home) home=$value ;;
       projects) projects=$value ;;
       database) case $value in postgresql|mysql) database=$value ;; *) die "$config:$n: database must be postgresql or mysql." ;; esac ;;
-      *) die "$config:$n: unknown setting '$key' (use name, home, projects or database)." ;;
+      emacs) case $value in true|false) emacs=$value ;; *) die "$config:$n: emacs must be true or false." ;; esac ;;
+      *) die "$config:$n: unknown setting '$key' (use name, home, projects, database or emacs)." ;;
     esac
   done <"$config"
 }
@@ -53,7 +55,7 @@ Usage: vibedevbox-host COMMAND
 
   doctor            check the host against the requirements and say how to fix each gap
   up                everything in one go: check, build the box, then Android (asks you to accept Google's terms); does not start the emulator
-  setup             check the host, build the image (about 8.6 GB) and create the box
+  setup [--no-emacs] check the host, build the image (about 8.6 GB), create the box and install Doom Emacs in its home
   enter             open a shell (Fish) in the box
   run -- CMD...     run a command in the box, in the current directory
   init [PATH] [opts] run `vibedevbox init` in the box, in the current directory (see `vibedevbox --help`)
@@ -73,6 +75,7 @@ Settings: ~/.config/vibedevbox/config, one key=value per line, "#" for comments.
   home=~/.local/share/vibedevbox/home   the box's $HOME (caches, databases)
   projects=~/Projects      where `new` puts projects unless you pass --dir
   database=postgresql      or mysql: the default for `new` (init takes --database)
+  emacs=true               false: `setup` does not install Doom Emacs
 
 Extra packages: put a Containerfile at ~/.config/vibedevbox/extra.Containerfile
 that starts with the two lines below; it is built on top of the base image.
@@ -226,6 +229,17 @@ setup() {
   mkdir -p "$home/.config"
   with_manifest distrobox assemble create
   warm_box
+  emacs_setup
+}
+
+# Doom Emacs lives in the box home, so it is installed once per home (a few
+# minutes, from the network). A failure only warns: the box is already usable.
+# `setup --no-emacs` skips it; `emacs=false` in the settings skips it every time.
+emacs_setup() {
+  $emacs || return 0
+  if in_box bash -c 'test -d "$HOME/.config/emacs"'; then return 0; fi
+  echo "Installing Doom Emacs in the box home (a few minutes; skip it with 'setup --no-emacs')..."
+  in_box vibedevbox-emacs-setup || echo "warning: Doom Emacs was not installed; run 'vibedevbox-host run -- vibedevbox-emacs-setup' to retry." >&2
 }
 
 # A login shell loads /etc/profile.d/vibedevbox.sh, which sets GEM_HOME (without
@@ -247,7 +261,12 @@ To start over: 'vibedevbox-host remove', then 'vibedevbox-host setup'. That remo
 
 case "${1:-}" in
   doctor) doctor ;;
-  setup) setup; echo "Done. Enter the box with: vibedevbox-host enter" ;;
+  setup)
+    shift
+    for a in "$@"; do
+      case $a in --no-emacs) emacs=false ;; *) die "usage: vibedevbox-host setup [--no-emacs]" ;; esac
+    done
+    setup; echo "Done. Enter the box with: vibedevbox-host enter" ;;
   up)
     require_host
     if ! doctor; then die "fix the FAIL lines above, then run 'up' again."; fi

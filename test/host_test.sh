@@ -23,6 +23,11 @@ stub distrobox 'echo "distrobox $*" >>"$CALLS"
 if [ "$1" = enter ] && [ -n "${WARM_FAILS:-}" ]; then
   n=$(cat "$CALLS.n" 2>/dev/null || echo 0); echo $((n+1)) >"$CALLS.n"; [ "$n" -ge "$WARM_FAILS" ] || exit 1
 fi
+# The box home has no Doom Emacs unless HAS_DOOM is set; EMACS_FAILS makes its setup fail.
+case "$*" in
+  *"test -d"*) [ -n "${HAS_DOOM:-}" ]; exit ;;
+  *vibedevbox-emacs-setup*) [ -z "${EMACS_FAILS:-}" ]; exit ;;
+esac
 while [ $# -gt 0 ]; do [ "$1" != --file ] || cp "$2" "$CALLS.manifest"; shift; done'
 
 run() { CALLS=$log PATH=$bin HOME=$fakehome XDG_CONFIG_HOME= "$@" 2>&1; }
@@ -44,6 +49,13 @@ check "setup builds, tags, then assembles" 0 "distrobox assemble create --file" 
 called "podman build -t localhost/vibedevbox-base:latest"
 called "podman tag localhost/vibedevbox-base:latest localhost/vibedevbox:latest"
 grep -q "^\[vibedevbox\]" "$log.manifest" && grep -q "^image=localhost/vibedevbox:latest" "$log.manifest" || { echo "FAIL manifest"; fail=1; }
+check "setup installs Doom Emacs in a home without it" 0 "vibedevbox-emacs-setup" bash "$script" setup
+check "setup --no-emacs skips Doom" 0 "Done" bash "$script" setup --no-emacs
+not_called "vibedevbox-emacs-setup"
+check "setup keeps a Doom that is there" 0 "Done" env HAS_DOOM=1 bash "$script" setup
+not_called "vibedevbox-emacs-setup"
+check "a failed Doom install only warns" 0 "warning: Doom Emacs was not installed" env EMACS_FAILS=1 bash "$script" setup
+check "setup rejects an unknown option" 1 "usage: vibedevbox-host setup" bash "$script" setup --nope
 check "setup refuses an existing box" 1 "already exists" env BOX_EXISTS=1 bash "$script" setup
 check "setup refuses low disk space" 1 "GB free" env FREE_KB=1000 bash "$script" setup
 not_called "podman build"
@@ -84,10 +96,13 @@ check "config renames the box" 0 "distrobox assemble create" bash "$script" setu
 called "podman build -t localhost/work-base:latest"
 grep -q "^\[work\]" "$log.manifest" && grep -q "^home=$fakehome/boxhome$" "$log.manifest" || { echo "FAIL config manifest"; fail=1; }
 check "config sets new defaults" 0 "bash vibedevbox new shop --dir $fakehome/code --database mysql" env BOX_EXISTS=1 bash "$script" new shop
-for bad in "colour=red" "database=sqlite" "name=Bad Name" "no equals sign"; do
+for bad in "colour=red" "database=sqlite" "emacs=maybe" "name=Bad Name" "no equals sign"; do
   echo "$bad" >"$conf/config"
   check "config rejects '$bad'" 1 "config:1:" bash "$script" setup
 done
+echo "emacs=false" >"$conf/config"
+check "emacs=false keeps Doom out of setup" 0 "Done" bash "$script" setup
+not_called "vibedevbox-emacs-setup"
 rm "$conf/config"
 
 printf 'ARG BASE\nFROM ${BASE}\n' >"$conf/extra.Containerfile"
