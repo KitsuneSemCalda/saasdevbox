@@ -32,9 +32,11 @@ check "fish takes it from this home too" "$HOME/.vibedevbox" "$(VIBEDEVBOX_STATE
 # The host's Git settings, read-only (chmod here; a :ro mount in the box): read, never written.
 mkdir -p "$work/git/.config/git"; printf '[user]\n\tname = Host Person\n' >"$work/git/.config/git/config"
 printf '[core]\n\tautocrlf = input\n' >"$work/git/.gitconfig"; chmod a-w "$work/git/.config/git/config" "$work/git/.gitconfig"
-check "git reads the host's settings" "Host Person input" "$(HOME=$work/git bash -lc 'echo $(git config --global user.name) $(git config --global core.autocrlf)')"
+# Read as Git does for a commit (every scope, includes followed): `git config --global KEY`
+# alone does not follow [include], which is how the host's files are reached.
+check "git reads the host's settings" "Host Person input" "$(cd / && HOME=$work/git bash -lc 'echo $(git config user.name) $(git config core.autocrlf)')"
 check "git --global writes to the box's own file" "delta" "$(HOME=$work/git bash -lc 'git config --global core.pager delta && git config --global core.pager')"
-check "and fish agrees" "Host Person delta" "$(HOME=$work/git fish -lc 'echo (git config --global user.name) (git config --global core.pager)')"
+check "and fish agrees" "Host Person delta" "$(cd / && HOME=$work/git fish -lc 'echo (git config user.name) (git config core.pager)')"
 check "the host's files are unchanged" "0" "$(grep -c pager "$work/git/.config/git/config" "$work/git/.gitconfig" | cut -d: -f2 | sort -u)"
 check "the box's own settings come after the host's" "box" "$(HOME=$work/git bash -lc 'git config --global user.name box && git config --global user.name')"
 mkdir -p "$work/old/.saasdevbox"
