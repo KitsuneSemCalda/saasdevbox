@@ -102,6 +102,7 @@ case ${objective%%$'\n'*} in
     try see-memory sh -c 'test -n "$AI_MEMORY_SERVER_URL"'
     say completed ;;
   touch-protected) echo x >>Makefile; say completed ;;
+  touch-gomod) echo '// x' >>go.mod; say completed ;;
   r-none)
     mkdir -p $L/research
     printf 'Status: concluded, no_implementation\n[Documented] the index is already paginated (S1)\n' >$L/research/paging.md
@@ -239,7 +240,10 @@ project() {
   printf 'default: &default\n  adapter: postgresql\n' >"$dir/api/config/database.yml"
   printf '#!/bin/sh\nexit 0\n' >"$dir/api/bin/rails"
   printf '#!/bin/sh\n[ ! -e broken ] || { echo "broken exists" >&2; exit 1; }\n' >"$dir/api/bin/checks"
-  chmod +x "$dir/api/bin/rails" "$dir/api/bin/checks"
+  mkdir -p "$dir/web/tool"
+  printf 'module shop\n\ngo 1.25\n' >"$dir/web/go.mod"
+  printf '#!/bin/sh\n[ ! -e broken ] || { echo "broken exists" >&2; exit 1; }\n[ "$VIBEDEVBOX_MISE" = 1 ] || { echo "mise not skipped" >&2; exit 1; }\n' >"$dir/web/tool/checks"
+  chmod +x "$dir/api/bin/rails" "$dir/api/bin/checks" "$dir/web/tool/checks"
   git -C "$dir" init -q
   git -C "$dir" config user.name Tester
   git -C "$dir" config user.email tester@example.invalid
@@ -308,6 +312,11 @@ key=$(basename "$(dirname "$c")")
 expect "memory is stored for this project only" test -d "$state/memory/$key"
 git -C "$shop" fetch -q "$c" loop/api && git -C "$shop" merge -q FETCH_HEAD
 expect "the commits can be brought back" test -f "$shop/api/feature.txt"
+
+echo "--- the web client"
+dir=$shop/web run 0 "a change in web/ completes" --agent claude --fresh write
+expect "committed as chore(web)" git -C "$(clone)" log -1 --grep '^chore(web): mock completed'
+dir=$shop/web run 3 "go.mod is protected" --agent claude --fresh touch-gomod
 
 echo "--- the objective is passed as written"
 objective=$'echo\nsecond line $(touch /tmp/pwned) `id` ; "quoted" \'single\' && --fresh *'
