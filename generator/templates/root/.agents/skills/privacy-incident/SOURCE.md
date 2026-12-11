@@ -1,7 +1,7 @@
 # Source of privacy-incident
 
 - https://github.com/goul4rt/lgpd-skills a6ba081a5d99e2dfb52ab6a25f199eb31846140b (MIT)
-- LGPD art. 48; Resolução CD/ANPD 15/2024 was NOT read (see the skill)
+- LGPD art. 48. Resolução CD/ANPD 15/2024: its text did not open (in.gov.br failed on 2026-12-10); the ANPD's [summary page](https://www.gov.br/anpd/pt-br/assuntos/comunicacao-de-incidentes-de-seguranca-cis), which cites its articles, was read on 2026-12-10
 - Written or imported: 2026-12-08
 - Review by: 2027-03-09
 
