@@ -123,7 +123,8 @@ for database in ${DATABASES:-postgresql mysql}; do
   vibedevbox-db status "$database"
 done
 
-# Concurrent generation of one name in two places: at most one may own the databases.
+# Concurrent generation of one name in two places: the databases are shared and neither run may
+# drop them (decision 0032), so both runs may finish, and each finished run leaves its project.
 for database in ${DATABASES:-postgresql mysql}; do
   name=race_${database}_$$
   mkdir -p "$work/race a" "$work/race b"
@@ -137,19 +138,17 @@ for database in ${DATABASES:-postgresql mysql}; do
   wait "$second" && winners=$((winners + 1))
   projects=$(find "$work/race a" "$work/race b" -mindepth 1 -maxdepth 1 -name "$name" | wc -l)
   echo "race $database: $winners winner(s), $projects project(s)"
-  [ "$winners" -le 1 ] && [ "$projects" = "$winners" ]
-  if [ "$winners" = 1 ]; then
-    for suffix in development test; do
-      vibedevbox-db exists "$database" "${name}_$suffix"
-    done
-  fi
+  [ "$winners" -ge 1 ]
+  [ "$projects" = "$winners" ]
+  for suffix in development test; do
+    vibedevbox-db exists "$database" "${name}_$suffix"
+  done
 done
 
-# The same name must now be refused, with its data left in place.
+# The same name again, in another place: the existing databases are used, not refused, and stay.
 for entry in "${names[@]}"; do
-  if vibedevbox new "${entry#*:}" --dir "$work/.." --database "${entry%%:*}"; then
-    echo "generator adopted existing databases" >&2
-    exit 1
-  fi
+  mkdir -p "$work/again"
+  vibedevbox new "${entry#*:}" --dir "$work/again" --database "${entry%%:*}"
+  [ -d "$work/again/${entry#*:}/api" ]
   vibedevbox-db exists "${entry%%:*}" "${entry#*:}_development"
 done
