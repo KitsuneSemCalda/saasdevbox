@@ -211,6 +211,14 @@ class GeneratorTest < Minitest::Test
     stub_tool("curl", "exit 0")
   end
 
+  def test_the_reported_version_is_a_release_version_and_the_release_checks_it
+    out, status = cli("--version", path: host_path)
+    assert status.success?, out
+    assert_match(/\Avibedevbox \d+\.\d+\.\d+\z/, out.strip)
+    gate = File.read(File.join(__dir__, "..", ".github", "workflows", "release.yml"))
+    assert_includes gate, "generator/bin/vibedevbox", "the release gate does not compare the tag with VERSION"
+  end
+
   def test_web_build_uses_the_pinned_tools_even_when_a_tailwindcss_is_on_path
     Dir.mktmpdir("web-build") do |dir|
       bin = File.join(dir, "bin")
