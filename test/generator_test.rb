@@ -219,6 +219,28 @@ class GeneratorTest < Minitest::Test
     assert_includes gate, "generator/bin/vibedevbox", "the release gate does not compare the tag with VERSION"
   end
 
+  def test_the_stack_form_preselects_what_the_flags_asked_for
+    Dir.mktmpdir("gum") do |dir|
+      bin = File.join(dir, "bin")
+      FileUtils.mkdir_p(bin)
+      log = File.join(dir, "args")
+      File.write(File.join(bin, "gum"), "#!/bin/sh\nfor a in \"$@\"; do printf 'ARG:%s\\n' \"$a\" >> \"#{log}\"; done\nprintf '\\n'\n")
+      FileUtils.chmod("+x", File.join(bin, "gum"))
+      script = "require #{File.join(__dir__, '..', 'generator', 'lib', 'context.rb').dump}; " \
+               "Vibedevbox::Context.ask_stack(database: 'postgresql', android: false, windows: true, web: true)"
+      out, status = Open3.capture2e({ "PATH" => "#{bin}:#{ENV['PATH']}" }, RbConfig.ruby, "-e", script)
+      assert status.success?, out
+      args = File.readlines(log, chomp: true).map { |line| line.delete_prefix("ARG:") }
+      labels = args.select { |a| a.include?("\t") }.map { |a| a.split("\t").first }
+      selected = args.each_cons(2).select { |flag, _| flag == "--selected" }.map(&:last)
+      assert_includes selected.join(" "), "Web client in web/"
+      selected.each do |label|
+        refute_includes label, ",", "Gum splits --selected at commas: #{label}"
+        assert_includes labels, label, "#{label} is not an option, so Gum selects nothing"
+      end
+    end
+  end
+
   def test_web_build_uses_the_pinned_tools_even_when_a_tailwindcss_is_on_path
     Dir.mktmpdir("web-build") do |dir|
       bin = File.join(dir, "bin")
