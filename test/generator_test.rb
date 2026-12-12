@@ -1117,6 +1117,28 @@ class GeneratorTest < Minitest::Test
     end
   end
 
+  def test_a_second_creation_of_a_name_waits_for_the_first_to_finish
+    stub_working_tools
+    dir = File.join(@root, "vibedevbox-locks-#{Process.uid}")
+    FileUtils.mkdir_p(dir)
+    holder = File.open(File.join(dir, "postgresql-shop.lock"), File::RDWR | File::CREAT, 0o600)
+    holder.flock(File::LOCK_EX)
+
+    run = Thread.new { cli("new", "shop", "--dir", @parent) }
+    sleep 1.5
+    assert run.alive?, "the creation did not wait for the one holding the lock"
+    assert_empty Dir.children(databases), "the waiting creation touched the databases"
+    assert_empty Dir.children(@parent)
+
+    holder.flock(File::LOCK_UN)
+    output, status = run.value
+    assert status.success?, output
+    assert_includes output, "Another creation of shop is using the postgresql databases; waiting"
+    assert_equal %w[shop_development shop_test], Dir.children(databases).sort
+  ensure
+    holder&.close
+  end
+
   def test_an_interrupt_removes_what_the_run_created
     stub_tools
     stub_tool("rails", "kill -INT $PPID")

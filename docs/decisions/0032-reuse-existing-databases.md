@@ -27,3 +27,9 @@ Databases outlive project directories: they live in the box's server, not in the
 ## When to revisit
 
 If a developer loses or mixes data through a reused database, or if the box starts to host databases for people who do not own the project names.
+
+## Amendment: one creation of a name at a time
+
+Found by the pilot on `master` (2026-12-12): two creations of one name ran together, the second reused the databases the first was still preparing, its `db:prepare` failed on that race, and the recreation dropped the databases under the first run. One finished and its databases were gone.
+
+A creation now takes a lock per database and name (`flock` on a file in the temporary directory, released with the process) before it touches the databases. A second creation of the same name prints that it is waiting, then finds the databases ready and reuses them. Creations of different names do not wait for each other.

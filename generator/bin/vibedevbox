@@ -427,6 +427,21 @@ def fillable?(project, keep)
   !File.symlink?(project) && File.directory?(project) && (Dir.children(project) - keep).empty?
 end
 
+# Two creations of one name share its databases (decision 0032), and a run that cannot
+# prepare a reused database drops and creates it again: that must never happen under a
+# run that is still preparing it. One creation per database and name at a time; the
+# next one waits, then finds the databases ready. The lock goes with the process.
+def lock_creation(database, name)
+  dir = File.join(Dir.tmpdir, "vibedevbox-locks-#{Process.uid}")
+  FileUtils.mkdir_p(dir, mode: 0o700)
+  file = File.open(File.join(dir, "#{database}-#{name}.lock"), File::RDWR | File::CREAT, 0o600)
+  unless file.flock(File::LOCK_EX | File::LOCK_NB)
+    puts "Another creation of #{name} is using the #{database} databases; waiting for it to finish."
+    file.flock(File::LOCK_EX)
+  end
+  file
+end
+
 def create(name, parent, database, android:, windows:, web:, verbose:, answers: {}, keep: [])
   check_name(name)
   raise Failure, "unknown database #{database.inspect}: use #{DATABASES.keys.join(' or ')}" unless DATABASES.key?(database)
@@ -443,6 +458,7 @@ def create(name, parent, database, android:, windows:, web:, verbose:, answers: 
   report = Reporter.new(name, verbose: verbose)
   claimed = []
   made = done = false
+  lock = lock_creation(database, name)
   begin
     report.step "Starting #{database} and creating the databases"
     report.run parent, "vibedevbox-db", "start", database
@@ -481,6 +497,7 @@ def create(name, parent, database, android:, windows:, web:, verbose:, answers: 
       end
       warn "Full log: #{report.path}"
     end
+    lock.close
   end
   verify_created(project)
   puts next_steps(project)
