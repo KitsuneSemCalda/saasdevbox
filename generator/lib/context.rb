@@ -136,8 +136,8 @@ module Vibedevbox::Context
   def ask_stack(stack)
     databases = { "postgresql" => "PostgreSQL", "mysql" => "MariaDB" }
     database = gum_choose("Database", databases, selected: databases.fetch(stack[:database], "PostgreSQL")).first
-    platforms = { "android" => "Android app", "windows" => "Windows app (built in CI only, not in the box)",
-                  "web" => "Web client in web/ (Go, Templ, htmx, Alpine.js, Tailwind CSS)" }
+    platforms = { "android" => "Android app", "windows" => "Windows app (built in CI only; not in the box)",
+                  "web" => "Web client in web/ (Go + Templ + htmx + Alpine.js + Tailwind CSS)" }
     chosen = platforms.keys.select { |key| stack[key.to_sym] }.map { |key| platforms[key] }
     puts "The Rails API and the Linux desktop app are always created. iOS, macOS and a Phoenix backend " \
          "are not offered: the generator cannot create them yet."
@@ -159,11 +159,16 @@ module Vibedevbox::Context
 
   def gum_write(header, limit) = gum("write", "--header", header, "--char-limit", limit.to_s).strip
 
-  # Options are "label\tkey" so that Gum prints the key.
+  # Options are "label\tkey" so that Gum prints the key. Gum splits --selected at commas,
+  # so a label with one is never preselected (--web was lost that way): no label may have one.
   def gum_choose(header, options, many: false, selected: nil)
     args = ["choose", "--header", header, "--label-delimiter", "\t"]
     args << "--no-limit" if many
-    Array(selected).each { |label| args.push("--selected", label) }
+    Array(selected).each do |label|
+      raise ArgumentError, "a preselected label cannot contain a comma: #{label}" if label.include?(",")
+
+      args.push("--selected", label)
+    end
     gum(*args, *options.map { |key, label| "#{label}\t#{key}" }).split("\n").map(&:strip).reject(&:empty?)
   end
 
