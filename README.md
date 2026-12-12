@@ -8,7 +8,7 @@ It works on three steps, each one command:
 
 | Command | What it does |
 | --- | --- |
-| `vibedevbox init [PATH]` | Prepares a project: creates a new one, or sets up, migrates, updates or checks an existing repository. It says what it found and what it will do before it writes anything. |
+| `vibedevbox init [PATH]` | Prepares a project: creates a new one (`--no-form` sets up only the framework, with no generated stack), or sets up, migrates, updates or checks an existing repository. It says what it found and what it will do before it writes anything. |
 | `vibedevbox research --agent claude\|codex "QUESTION"` | An agent investigates a question in a sandbox. It writes only the project's knowledge library; experiments are run by the runner, which records their output as evidence. |
 | `vibedevbox loop --agent claude\|codex "OBJECTIVE"` | An agent implements an approved objective in a sandbox, on a separate clone. The runner checks the work and leaves commits for you to review and merge. |
 
