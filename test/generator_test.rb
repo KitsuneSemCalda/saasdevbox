@@ -999,6 +999,44 @@ class GeneratorTest < Minitest::Test
     assert_empty Dir.children(@parent)
   end
 
+  def test_drops_and_creates_again_a_reused_database_that_cannot_be_prepared
+    stub_working_tools
+    # `rails new` makes bin/rails; this one fails `db:prepare` while the old data is there.
+    stub_tool("rails", <<~SH)
+      /bin/mkdir -p api/bin
+      printf '#!/bin/sh\\n[ "$1" = db:prepare ] && [ -e "#{databases}/shop_development/stale" ] && { echo "PG::DuplicateTable" >&2; exit 1; }\\nexit 0\\n' > api/bin/rails
+      /bin/chmod +x api/bin/rails
+      echo placeholder > api/README.md
+    SH
+    Dir.mkdir(File.join(databases, "shop_development"))
+    File.write(File.join(databases, "shop_development", "stale"), "another project's tables")
+
+    output, status = cli("new", "shop", "--dir", @parent)
+
+    assert status.success?, output
+    assert_includes output, "The existing database shop_development could not be prepared: dropping it and creating it again."
+    assert_equal ["shop_development"], drops
+    refute File.exist?(File.join(databases, "shop_development", "stale")), "the old data is still there"
+    assert File.exist?(File.join(databases, "shop_development", "token")), "the new database was not claimed"
+  end
+
+  def test_a_recreated_database_is_tried_once_and_removed_with_the_failed_run
+    stub_working_tools
+    stub_tool("rails", <<~SH)
+      /bin/mkdir -p api/bin
+      printf '#!/bin/sh\\n[ "$1" = db:prepare ] && exit 1\\nexit 0\\n' > api/bin/rails
+      /bin/chmod +x api/bin/rails
+    SH
+    Dir.mkdir(File.join(databases, "shop_development"))
+
+    output, status = cli("new", "shop", "--dir", @parent)
+
+    refute status.success?
+    assert_equal 1, output.scan("dropping it and creating it again").size, "it must try only once more"
+    assert_empty Dir.children(databases), "the databases this run created were not removed"
+    assert_empty Dir.children(@parent)
+  end
+
   def test_creates_a_project_over_databases_that_already_exist
     stub_working_tools
     %w[shop_development shop_test].each { |db| Dir.mkdir(File.join(databases, db)) }

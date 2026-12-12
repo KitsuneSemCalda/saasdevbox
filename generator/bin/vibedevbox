@@ -236,6 +236,7 @@ end
 # database it created, not one that someone deleted and recreated under the same
 # name. Each claim is added to +claimed+ as [name, token].
 def claim_databases(report, parent, name, database, claimed)
+  reused = []
   database_names(name).each do |db|
     # An interrupt must not separate creating a database from recording it.
     token = SecureRandom.alphanumeric(24)
@@ -252,8 +253,25 @@ def claim_databases(report, parent, name, database, claimed)
       raise Failure, "could not create database #{db}"
     end
 
-    puts "Using the existing database #{db}: its data is kept, and it is not dropped if this fails."
+    puts "Using the existing database #{db}: its data is kept unless it cannot be prepared (then it is dropped and created again)."
+    reused << db
   end
+  reused
+end
+
+# A reused database that `rails db:prepare` cannot use (the tables of another kind
+# of project under the same name, for instance) is dropped and created again, now
+# claimed by this run, so that the creation goes on instead of asking for a manual
+# drop (decision 0032).
+def recreate_databases(report, parent, database, reused, claimed)
+  reused.each do |db|
+    puts "The existing database #{db} could not be prepared: dropping it and creating it again."
+    report.run(parent, "vibedevbox-db", "drop", database, db)
+    token = SecureRandom.alphanumeric(24)
+    report.run(parent, "vibedevbox-db", "create", database, db, token)
+    claimed << [db, token]
+  end
+  reused.clear
 end
 
 def overlay(part, destination, substitutions)
@@ -333,7 +351,7 @@ def generate_web(report, name, project, substitutions)
   report.run web, "go", "mod", "tidy"
 end
 
-def generate(report, name, project, database, android:, windows:, web:, answers: {})
+def generate(report, name, project, database, android:, windows:, web:, answers: {}, recover: nil)
   substitutions = {
     "__NAME__" => name,
     "__DATABASE__" => database,
@@ -359,7 +377,14 @@ def generate(report, name, project, database, android:, windows:, web:, answers:
   report.run api, "bin/rails", "generate", "model", "Note", "title:string{200}!", "--no-fixture"
   overlay "api", api, substitutions
   overlay "db/#{database}/api", api, substitutions
-  report.run api, "bin/rails", "db:prepare"
+  begin
+    report.run api, "bin/rails", "db:prepare"
+  rescue Failure
+    raise if recover.nil?
+
+    recover.call # drops the reused databases and creates them again; one more try
+    report.run api, "bin/rails", "db:prepare"
+  end
 
   report.step "Creating the Flutter app (downloads packages)"
   report.run project, "flutter", "create", "--platforms=linux#{',android' if android}#{',windows' if windows}", "--android-language=kotlin", "--ios-language=swift", "--project-name=#{name}", "app"
@@ -421,7 +446,7 @@ def create(name, parent, database, android:, windows:, web:, verbose:, answers: 
   begin
     report.step "Starting #{database} and creating the databases"
     report.run parent, "vibedevbox-db", "start", database
-    claim_databases(report, parent, name, database, claimed)
+    reused = claim_databases(report, parent, name, database, claimed)
     if existed
       raise Failure, "#{project} changed while init ran; nothing was written" unless fillable?(project, keep)
     else
@@ -434,7 +459,8 @@ def create(name, parent, database, android:, windows:, web:, verbose:, answers: 
     made = true
     # Removed at the end; left only if the run is killed before it can clean up.
     File.write(incomplete, "vibedevbox init started creating this project on #{Time.now} and did not finish.\n")
-    generate(report, name, project, database, android: android, windows: windows, web: web, answers: answers)
+    generate(report, name, project, database, android: android, windows: windows, web: web, answers: answers,
+             recover: reused.empty? ? nil : -> { recreate_databases(report, parent, database, reused, claimed) })
     File.delete(incomplete)
     done = true
   ensure
