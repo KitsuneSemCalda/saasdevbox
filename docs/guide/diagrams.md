@@ -81,7 +81,9 @@ Source: `box/vibedevbox-host`.
 flowchart TD
     A["vibedevbox init PATH"] --> I["Inspect: files only<br/>(generator/lib/classify.rb)"]
     I --> S{"State"}
-    S -- "missing or empty" --> CR["Creation<br/>(section 4)"]
+    S -- "missing or empty" --> NF{"--no-form?"}
+    NF -- no --> CR["Creation<br/>(section 4)"]
+    NF -- "yes: git init, framework only,<br/>no Rails, Flutter or web" --> IN
     S -- "files, no agent setup" --> IN["Initialization"]
     S -- "AGENTS.md, .claude/, .cursor/ ..." --> MI["Migration"]
     S -- ".saasdevbox.yml" --> UP["Update"]
@@ -90,6 +92,7 @@ flowchart TD
     S -- "only .git" --> Q{"--as, or Gum choice"}
     Q --> CR
     Q --> IN
+    S -- "only .git, with --no-form" --> IN
     S -- "both configs · killed creation ·<br/>no parent · not a directory" --> STOP["Stop with the evidence"]
     IN & MI & UP & RV --> CTX["Context: Gum, --answers, or defaults<br/>(existing .vibedevbox.yml wins)"]
     CTX --> PL["Plan: create missing · append or rename<br/>only with consent · link skills · baseline report"]
@@ -116,11 +119,14 @@ flowchart TD
     C -- no --> X2["Refuse: run inside the box"]
     C -- yes --> D{"Destination exists<br/>and is not empty?"}
     D -- yes --> X3["Refuse"]
-    D -- no --> E["Start the database server<br/>claim NAME_development and NAME_test<br/>by creating them, with a run token"]
+    D -- no --> E["Start the database server<br/>create NAME_development and NAME_test with a run token;<br/>one that exists is reused and not claimed"]
     E --> F["rails new api --api<br/>(mailer, jobs, storage, cable... skipped)"]
     F --> G["bundle add the pinned quality,<br/>security and test gems<br/>(7-day release cooldown)"]
     G --> H["rails generate model Note<br/>+ notes example, specs, OpenAPI"]
-    H --> I["flutter create app<br/>(linux, +android, +windows)"]
+    H --> HP{"db:prepare ok?"}
+    HP -- "no, and a database was reused" --> HR["Drop the reused databases,<br/>create them again as this run's, try once more"]
+    HR --> I
+    HP -- yes --> I["flutter create app<br/>(linux, +android, +windows)"]
     I --> J["flutter pub add the Dart packages"]
     J --> K["dart fix, format,<br/>record golden images"]
     K --> L["Copy templates: AGENTS.md, .constitution/,<br/>skills, subagents, docs/, script/, CI"]
@@ -128,10 +134,10 @@ flowchart TD
     M --> V["Verify: classifies as a<br/>complete generated project"]
     V --> N["Print the next steps"]
 
-    E & F & G & H & I & J & K & L -. "failure or Ctrl+C" .-> Z["Print the log<br/>remove only the databases and files<br/>this run created"]
+    E & F & G & H & HR & I & J & K & L -. "failure or Ctrl+C" .-> Z["Print the log<br/>remove only the databases and files<br/>this run created (never a reused database<br/>that worked)"]
 ```
 
-Libraries are added with each ecosystem's own CLI, never by editing `Gemfile` or `pubspec.yaml` by hand ([decision 0010](../decisions/0010-dependencies-by-official-cli.md)).
+Libraries are added with each ecosystem's own CLI, never by editing `Gemfile` or `pubspec.yaml` by hand ([decision 0010](../decisions/0010-dependencies-by-official-cli.md)). Existing databases are reused, and replaced when `db:prepare` cannot use them ([decision 0032](../decisions/0032-reuse-existing-databases.md)).
 
 Source: `generator/bin/vibedevbox` (`create`, `generate`, `claim_databases`, `verify_created`).
 
