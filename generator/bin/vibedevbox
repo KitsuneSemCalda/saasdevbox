@@ -573,8 +573,16 @@ def run_init(path, options)
 
   stack_given = options.values_at(:database_given, :android, :windows, :web).any?
   if stack_given && state.name != :create
+    name = File.basename(path)
+    advice = if state.name == :generated
+               "This project already exists, and its parts cannot be added later. Use another name, or remove it and its " \
+                 "databases (vibedevbox-db drop postgresql #{name}_development, and #{name}_test) and run init again."
+             else
+               "They apply only to a new or empty directory; here init would set up the repository around your code. " \
+                 "To create a project, give init a directory that does not exist."
+             end
     raise Vibedevbox::Init::Invalid, "--database, --android, --windows and --web choose what creation generates; " \
-                                     "#{path} is not created but #{state.operation.downcase}"
+                                     "#{path} is not created but #{state.operation.downcase}.\n#{advice}"
   end
 
   case state.name

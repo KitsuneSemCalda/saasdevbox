@@ -241,6 +241,19 @@ class GeneratorTest < Minitest::Test
     end
   end
 
+  def test_a_stack_option_on_an_existing_project_says_what_to_do
+    parent = Dir.mktmpdir("exists")
+    project = File.join(parent, "shop")
+    %w[.constitution api app].each { |dir| FileUtils.mkdir_p(File.join(project, dir)) }
+    output, status = cli("init", project, "--web", path: host_path)
+    assert_equal 2, status.exitstatus, output
+    assert_includes output, "choose what creation generates"
+    assert_includes output, "This project already exists"
+    assert_includes output, "vibedevbox-db drop postgresql shop_development"
+    assert_includes output, "and shop_test"
+    assert_equal %w[.constitution api app], Dir.children(project).sort
+  end
+
   def test_web_build_uses_the_pinned_tools_even_when_a_tailwindcss_is_on_path
     Dir.mktmpdir("web-build") do |dir|
       bin = File.join(dir, "bin")
