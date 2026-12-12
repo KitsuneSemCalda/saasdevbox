@@ -8,13 +8,14 @@ Databases outlive project directories: they live in the box's server, not in the
 
 ## Choice
 
-- If a database already exists, `init` uses it as it is and says so (`Using the existing database NAME_development: its data is kept, and it is not dropped if this fails.`). Nothing in it is changed by the generator except what `rails db:prepare` does to any database: load or migrate the schema.
-- Only a database the run creates is claimed, with the ownership token that creation has always recorded. Cleanup after a failure or an interrupt drops only the claimed ones, so a reused database is never dropped.
+- If a database already exists, `init` uses it as it is and says so. The generator changes nothing in it except what `rails db:prepare` does to any database: load or migrate the schema.
+- If `rails db:prepare` fails on a reused database, `init` drops the reused databases of that name, creates them again, now claimed by this run, and tries `db:prepare` once more. The maintainer chose this over asking the developer to drop them by hand: an unusable database is replaced, and its data is lost. If the second try fails, the run fails and removes what it created, including the new databases.
+- Only a database the run creates is claimed, with the ownership token that creation has always recorded. Cleanup after a failure or an interrupt drops only the claimed ones, so a reused database that was usable is never dropped.
 - The destination directory is still refused when it exists and is not empty.
 
 ## Consequences
 
-- Making a project again under the same name finds its old data in the development database, and its `db:prepare` migrates it. A project of another kind under the same name finds tables it may not expect, and `db:prepare` can fail on them; the developer drops the databases then (`vibedevbox-db drop postgresql NAME_development`).
+- Making a project again under the same name finds its old data in the development database, and its `db:prepare` migrates it. A project of another kind under the same name finds tables it may not expect, `db:prepare` fails on them, and the databases are dropped and created again, so that data is gone. The data of a project that works is kept; that of one that does not is not.
 - Two runs of one name at once share the databases instead of one of them failing. Each drops nothing the other created while both succeed; if one fails after the other created a database, the failing one leaves it (it holds no token of its own).
 - The safeguard against adopting someone else's data is gone by choice: the developer's name for a project is trusted to mean the same data.
 
