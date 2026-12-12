@@ -199,7 +199,9 @@ def locate(directory, scope, research: false)
       stop!(:usage, "a repository set up with `vibedevbox init` has one scope, the whole repository") unless [nil, REPO].include?(scope)
       return [root, research ? RESEARCH : REPO]
     end
-    stop!(:usage, "no project here: a generated one (.constitution/, api/ and app/) or one set up with `vibedevbox init`") if root == "/"
+    stop!(:usage, "no project here: a generated one (.constitution/, api/ and app/) or one set up with `vibedevbox init`.\n" \
+                   "To use the loop on this repository: run `vibedevbox init` at its Git root, review and commit what it " \
+                   "writes, set `checks` and `agents` in .vibedevbox.yml, commit that, and run the loop again.") if root == "/"
     root = File.dirname(root)
   end
   if research
