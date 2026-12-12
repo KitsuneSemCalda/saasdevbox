@@ -399,22 +399,48 @@ module Vibedevbox::Init
   # only with consent, so a run that stops halfway is finished by running again.
   # The configuration is written last: the loop refuses a repository without it.
   def apply(root, actions)
-    actions.sort_by { |a| [CONFIG].include?(a.path) ? 1 : 0 }.each do |a|
-      next if a.kind == :keep
+    actions = actions.reject { |a| a.kind == :keep }
+    duplicated = actions.group_by(&:path).select { |_, same| same.size > 1 }.keys
+    raise Invalid, "the plan names #{duplicated.join(', ')} more than once; nothing was written" unless duplicated.empty?
 
-      full = File.join(root, a.path)
-      inside!(root, full)
-      FileUtils.mkdir_p(File.dirname(full))
-      case a.kind
-      when :create then File.open(full, File::WRONLY | File::CREAT | File::EXCL) { |file| file.write(a.content) }
-      when :append then File.open(full, "a") { |file| file.write(a.content) }
-      when :rename
-        raise Invalid, "#{a.path} appeared while init ran; nothing was renamed" if exists?(root, a.path)
+    written = []
+    directories = []
+    begin
+      actions.sort_by { |a| [CONFIG].include?(a.path) ? 1 : 0 }.each do |a|
+        full = File.join(root, a.path)
+        inside!(root, full)
+        dir = File.dirname(full)
+        missing = []
+        until File.exist?(dir) || File.symlink?(dir)
+          missing << dir
+          dir = File.dirname(dir)
+        end
+        directories.concat(missing)
+        FileUtils.mkdir_p(File.dirname(full))
+        case a.kind
+        when :create then File.open(full, File::WRONLY | File::CREAT | File::EXCL) { |file| file.write(a.content) }
+        when :append then File.open(full, "a") { |file| file.write(a.content) }
+        when :rename
+          raise Invalid, "#{a.path} appeared while init ran; nothing was renamed" if exists?(root, a.path)
 
-        File.rename(File.join(root, a.content), full)
-      when :skill then FileUtils.cp_r(File.join(TEMPLATES, "root", ".agents", "skills", a.content), full.chomp("/"))
-      when :link then File.symlink(a.content, full)
+          File.rename(File.join(root, a.content), full)
+        when :skill then FileUtils.cp_r(File.join(TEMPLATES, "root", ".agents", "skills", a.content), full.chomp("/"))
+        when :link then File.symlink(a.content, full)
+        end
+        written << full if %i[create skill link].include?(a.kind)
       end
+    rescue StandardError, Interrupt => e
+      # A run that stops removes the files and links it added, so the next run starts from what
+      # the developer had. Appends and renames needed consent and are left, and named.
+      written.reverse_each { |path| FileUtils.rm_rf(path) }
+      directories.uniq.sort_by { |dir| -dir.length }.each { |dir| Dir.rmdir(dir) if File.directory?(dir) && Dir.empty?(dir) rescue nil }
+      changed = actions.select { |a| %i[append rename].include?(a.kind) }.map(&:path)
+      note = changed.empty? ? "" : " Changed with your consent and left as they are: #{changed.join(', ')}."
+      raise e unless e.is_a?(StandardError)
+
+      raise Invalid, "#{e.message} The files and links init had added were removed.#{note}" if e.is_a?(SystemCallError)
+
+      raise
     end
     notice = File.join(TEMPLATES, "root", ".agents", "skills", "NOTICE.md")
     target = File.join(root, ".agents", "skills", "NOTICE.md")

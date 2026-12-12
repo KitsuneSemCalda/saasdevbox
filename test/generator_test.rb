@@ -836,18 +836,20 @@ class GeneratorTest < Minitest::Test
     assert_equal complete, tree(repo)
   end
 
-  def test_init_finishes_after_a_failure_halfway_and_never_looks_finished_before
+  def test_init_leaves_nothing_behind_after_a_failure_halfway_and_the_next_run_completes
     repo = legacy_repo
     File.write(File.join(repo, ".codex"), "in the way") # mkdir .codex fails halfway through
+    before = tree(repo)
     output, status = cli("init", repo, path: host_path)
     refute status.success?, output
+    assert_includes output, "The files and links init had added were removed"
     refute File.exist?(File.join(repo, ".vibedevbox.yml")), "the configuration was written before the rest"
-    assert File.file?(File.join(repo, ".constitution", "LOOP.md")), "the failure was not halfway"
+    refute File.exist?(File.join(repo, ".constitution", "LOOP.md")), "a file from the failed run was left"
+    assert_equal before, tree(repo), "the failed run changed the repository"
 
     FileUtils.rm_f(File.join(repo, ".codex"))
     output, status = cli("init", repo, path: host_path)
     assert status.success?, output
-    assert_includes output, "Recovery of"
     assert File.file?(File.join(repo, ".vibedevbox.yml"))
     assert File.file?(File.join(repo, ".codex", "agents", "verifier.toml"))
   end
