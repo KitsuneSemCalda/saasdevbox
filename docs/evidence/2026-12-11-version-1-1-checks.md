@@ -17,7 +17,7 @@ What was run for [v1.1.0](https://github.com/KitsuneSemCalda/vibedevbox/releases
 - **`setup` on an empty home left `~/.config` owned by the container's root**, so the login profile could not create `~/.config/vibedevbox`. Fixed in `setup`; the existing home was repaired with `podman unshare chown`.
 - **`vibedevbox --version` printed `0.1.0`** since the first commit. It prints `1.1.0` now, and the release gate refuses a tag that does not match the constant.
 
-## Changes after v1.1.0, not yet released
+## Changes in v1.1.1
 
 - **Existing databases are reused, and replaced when `db:prepare` cannot use them** ([decision 0032](../decisions/0032-reuse-existing-databases.md)). Covered by `generator_test` with stub tools (reuse after a failure keeps the database; a full creation over existing databases; recreation after a failed `db:prepare`; one retry only; two concurrent runs of one name). **Not run against a real PostgreSQL:** a creation over a database left by an earlier project of the same name.
 
