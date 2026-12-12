@@ -19,7 +19,7 @@ What was run for [v1.1.0](https://github.com/KitsuneSemCalda/vibedevbox/releases
 
 ## Changes in v1.1.1
 
-- **Existing databases are reused, and replaced when `db:prepare` cannot use them** ([decision 0032](../decisions/0032-reuse-existing-databases.md)). Covered by `generator_test` with stub tools (reuse after a failure keeps the database; a full creation over existing databases; recreation after a failed `db:prepare`; one retry only; two concurrent runs of one name). **Not run against a real PostgreSQL:** a creation over a database left by an earlier project of the same name.
+- **Existing databases are reused, and replaced when `db:prepare` cannot use them** ([decision 0032](../decisions/0032-reuse-existing-databases.md)). Covered by `generator_test` with stub tools (reuse after a failure keeps the database; a full creation over existing databases; recreation after a failed `db:prepare`; one retry only; two concurrent runs of one name). **Run against the real PostgreSQL of the box afterwards:** a leftover `reusetest_development` with a `notes` table of another shape and one row. `init` said it was reusing both databases, `db:prepare` failed on it, both were dropped and created again, and the creation ended as a complete generated project. Both databases were dropped, although only the development one was unusable: the recreation covers every reused database of that name.
 
 ## Not done
 
