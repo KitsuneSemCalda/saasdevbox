@@ -28,6 +28,18 @@ After 1.0, by reason:
 - **Scheduled for a later release**: removing the SaaSDevBox names.
 - **On GitHub, not yet run**: the generated workflow's `--web` and `--windows` steps.
 
+## Version 1.1, 2026-12-11
+
+Released as v1.1.0 ([evidence](evidence/2026-12-11-version-1-1-checks.md)): `init --no-form` (framework only, no stack), the coding agents in the image and Doom Emacs installed by `setup` ([decision 0031](decisions/0031-agents-in-the-image.md)), this repository set up with `init` for the loop, and the fixes the new box showed (`init --web` removing the project, `init` stopping on a skill with a library name, `~/.config` owned by root on an empty home).
+
+After v1.1.0, in the open pull request, not released: the stack form keeping `--web` and `--windows`, `vibedevbox --version` and the release gate for it, and reuse of existing databases with recreation when `db:prepare` cannot use them ([decision 0032](decisions/0032-reuse-existing-databases.md)).
+
+- [ ] `--no-app`: Rails and the web client without the Flutter app. Asked by the maintainer 2026-12-11; the design is proposed and not approved (the flag requires `--web` and refuses `--android` and `--windows`; templates, scripts, CI, docs and skills lose Flutter, Dart and AppImage; `init` and the loop recognize `api/` with `app/` or `web/`). The Flutter app is in about 20 templates, in the classification of a generated project and in the loop's scope, so it needs a decision record and a real pilot run.
+- [ ] Run a creation over a database left by an earlier project of the same name on a real PostgreSQL (decision 0032 is covered by stub tests only).
+- [ ] Interactive login to Claude Code and Codex is per box home. Sharing the host's login with the box was rejected in [0017](decisions/0017-host-login-reuse.md); revisit if re-login per home keeps costing time.
+- [ ] Make `init` atomic (all of the plan or nothing) and let it propose `checks` and the approved agent from what it finds, so a repository can be set up for the loop without editing `.vibedevbox.yml`. The loop still refuses a repository that has no `.vibedevbox.yml`; asking to run `init` instead is not done.
+- [ ] The error for `--web` on an existing project does not say what to do (use another name, or remove the project and its databases); there is no command to add `web/` later.
+
 ## Follow-up from the 2026-12-06 project analysis
 
 These are open findings from code inspection; reproduce the suspected failures and record the results before claiming a fix. The existing CI and branch-protection tasks in section 4 already cover workflow execution and gate verification.
