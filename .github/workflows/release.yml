@@ -36,6 +36,12 @@ jobs:
         run: |
           [ "$(git cat-file -t "refs/tags/$TAG")" = tag ] || { echo "$TAG is a lightweight tag; create an annotated one" >&2; exit 1; }
 
+      - name: The generator reports the tag's version
+        run: |
+          # `vibedevbox --version` prints this constant; a tag that disagrees would ship a tool that misstates itself.
+          version=$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' generator/bin/vibedevbox)
+          [ "v$version" = "$TAG" ] || { echo "$TAG does not match VERSION $version in generator/bin/vibedevbox" >&2; exit 1; }
+
       - name: The commit is on master
         run: |
           # The checkout above fetched every branch (fetch-depth: 0) and kept no credentials,

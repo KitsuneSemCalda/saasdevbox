@@ -38,7 +38,7 @@ WEB_TOOLS = %w[
 ].freeze
 # A gem release younger than this is not picked. `pub` has no such option.
 COOLDOWN_DAYS = 7
-VERSION = "0.1.0"
+VERSION = "1.1.0"
 USAGE = "Usage: vibedevbox init [PATH] [options]\n       vibedevbox research --agent claude|codex [options] [QUESTION]\n" \
         "       vibedevbox loop --agent claude|codex [options] [OBJECTIVE]"
 DESCRIPTION = <<~TEXT
