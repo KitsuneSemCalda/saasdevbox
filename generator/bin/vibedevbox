@@ -228,12 +228,13 @@ def database_names(name)
   %w[development test].map { |suffix| "#{name}_#{suffix}" }
 end
 
-# Databases outlive project directories. Creating them is what claims them: the
-# server refuses a name that exists, so data this run did not create is never
-# adopted, even by a concurrent run. Each database also records a token of this
-# run, so that cleanup drops only the database it created, not one that someone
-# deleted and recreated under the same name. Each claim is added to +claimed+ as
-# [name, token].
+# Databases outlive project directories, and a project made again under the same
+# name (after its folder was removed) finds its databases still there. Those are
+# reused as they are, and kept: only a database this run created is claimed. The
+# server refuses a name that exists, so creating is what claims one, even against a
+# concurrent run, and it records a token of this run so that cleanup drops only the
+# database it created, not one that someone deleted and recreated under the same
+# name. Each claim is added to +claimed+ as [name, token].
 def claim_databases(report, parent, name, database, claimed)
   database_names(name).each do |db|
     # An interrupt must not separate creating a database from recording it.
@@ -251,8 +252,7 @@ def claim_databases(report, parent, name, database, claimed)
       raise Failure, "could not create database #{db}"
     end
 
-    raise Failure, "database already exists: #{db}. Choose another name, or remove it " \
-                   "with `vibedevbox-db drop #{database} #{db}` if its data is not needed."
+    puts "Using the existing database #{db}: its data is kept, and it is not dropped if this fails."
   end
 end
 

@@ -984,17 +984,32 @@ class GeneratorTest < Minitest::Test
     assert_empty Dir.children(@parent)
   end
 
-  def test_refuses_an_existing_database_and_drops_only_what_it_created
+  def test_reuses_an_existing_database_and_never_drops_it
     stub_tools
+    stub_tool("rails", "exit 1") # the run fails after the databases, so cleanup runs
     Dir.mkdir(File.join(databases, "shop_test"))
 
     output, status = cli("new", "shop", "--dir", @parent)
 
     refute status.success?
-    assert_includes output, "database already exists: shop_test"
-    assert_equal ["shop_development"], drops
+    assert_includes output, "Using the existing database shop_test"
+    refute_includes output, "database already exists"
+    assert_equal ["shop_development"], drops, "a database this run did not create was dropped"
     assert_equal ["shop_test"], Dir.children(databases)
     assert_empty Dir.children(@parent)
+  end
+
+  def test_creates_a_project_over_databases_that_already_exist
+    stub_working_tools
+    %w[shop_development shop_test].each { |db| Dir.mkdir(File.join(databases, db)) }
+
+    output, status = cli("new", "shop", "--dir", @parent)
+
+    assert status.success?, output
+    assert_includes output, "Using the existing database shop_development"
+    assert_includes output, "Using the existing database shop_test"
+    assert_empty drops
+    assert File.directory?(File.join(@parent, "shop", "api"))
   end
 
   def test_stops_when_it_cannot_create_a_database
@@ -1029,19 +1044,20 @@ class GeneratorTest < Minitest::Test
     assert_empty Dir.children(@parent)
   end
 
-  def test_concurrent_runs_with_the_same_name_do_not_share_databases
+  # Reusing existing databases means two runs of one name share them (decision 0032):
+  # the one that creates a database claims it, the other uses it, and neither drops
+  # what the other created while both succeed.
+  def test_concurrent_runs_with_the_same_name_share_the_databases_and_drop_nothing
     stub_working_tools
     parents = Array.new(2) { |i| File.join(@root, "parent #{i}").tap { |dir| Dir.mkdir(dir) } }
 
     10.times do
       results = parents.map { |dir| Thread.new { cli("new", "shop", "--dir", dir) } }.map(&:value)
 
-      winners = results.count { |_, status| status.success? }
-      assert_operator winners, :<=, 1, results.map(&:first).join
-      # A loser may have claimed nothing, but never removes the winner's data.
-      expected = winners == 1 ? %w[shop_development shop_test] : []
-      assert_equal expected, Dir.children(databases).sort
-      assert_equal winners, parents.sum { |dir| Dir.children(dir).size }
+      assert(results.all? { |_, status| status.success? }, results.map(&:first).join)
+      assert_equal %w[shop_development shop_test], Dir.children(databases).sort
+      assert_empty drops
+      assert_equal 2, parents.sum { |dir| Dir.children(dir).size }
 
       parents.each { |dir| FileUtils.rm_rf(File.join(dir, "shop")) }
       Dir.children(databases).each { |db| FileUtils.rm_rf(File.join(databases, db)) }
